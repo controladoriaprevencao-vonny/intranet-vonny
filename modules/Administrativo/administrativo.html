@@ -1,0 +1,386 @@
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+    <div class="section-title" style="margin-bottom: 0; border-bottom: none; padding-bottom: 0;">
+        <i class="fa-solid fa-database"></i> Administrativo — Usuários, Visões e Backup
+    </div>
+    <button type="button" class="btn-voltar" onclick="loadModule('inicio', event)">
+        <i class="fa-solid fa-house"></i> Página Inicial
+    </button>
+</div>
+<div style="border-bottom: 2px solid var(--pink-light); margin-bottom: 16px;"></div>
+
+<style>
+    #vnModalResumoOverlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.68);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        z-index: 9999;
+        padding: 16px;
+    }
+    #vnModalResumoBox {
+        background: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-radius: 12px;
+        padding: 20px;
+        width: 100%;
+        max-width: 720px;
+        max-height: 88vh;
+        overflow-y: auto;
+    }
+    .vn-resumo-kpis {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+        gap: 10px;
+        margin: 14px 0;
+    }
+    .vn-resumo-kpi {
+        background: var(--bg-main);
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        padding: 10px 12px;
+    }
+    .vn-resumo-kpi-lbl {
+        font-size: 11px;
+        opacity: 0.75;
+        display: block;
+    }
+    .vn-resumo-kpi-val {
+        font-size: 20px;
+        font-weight: 700;
+    }
+    .vn-resumo-grupos {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+        gap: 12px;
+        margin-bottom: 14px;
+    }
+    .vn-resumo-card {
+        background: var(--bg-main);
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        padding: 12px;
+        font-size: 12px;
+    }
+    .vn-resumo-card h4 {
+        margin: 0 0 8px 0;
+        font-size: 12px;
+        color: var(--primary);
+    }
+    .vn-resumo-item {
+        display: flex;
+        justify-content: space-between;
+        padding: 3px 0;
+        border-bottom: 1px dashed rgba(255, 255, 255, 0.08);
+    }
+    .vn-resumo-item:last-child {
+        border-bottom: none;
+    }
+    .vn-user-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+        gap: 10px;
+        margin-bottom: 12px;
+    }
+    .vn-user-field label {
+        display: block;
+        font-size: 12px;
+        font-weight: 600;
+        margin-bottom: 4px;
+    }
+    .vn-user-field input,
+    .vn-user-field select {
+        width: 100%;
+        padding: 8px 10px;
+        border-radius: 6px;
+        border: 1px solid var(--border-color);
+        background: var(--bg-main);
+        color: inherit;
+        font-size: 13px;
+        box-sizing: border-box;
+    }
+    .vn-senha-row {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+    }
+    .vn-senha-row input {
+        flex: 1;
+        min-width: 0;
+    }
+    .vn-senha-status-hint {
+        display: block;
+        margin-top: 4px;
+        font-size: 11px;
+        opacity: 0.78;
+    }
+    .vn-temp-senha-box {
+        display: none;
+        margin-top: 8px;
+        padding: 8px 10px;
+        border-radius: 7px;
+        border: 1px dashed rgba(59, 130, 246, 0.55);
+        background: rgba(59, 130, 246, 0.09);
+    }
+    .vn-temp-senha-topo {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 11px;
+        font-weight: 600;
+        color: #60A5FA;
+        margin-bottom: 5px;
+    }
+    .vn-temp-senha-linha {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+    .vn-temp-senha-valor {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--text-main);
+        word-break: break-all;
+        user-select: all;
+    }
+    .vn-btn-copiar-senha {
+        padding: 5px 9px;
+        background: #10B981;
+        color: #fff;
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: 11px;
+        font-weight: 600;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+    .vn-btn-gerar-senha {
+        padding: 8px 10px;
+        background: #3B82F6;
+        color: #fff;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 12px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+    .vn-visoes-box {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        background: var(--bg-main);
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        padding: 10px 12px;
+        margin-bottom: 12px;
+    }
+    .vn-visao-check {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        cursor: pointer;
+        user-select: none;
+    }
+    .vn-perm-badge {
+        display: inline-block;
+        padding: 2px 7px;
+        border-radius: 4px;
+        font-size: 11px;
+        margin: 2px 3px 2px 0;
+        background: rgba(228, 40, 126, 0.14);
+        color: var(--primary);
+        font-weight: 600;
+    }
+</style>
+
+<!-- Seção 1: Cadastro de Usuários -->
+<div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 10px; padding: 16px; margin-bottom: 18px;">
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px;">
+        <div>
+            <h3 style="margin: 0 0 4px 0; font-size: 15px;">
+                <i class="fa-solid fa-users-gear"></i> Cadastro de Usuários e Visões Permitidas
+            </h3>
+            <p style="margin: 0; font-size: 12px; opacity: 0.75;">
+                Cadastre quem pode acessar o sistema, defina nome, e-mail, cargo e departamento, gere senha inicial e marque as visões permitidas. Senhas ativas aparecem como marcador simbólico sem revelar o tamanho real.
+            </p>
+        </div>
+        <button type="button" onclick="window.limparFormularioUsuarioVonny()"
+                style="padding: 6px 12px; background: transparent; color: inherit; border: 1px solid var(--border-color); border-radius: 6px; cursor: pointer; font-size: 12px;">
+            <i class="fa-solid fa-plus"></i> Novo Cadastro
+        </button>
+    </div>
+
+    <form id="vnFormUsuario" onsubmit="window.salvarUsuarioVonny(event)">
+        <input type="hidden" id="vnUserIdEdicao" value="">
+        <input type="hidden" id="vnSenhaTempPendente" value="">
+        <div class="vn-user-grid">
+            <div class="vn-user-field">
+                <label for="vnUserNome">Nome</label>
+                <input type="text" id="vnUserNome" required placeholder="Ex.: Maria Silva">
+            </div>
+            <div class="vn-user-field">
+                <label for="vnUserEmail">E-mail</label>
+                <input type="email" id="vnUserEmail" required placeholder="Ex.: maria.silva@vonny.com.br">
+            </div>
+            <div class="vn-user-field">
+                <label for="vnUserCargo">Cargo</label>
+                <input type="text" id="vnUserCargo" required placeholder="Ex.: Analista de Prevenção">
+            </div>
+            <div class="vn-user-field">
+                <label for="vnUserDepartamento">Departamento</label>
+                <input type="text" id="vnUserDepartamento" required placeholder="Ex.: Controladoria / Prevenção">
+            </div>
+            <div class="vn-user-field">
+                <label for="vnUserLogin">Usuário (login)</label>
+                <input type="text" id="vnUserLogin" required placeholder="Ex.: maria.silva">
+            </div>
+            <div class="vn-user-field">
+                <label for="vnUserSenha" id="vnLabelSenhaUsuario">Senha inicial / temporária</label>
+                <div class="vn-senha-row">
+                    <input type="password" id="vnUserSenha" autocomplete="new-password" placeholder="Defina ou gere uma senha" oninput="window.aoDigitarSenhaFormularioVonny()" oncopy="return window.bloquearCopiaSenhaMascaradaVonny(event)" oncut="return window.bloquearCopiaSenhaMascaradaVonny(event)">
+                    <button type="button" class="vn-btn-gerar-senha" onclick="window.gerarSenhaSeguraUsuarioVonny()" title="Gerar senha temporária segura">
+                        <i class="fa-solid fa-key"></i> Gerar Senha
+                    </button>
+                </div>
+                <span id="vnHintSenhaUsuario" class="vn-senha-status-hint">Nenhuma senha definida ainda.</span>
+                <div id="vnCaixaSenhaTemp" class="vn-temp-senha-box">
+                    <div class="vn-temp-senha-topo">
+                        <span><i class="fa-solid fa-eye"></i> Senha temporária (visível até a troca)</span>
+                        <button type="button" onclick="window.ocultarCaixaSenhaTemporariaVonny()" style="background:none;border:none;color:inherit;cursor:pointer;font-size:12px;line-height:1;" title="Ocultar caixa">&times;</button>
+                    </div>
+                    <div class="vn-temp-senha-linha">
+                        <code id="vnTextoSenhaTemp" class="vn-temp-senha-valor"></code>
+                        <button type="button" id="vnBtnCopiarSenhaTemp" class="vn-btn-copiar-senha" onclick="window.copiarSenhaTemporariaVonny()">
+                            <i class="fa-regular fa-copy"></i> Copiar
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="vn-user-field">
+                <label for="vnUserStatus">Status do acesso</label>
+                <select id="vnUserStatus">
+                    <option value="ATIVO">ATIVO (Liberado)</option>
+                    <option value="INATIVO">INATIVO (Bloqueado)</option>
+                </select>
+            </div>
+        </div>
+
+        <div style="margin-bottom: 12px;">
+            <label class="vn-visao-check" style="font-weight: 600;">
+                <input type="checkbox" id="vnUserTrocaObrigatoria" checked>
+                Exigir alteração de senha no 1º acesso (ao usar senha padrão/gerada, o sistema pede a troca ao entrar)
+            </label>
+        </div>
+
+        <div style="font-size: 12px; font-weight: 600; margin-bottom: 6px;">Visões que este usuário PODE ver:</div>
+        <div class="vn-visoes-box">
+            <label class="vn-visao-check"><input type="checkbox" class="vn-chk-visao" value="inicio" checked> Início & Boas-Vindas</label>
+            <label class="vn-visao-check"><input type="checkbox" class="vn-chk-visao" value="controladoria"> Controladoria / Prevenção</label>
+            <label class="vn-visao-check"><input type="checkbox" class="vn-chk-visao" value="recebimento"> Setor de Recebimento</label>
+            <label class="vn-visao-check"><input type="checkbox" class="vn-chk-visao" value="financeiro"> Planilhas Financeiras</label>
+            <label class="vn-visao-check"><input type="checkbox" class="vn-chk-visao" value="historico"> Histórico de Acessos</label>
+            <label class="vn-visao-check"><input type="checkbox" class="vn-chk-visao" value="administrativo"> Administrativo (Usuários / Backup)</label>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px;">
+            <button type="submit" id="vnBtnSalvarUsuario"
+                    style="padding: 8px 16px; background: #10B981; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600;">
+                <i class="fa-solid fa-user-check"></i> Cadastrar / Salvar Usuário
+            </button>
+            <button type="button" onclick="window.marcarTodasVisoesUsuarioVonny(true)"
+                    style="padding: 8px 12px; background: rgba(59,130,246,0.16); color: #60A5FA; border: 1px solid rgba(59,130,246,0.35); border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;">
+                Liberar Todas as Visões
+            </button>
+            <button type="button" onclick="window.marcarTodasVisoesUsuarioVonny(false)"
+                    style="padding: 8px 12px; background: rgba(239,68,68,0.14); color: #EF4444; border: 1px solid rgba(239,68,68,0.35); border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;">
+                Desmarcar Todas
+            </button>
+        </div>
+    </form>
+
+    <div style="background: var(--bg-main); border: 1px solid var(--border-color); border-radius: 8px; overflow-x: auto;">
+        <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 12px;">
+            <thead>
+                <tr style="border-bottom: 1px solid var(--border-color);">
+                    <th style="padding: 10px 12px;">Nome</th>
+                    <th style="padding: 10px 12px;">E-mail</th>
+                    <th style="padding: 10px 12px;">Cargo</th>
+                    <th style="padding: 10px 12px;">Departamento</th>
+                    <th style="padding: 10px 12px;">Usuário</th>
+                    <th style="padding: 10px 12px;">Status</th>
+                    <th style="padding: 10px 12px;">Senha</th>
+                    <th style="padding: 10px 12px;">Visões Permitidas</th>
+                    <th style="padding: 10px 12px;">Ações</th>
+                </tr>
+            </thead>
+            <tbody id="vnUsuariosCorpo"></tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Seção 2: Pontos de Salvamento & Backup -->
+<div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 10px; padding: 16px;">
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px;">
+        <div>
+            <h3 style="margin: 0 0 4px 0; font-size: 15px;">
+                <i class="fa-solid fa-bookmark"></i> Pontos de Salvamento & Backup do Sistema
+            </h3>
+            <p style="margin: 0; font-size: 12px; opacity: 0.75;">
+                Fixe versões do painel de unidades para consultar resumos ou restaurar estados anteriores, e exporte/importe o backup completo em JSON.
+            </p>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+            <button type="button" onclick="window.fixarPontoSalvamentoVonny()"
+                    style="padding: 8px 12px; background: var(--primary); color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;">
+                <i class="fa-solid fa-thumbtack"></i> Fixar Ponto de Salvamento
+            </button>
+            <button type="button" onclick="window.exportarBackupVonny()"
+                    style="padding: 8px 12px; background: #10B981; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;">
+                <i class="fa-solid fa-download"></i> Exportar Backup (.json)
+            </button>
+            <button type="button" onclick="window.acionarImportarBackupVonny()"
+                    style="padding: 8px 12px; background: #3B82F6; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;">
+                <i class="fa-solid fa-upload"></i> Importar Backup (.json)
+            </button>
+            <input type="file" id="vnInputImportarBackup" accept=".json,application/json" style="display: none;" onchange="window.importarBackupVonny(event)">
+        </div>
+    </div>
+
+    <div style="background: var(--bg-main); border: 1px solid var(--border-color); border-radius: 8px; overflow-x: auto;">
+        <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 12px;">
+            <thead>
+                <tr style="border-bottom: 1px solid var(--border-color);">
+                    <th style="padding: 10px 14px;">Data / Hora</th>
+                    <th style="padding: 10px 14px;">Nome do Ponto</th>
+                    <th style="padding: 10px 14px;">Unidades Salvas</th>
+                    <th style="padding: 10px 14px;">Ações</th>
+                </tr>
+            </thead>
+            <tbody id="vnPontosSalvamentoCorpo"></tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal de Resumo do Ponto de Salvamento -->
+<div id="vnModalResumoOverlay" onclick="if(event.target===this) window.fecharResumoPontoSalvamentoVonny()">
+    <div id="vnModalResumoBox">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px;">
+            <div>
+                <h3 id="vnResumoTitulo" style="margin: 0 0 4px 0; font-size: 16px; color: var(--primary);">Resumo do Ponto</h3>
+                <p id="vnResumoSubtitulo" style="margin: 0; font-size: 12px; opacity: 0.78;"></p>
+            </div>
+            <button type="button" onclick="window.fecharResumoPontoSalvamentoVonny()"
+                    style="background: transparent; border: 1px solid var(--border-color); color: inherit; border-radius: 6px; padding: 4px 10px; cursor: pointer; font-size: 14px;">
+                &times;
+            </button>
+        </div>
+        <div id="vnResumoConteudo"></div>
+    </div>
+</div>

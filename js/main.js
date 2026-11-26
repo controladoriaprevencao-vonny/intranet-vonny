@@ -2746,3 +2746,160 @@ window.initControladoriaLojasVonny = function() {
     }
     W.filtrarLojasVonny();
 };
+// =========================================================================
+// SINCRONIZAÇÃO COMPARTILHADA VIA GOOGLE APPS SCRIPT (ETAPA B)
+// =========================================================================
+(function() {
+    var VN_SYNC_URL = 'https://script.google.com/macros/s/AKfycbzbIg4TV9SOqgJm_6so5SkR-pYOZhOH8hG7bUv9WTYSM-a3TY990kXoqMds30A-woUm/exec';
+    var KEY_LOJAS = 'vonny_controladoria_lojas_v1';
+    var KEY_HIST = 'vonny_controladoria_historico_v1';
+    var KEY_PONTOS = 'vonny_controladoria_pontos_salvamento_v1';
+    var KEY_SYNC_META = 'vonny_controladoria_sync_meta_v1';
+
+    function urlValida(u) {
+        return typeof u === 'string' && /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/i.test(u.trim());
+    }
+
+    function lerArrayLocal(chave) {
+        try {
+            var raw = localStorage.getItem(chave);
+            var parsed = raw ? JSON.parse(raw) : [];
+            return Array.isArray(parsed) ? parsed : [];
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function salvarArrayLocal(chave, arr) {
+        try {
+            localStorage.setItem(chave, JSON.stringify(Array.isArray(arr) ? arr : []));
+        } catch (e) {}
+    }
+
+    function atualizarTelaSeAberta() {
+        try {
+            if (document.querySelector('#tabelaLojasVonny tbody') && typeof window.initControladoriaLojasVonny === 'function') {
+                var lojasAtuais = lerArrayLocal(KEY_LOJAS);
+                var tbody = document.querySelector('#tabelaLojasVonny tbody');
+                if (tbody && lojasAtuais.length > 0 && typeof window.filtrarLojasVonny === 'function') {
+                    window.initControladoriaLojasVonny();
+                }
+            }
+            if (typeof window.renderizarHistoricoVonny === 'function') {
+                window.renderizarHistoricoVonny();
+            }
+            if (typeof window.renderizarPontosSalvamentoVonny === 'function') {
+                window.renderizarPontosSalvamentoVonny();
+            }
+        } catch (e) {}
+    }
+
+    window.enviarEstadoParaNuvemVonny = function(acao, detalhe, lojaRef) {
+        if (!urlValida(VN_SYNC_URL)) return Promise.resolve(false);
+
+        var payload = {
+            acao: acao || 'SYNC_ESTADO',
+            detalhe: detalhe || '',
+            lojaRef: lojaRef || '—',
+            lojas: lerArrayLocal(KEY_LOJAS),
+            historico: lerArrayLocal(KEY_HIST),
+            pontosSalvamento: lerArrayLocal(KEY_PONTOS)
+        };
+
+        return fetch(VN_SYNC_URL.trim(), {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload)
+        })
+        .then(function() {
+            try {
+                localStorage.setItem(KEY_SYNC_META, JSON.stringify({
+                    ultimoEnvio: new Date().toLocaleString('pt-BR'),
+                    acao: payload.acao
+                }));
+            } catch (e) {}
+            return true;
+        })
+        .catch(function(err) {
+            console.warn('Falha ao enviar para nuvem:', err);
+            return false;
+        });
+    };
+
+    window.baixarEstadoDaNuvemVonny = function(exibirAviso) {
+        if (!urlValida(VN_SYNC_URL)) {
+            if (exibirAviso) alert('Configure a URL /exec do Google Apps Script no main.js antes de sincronizar.');
+            return Promise.resolve(false);
+        }
+
+        return fetch(VN_SYNC_URL.trim() + '?t=' + Date.now(), {
+            method: 'GET',
+            cache: 'no-store'
+        })
+        .then(function(res) {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.json();
+        })
+        .then(function(data) {
+            if (!data || data.ok === false) return false;
+
+            var mudou = false;
+            if (Array.isArray(data.lojas) && data.lojas.length > 0) {
+                salvarArrayLocal(KEY_LOJAS, data.lojas);
+                mudou = true;
+            }
+            if (Array.isArray(data.historico)) {
+                salvarArrayLocal(KEY_HIST, data.historico);
+                mudou = true;
+            }
+            if (Array.isArray(data.pontosSalvamento)) {
+                salvarArrayLocal(KEY_PONTOS, data.pontosSalvamento);
+                mudou = true;
+            }
+
+            try {
+                localStorage.setItem(KEY_SYNC_META, JSON.stringify({
+                    ultimaLeitura: new Date().toLocaleString('pt-BR'),
+                    atualizadoEmNuvem: data.atualizadoEm || ''
+                }));
+            } catch (e) {}
+
+            if (mudou) atualizarTelaSeAberta();
+            if (exibirAviso) alert('Dados sincronizados com a base compartilhada!');
+            return true;
+        })
+        .catch(function(err) {
+            console.warn('Falha ao ler da nuvem:', err);
+            if (exibirAviso) alert('Não foi possível ler os dados compartilhados agora. Verifique a publicação do Apps Script.');
+            return false;
+        });
+    };
+
+    // Intercepta alterações no localStorage das chaves principais para enviar automaticamente à nuvem
+    var _setItemOriginal = localStorage.setItem.bind(localStorage);
+    var _envioTimer = null;
+
+    localStorage.setItem = function(chave, valor) {
+        _setItemOriginal(chave, valor);
+        if (chave === KEY_LOJAS || chave === KEY_HIST || chave === KEY_PONTOS) {
+            clearTimeout(_envioTimer);
+            _envioTimer = setTimeout(function() {
+                var acaoMap = {};
+                acaoMap[KEY_LOJAS] = 'ATUALIZA_LOJAS';
+                acaoMap[KEY_HIST] = 'ATUALIZA_HISTORICO';
+                acaoMap[KEY_PONTOS] = 'ATUALIZA_PONTOS';
+                window.enviarEstadoParaNuvemVonny(acaoMap[chave] || 'SYNC_ESTADO', 'Alteração salva na chave ' + chave, chave);
+            }, 350);
+        }
+    };
+
+    // Ao carregar a página, busca o estado mais recente da nuvem
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function() {
+            setTimeout(function() { window.baixarEstadoDaNuvemVonny(false); }, 400);
+        });
+    } else {
+        setTimeout(function() { window.baixarEstadoDaNuvemVonny(false); }, 400);
+    }
+})();

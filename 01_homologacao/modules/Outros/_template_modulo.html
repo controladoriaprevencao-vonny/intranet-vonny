@@ -1,0 +1,48 @@
+<!-- ========================================== -->
+<!-- TEMPLATE PADRÃO PARA NOVOS MÓDULOS - VONNÝ -->
+<!-- ========================================== -->
+
+<!-- Cabeçalho do Módulo com Título e Botão de Voltar ao Início -->
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+    <div class="section-title" style="margin-bottom: 0; border-bottom: none; padding-bottom: 0;">
+        <i class="fa-solid fa-folder-open"></i> NOME DO DEPARTAMENTO / SETOR
+    </div>
+    <button class="btn-voltar" onclick="loadModule('inicio', event)">
+        <i class="fa-solid fa-house"></i> Página Inicial
+    </button>
+</div>
+<div style="border-bottom: 2px solid var(--pink-light); margin-bottom: 16px;"></div>
+
+<!-- Opcional: Hierarquia ou Caminho (Breadcrumb) se houver subpastas -->
+<!-- 
+<div class="breadcrumb">
+    <i class="fa-solid fa-folder-tree"></i> Caminho: <span>Pasta Principal</span> &gt; <span>Subpasta</span>
+</div> 
+-->
+
+<p style="margin-bottom: 20px; font-size: 14px; opacity: 0.9;">
+    Selecione a ferramenta, relatório ou planilha que deseja acessar neste setor:
+</p>
+
+<!-- Grid de Cards de Acesso (Links para o Drive ou Ferramentas) -->
+<div class="grid-cards">
+    
+    <!-- CARD 1 -->
+    <div class="card">
+        <div>
+            <div class="card-header">
+                <span class="card-title">Nome da Planilha / Ferramenta</span>
+                <span class="card-badge">Drive / Oficial</span>
+            </div>
+            <p class="card-desc">Breve descrição sobre o que esta ferramenta ou planilha realiza no departamento.</p>
+        </div>
+        <div style="margin-top: 16px;">
+            <a href="https://docs.google.com/spreadsheets/d/SEU_LINK_AQUI/edit?usp=sharing" target="_blank" class="btn-action">
+                <i class="fa-solid fa-up-right-from-square"></i> Abrir Recurso
+            </a>
+        </div>
+    </div>
+
+    <!-- CARD 2 (Basta duplicar o bloco acima para adicionar novos itens) -->
+
+</div>

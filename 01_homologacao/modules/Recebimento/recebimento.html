@@ -1,0 +1,809 @@
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+    <div class="section-title" style="margin-bottom: 0; border-bottom: none; padding-bottom: 0;">
+        <i class="fa-solid fa-boxes-packing"></i> SETOR DE RECEBIMENTO
+    </div>
+    <button type="button" class="btn-voltar" onclick="loadModule('inicio', event)">
+        <i class="fa-solid fa-house"></i> Página Inicial
+    </button>
+</div>
+<div style="border-bottom: 2px solid #E83B84; margin-bottom: 16px;"></div>
+
+<div class="breadcrumb" id="recebimentoBreadcrumb">
+    <i class="fa-solid fa-folder-tree"></i> Caminho: <span>Lojas</span> &gt; <span>Recebimento</span>
+</div>
+
+<!-- TELA 1: MENU PRINCIPAL -->
+<div id="recebimento-menu" style="display: block;">
+    <p style="margin-bottom: 20px; font-size: 14px; opacity: 0.9;">
+        Selecione a pasta desejada:
+    </p>
+
+    <div class="grid-cards">
+        <!-- PASTA 1: RECEBIMENTO DE MERCADORIAS -->
+        <div class="card" style="padding: 24px; cursor: pointer; display: flex; flex-direction: column; justify-content: space-between;"
+             onclick="document.getElementById('recebimento-menu').style.display='none'; document.getElementById('recebimento-avarias').style.display='none'; document.getElementById('recebimento-visualizar').style.display='none'; document.getElementById('recebimento-lojas').style.display='flex'; document.getElementById('recebimentoBreadcrumb').innerHTML='<i class=\'fa-solid fa-folder-tree\'></i> Caminho: <span>Lojas</span> &gt; <span>Recebimento</span> &gt; <span>Recebimento de Mercadorias</span>';">
+            <div>
+                <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 12px;">
+                    <i class="fa-solid fa-folder-open" style="color: #E4287E; font-size: 24px;"></i>
+                    <h3 style="margin: 0; font-size: 16px; color: var(--text-main); font-weight: bold; text-transform: uppercase;">RECEBIMENTO DE MERCADORIAS</h3>
+                </div>
+                <p style="margin: 0; font-size: 13px; opacity: 0.8; color: var(--text-main);">
+                    Acesse e filtre as planilhas centralizadas de controle de recebimento de todas as unidades.
+                </p>
+            </div>
+            <div style="margin-top: 20px;">
+                <span class="btn-action" style="display: inline-block; text-align: center; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-folder-open"></i> Abrir Pasta
+                </span>
+            </div>
+        </div>
+
+        <!-- PASTA 2: AVARIAS / VENCIMENTOS / FURTOS -->
+        <div class="card" style="padding: 24px; cursor: pointer; display: flex; flex-direction: column; justify-content: space-between;"
+             onclick="document.getElementById('recebimento-menu').style.display='none'; document.getElementById('recebimento-lojas').style.display='none'; document.getElementById('recebimento-visualizar').style.display='none'; document.getElementById('recebimento-avarias').style.display='flex'; document.getElementById('recebimentoBreadcrumb').innerHTML='<i class=\'fa-solid fa-folder-tree\'></i> Caminho: <span>Lojas</span> &gt; <span>Recebimento</span> &gt; <span>Avarias / Vencimentos / Furtos</span>';">
+            <div>
+                <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 12px;">
+                    <i class="fa-solid fa-folder" style="color: #E4287E; font-size: 24px;"></i>
+                    <h3 style="margin: 0; font-size: 16px; color: var(--text-main); font-weight: bold; text-transform: uppercase;">AVARIAS / VENCIMENTOS / FURTOS</h3>
+                </div>
+                <p style="margin: 0; font-size: 13px; opacity: 0.8; color: var(--text-main);">
+                    Registros e planilhas de controle de avarias, prazos de vencimento e ocorrências de furtos.
+                </p>
+            </div>
+            <div style="margin-top: 20px;">
+                <span class="btn-action" style="display: inline-block; text-align: center; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-folder-open"></i> Abrir Pasta
+                </span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- TELA 2: LISTAGEM DE LOJAS DE RECEBIMENTO -->
+<div id="recebimento-lojas" style="display: none; flex-direction: column;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+        <button type="button" class="btn-voltar"
+                onclick="document.getElementById('recebimento-lojas').style.display='none'; document.getElementById('recebimento-avarias').style.display='none'; document.getElementById('recebimento-visualizar').style.display='none'; document.getElementById('recebimento-menu').style.display='block'; document.getElementById('recebimentoBreadcrumb').innerHTML='<i class=\'fa-solid fa-folder-tree\'></i> Caminho: <span>Lojas</span> &gt; <span>Recebimento</span>';">
+            <i class="fa-solid fa-arrow-left"></i> Voltar às Pastas
+        </button>
+        <span style="font-size: 13px; opacity: 0.8; font-weight: 500; color: var(--text-main);">
+            <i class="fa-solid fa-boxes-packing" style="color: #E4287E;"></i> Controle de Recebimento por Unidades (37 Unidades)
+        </span>
+    </div>
+
+    <!-- BARRA DE FILTROS -->
+    <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 16px; margin-bottom: 20px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <div style="font-size: 14px; font-weight: bold; color: #E4287E; text-transform: uppercase;">
+                <i class="fa-solid fa-filter"></i> Filtrar Lojas de Recebimento
+            </div>
+            <button type="button"
+                    onclick="document.getElementById('filtroBusca').value=''; document.getElementById('filtroRegional').value=''; document.getElementById('filtroRegiaoMacro').value=''; document.getElementById('filtroGerente').value=''; document.getElementById('filtroEstado').value=''; document.querySelectorAll('#containerLojasRecebimento .loja-item').forEach(function(c){c.style.display='';});"
+                    style="background: transparent; border: 1px solid var(--border-color); color: var(--text-main); padding: 4px 10px; border-radius: 6px; font-size: 11px; cursor: pointer;">
+                <i class="fa-solid fa-rotate-right"></i> Limpar Filtros
+            </button>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px;">
+            <input type="text" id="filtroBusca" placeholder="Pesquisar loja, código ou ref..."
+                   oninput="(function(){var t=document.getElementById('filtroBusca').value.toLowerCase().trim(),r=document.getElementById('filtroRegional').value.toLowerCase().trim(),m=document.getElementById('filtroRegiaoMacro').value.toLowerCase().trim(),g=document.getElementById('filtroGerente').value.toLowerCase().trim(),u=document.getElementById('filtroEstado').value.toLowerCase().trim();document.querySelectorAll('#containerLojasRecebimento .loja-item').forEach(function(c){var ok=(!t||c.textContent.toLowerCase().indexOf(t)!==-1)&&(!r||(c.getAttribute('data-regional')||'').toLowerCase()===r)&&(!m||(c.getAttribute('data-regiao')||'').toLowerCase()===m)&&(!g||(c.getAttribute('data-gerente')||'').toLowerCase()===g)&&(!u||(c.getAttribute('data-estado')||'').toLowerCase()===u);c.style.display=ok?'':'none';});})()"
+                   style="padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-main); color: var(--text-main); font-size: 13px;">
+
+            <select id="filtroRegional"
+                    onchange="(function(){var t=document.getElementById('filtroBusca').value.toLowerCase().trim(),r=document.getElementById('filtroRegional').value.toLowerCase().trim(),m=document.getElementById('filtroRegiaoMacro').value.toLowerCase().trim(),g=document.getElementById('filtroGerente').value.toLowerCase().trim(),u=document.getElementById('filtroEstado').value.toLowerCase().trim();document.querySelectorAll('#containerLojasRecebimento .loja-item').forEach(function(c){var ok=(!t||c.textContent.toLowerCase().indexOf(t)!==-1)&&(!r||(c.getAttribute('data-regional')||'').toLowerCase()===r)&&(!m||(c.getAttribute('data-regiao')||'').toLowerCase()===m)&&(!g||(c.getAttribute('data-gerente')||'').toLowerCase()===g)&&(!u||(c.getAttribute('data-estado')||'').toLowerCase()===u);c.style.display=ok?'':'none';});})()"
+                    style="padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-main); color: var(--text-main); font-size: 13px;">
+                <option value="">Todas as Regionais</option>
+                <option value="Regional 1">Regional 1</option>
+                <option value="Regional 2">Regional 2</option>
+                <option value="Regional 3">Regional 3</option>
+            </select>
+
+            <select id="filtroRegiaoMacro"
+                    onchange="(function(){var t=document.getElementById('filtroBusca').value.toLowerCase().trim(),r=document.getElementById('filtroRegional').value.toLowerCase().trim(),m=document.getElementById('filtroRegiaoMacro').value.toLowerCase().trim(),g=document.getElementById('filtroGerente').value.toLowerCase().trim(),u=document.getElementById('filtroEstado').value.toLowerCase().trim();document.querySelectorAll('#containerLojasRecebimento .loja-item').forEach(function(c){var ok=(!t||c.textContent.toLowerCase().indexOf(t)!==-1)&&(!r||(c.getAttribute('data-regional')||'').toLowerCase()===r)&&(!m||(c.getAttribute('data-regiao')||'').toLowerCase()===m)&&(!g||(c.getAttribute('data-gerente')||'').toLowerCase()===g)&&(!u||(c.getAttribute('data-estado')||'').toLowerCase()===u);c.style.display=ok?'':'none';});})()"
+                    style="padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-main); color: var(--text-main); font-size: 13px;">
+                <option value="">Todas as Regiões</option>
+                <option value="sudeste">Sudeste</option>
+                <option value="sul">Sul</option>
+                <option value="centro-oeste">Centro-Oeste</option>
+                <option value="nordeste">Nordeste</option>
+            </select>
+
+            <select id="filtroGerente"
+                    onchange="(function(){var t=document.getElementById('filtroBusca').value.toLowerCase().trim(),r=document.getElementById('filtroRegional').value.toLowerCase().trim(),m=document.getElementById('filtroRegiaoMacro').value.toLowerCase().trim(),g=document.getElementById('filtroGerente').value.toLowerCase().trim(),u=document.getElementById('filtroEstado').value.toLowerCase().trim();document.querySelectorAll('#containerLojasRecebimento .loja-item').forEach(function(c){var ok=(!t||c.textContent.toLowerCase().indexOf(t)!==-1)&&(!r||(c.getAttribute('data-regional')||'').toLowerCase()===r)&&(!m||(c.getAttribute('data-regiao')||'').toLowerCase()===m)&&(!g||(c.getAttribute('data-gerente')||'').toLowerCase()===g)&&(!u||(c.getAttribute('data-estado')||'').toLowerCase()===u);c.style.display=ok?'':'none';});})()"
+                    style="padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-main); color: var(--text-main); font-size: 13px;">
+                <option value="">Todos os Gerentes</option>
+                <option value="anderson">Anderson</option>
+                <option value="clodes">Clodes</option>
+                <option value="sem gerente">Sem Gerente</option>
+            </select>
+
+            <select id="filtroEstado"
+                    onchange="(function(){var t=document.getElementById('filtroBusca').value.toLowerCase().trim(),r=document.getElementById('filtroRegional').value.toLowerCase().trim(),m=document.getElementById('filtroRegiaoMacro').value.toLowerCase().trim(),g=document.getElementById('filtroGerente').value.toLowerCase().trim(),u=document.getElementById('filtroEstado').value.toLowerCase().trim();document.querySelectorAll('#containerLojasRecebimento .loja-item').forEach(function(c){var ok=(!t||c.textContent.toLowerCase().indexOf(t)!==-1)&&(!r||(c.getAttribute('data-regional')||'').toLowerCase()===r)&&(!m||(c.getAttribute('data-regiao')||'').toLowerCase()===m)&&(!g||(c.getAttribute('data-gerente')||'').toLowerCase()===g)&&(!u||(c.getAttribute('data-estado')||'').toLowerCase()===u);c.style.display=ok?'':'none';});})()"
+                    style="padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-main); color: var(--text-main); font-size: 13px;">
+                <option value="">Todas as Siglas (UF)</option>
+                <option value="sp">SP</option>
+                <option value="rs">RS</option>
+                <option value="sc">SC</option>
+                <option value="pr">PR</option>
+                <option value="ba">BA</option>
+                <option value="pe">PE</option>
+                <option value="go">GO</option>
+                <option value="ce">CE</option>
+                <option value="rn">RN</option>
+            </select>
+        </div>
+    </div>
+
+    <!-- GRADE DE CARDS DAS 37 UNIDADES -->
+    <div class="grid-cards" id="containerLojasRecebimento">
+        <!-- B001 -->
+        <div class="card loja-item" data-regional="Regional 2" data-regiao="sudeste" data-gerente="clodes" data-estado="sp" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B001 - SP</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 2</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B001" data-nome="B001 - Aricanduva (Vila Califórnia)" data-regional="Regional 2" data-uf="SP"
+                        data-editor="https://docs.google.com/spreadsheets/d/1rxe-3KyclRlaPHX8dXu8VwEWJPfiVwcKKFwUziHKqgw/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B001 - Aricanduva (Vila Califórnia)
+                </button>
+            </div>
+        </div>
+
+        <!-- B002 -->
+        <div class="card loja-item" data-regional="Regional 2" data-regiao="sudeste" data-gerente="clodes" data-estado="sp" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B002 - SP</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 2</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B002" data-nome="B002 - São José dos Campos (Palmeiras de São José)" data-regional="Regional 2" data-uf="SP"
+                        data-editor="https://docs.google.com/spreadsheets/d/1eWxI18i6syIoVVUaQmKJ8Cfi9Sc2StzHOufApUCy1Ko/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B002 - São José dos Campos (Palmeiras de São José)
+                </button>
+            </div>
+        </div>
+
+        <!-- B003 -->
+        <div class="card loja-item" data-regional="Regional 2" data-regiao="sudeste" data-gerente="clodes" data-estado="sp" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B003 - SP</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 2</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B003" data-nome="B003 - Osasco (Centro)" data-regional="Regional 2" data-uf="SP"
+                        data-editor="https://docs.google.com/spreadsheets/d/1rxe-3KyclRlaPHX8dXu8VwEWJPfiVwcKKFwUziHKqgw/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B003 - Osasco (Centro)
+                </button>
+            </div>
+        </div>
+
+        <!-- B004E -->
+        <div class="card loja-item" data-regional="Regional 2" data-regiao="sudeste" data-gerente="clodes" data-estado="sp" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B004E - SP</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 2</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B004E" data-nome="B004E - Santo Amaro (Santo Amaro)" data-regional="Regional 2" data-uf="SP"
+                        data-editor="https://docs.google.com/spreadsheets/d/1rxe-3KyclRlaPHX8dXu8VwEWJPfiVwcKKFwUziHKqgw/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B004E - Santo Amaro (Santo Amaro)
+                </button>
+            </div>
+        </div>
+
+        <!-- B004 -->
+        <div class="card loja-item" data-regional="Regional 2" data-regiao="sudeste" data-gerente="clodes" data-estado="sp" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B004 - SP</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 2</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B004" data-nome="B004 - Ragueb Chohfi (Parque Boa Esperança)" data-regional="Regional 2" data-uf="SP"
+                        data-editor="https://docs.google.com/spreadsheets/d/1rxe-3KyclRlaPHX8dXu8VwEWJPfiVwcKKFwUziHKqgw/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B004 - Ragueb Chohfi (Parque Boa Esperança)
+                </button>
+            </div>
+        </div>
+
+        <!-- B005E -->
+        <div class="card loja-item" data-regional="Regional 2" data-regiao="sudeste" data-gerente="clodes" data-estado="sp" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B005E - SP</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 2</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B005E" data-nome="B005E - Guarulhos (Centro)" data-regional="Regional 2" data-uf="SP"
+                        data-editor="https://docs.google.com/spreadsheets/d/1rxe-3KyclRlaPHX8dXu8VwEWJPfiVwcKKFwUziHKqgw/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B005E - Guarulhos (Centro)
+                </button>
+            </div>
+        </div>
+
+        <!-- B006 -->
+        <div class="card loja-item" data-regional="Regional 2" data-regiao="sudeste" data-gerente="clodes" data-estado="sp" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B006 - SP</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 2</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B006" data-nome="B006 - São Bernardo do Campo (Centro)" data-regional="Regional 2" data-uf="SP"
+                        data-editor="https://docs.google.com/spreadsheets/d/1G0DXuCyiEmtSt0-HkP9MecQRx6Q3XcCgh6tRvrboE2Y/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B006 - São Bernardo do Campo (Centro)
+                </button>
+            </div>
+        </div>
+
+        <!-- B007 -->
+        <div class="card loja-item" data-regional="Regional 2" data-regiao="sudeste" data-gerente="clodes" data-estado="sp" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B007 - SP</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 2</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B007" data-nome="B007 - Pinheiros (Pinheiros)" data-regional="Regional 2" data-uf="SP"
+                        data-editor="https://docs.google.com/spreadsheets/d/1n7kJbih6DUrbCKkykqb8MNNYG_vntQRKWAgEznOsdFs/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B007 - Pinheiros (Pinheiros)
+                </button>
+            </div>
+        </div>
+
+        <!-- B008 -->
+        <div class="card loja-item" data-regional="Regional 2" data-regiao="sudeste" data-gerente="clodes" data-estado="sp" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B008 - SP</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 2</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B008" data-nome="B008 - Carapicuíba (Centro)" data-regional="Regional 2" data-uf="SP"
+                        data-editor="https://docs.google.com/spreadsheets/d/19geRRn1qEWpsCqlK7jN4CY-XNokyNpuN__T6eywD1C0/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B008 - Carapicuíba (Centro)
+                </button>
+            </div>
+        </div>
+
+        <!-- B009 -->
+        <div class="card loja-item" data-regional="Regional 2" data-regiao="sudeste" data-gerente="clodes" data-estado="sp" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B009 - SP</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 2</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B009" data-nome="B009 - Tatuapé (Tatuapé)" data-regional="Regional 2" data-uf="SP"
+                        data-editor="https://docs.google.com/spreadsheets/d/1n380LhVH0KZRXDMvYPcYZhZ9YvE8rRDaLjGFyPtnbGI/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B009 - Tatuapé (Tatuapé)
+                </button>
+            </div>
+        </div>
+
+        <!-- B010 -->
+        <div class="card loja-item" data-regional="Regional 2" data-regiao="sudeste" data-gerente="clodes" data-estado="sp" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B010 - SP</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 2</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B010" data-nome="B010 - Brás (Bras)" data-regional="Regional 2" data-uf="SP"
+                        data-editor="https://docs.google.com/spreadsheets/d/1JEgfr1dLlsJrYB_MZC8Xlx9G4RvvA2R9RBPxr_64iBg/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B010 - Brás (Bras)
+                </button>
+            </div>
+        </div>
+
+        <!-- B011 -->
+        <div class="card loja-item" data-regional="Regional 2" data-regiao="sudeste" data-gerente="clodes" data-estado="sp" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B011 - SP</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 2</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B011" data-nome="B011 - São Miguel (São Miguel Paulista)" data-regional="Regional 2" data-uf="SP"
+                        data-editor="https://docs.google.com/spreadsheets/d/18pht6QFV5ogRJgcihHuaD0foGvELsGgzMINfm1lrgBg/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B011 - São Miguel (São Miguel Paulista)
+                </button>
+            </div>
+        </div>
+
+        <!-- B012 -->
+        <div class="card loja-item" data-regional="Regional 2" data-regiao="sudeste" data-gerente="clodes" data-estado="sp" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B012 - SP</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 2</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B012" data-nome="B012 - Brás II (Bras)" data-regional="Regional 2" data-uf="SP"
+                        data-editor="https://docs.google.com/spreadsheets/d/1KM_db_JkCje8wzUraxqieNA9Q9j5SiJdmJFVxp-PAHI/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B012 - Brás II (Bras)
+                </button>
+            </div>
+        </div>
+
+        <!-- B013 -->
+        <div class="card loja-item" data-regional="Regional 1" data-regiao="sul" data-gerente="anderson" data-estado="sc" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B013 - SC</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 1</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B013" data-nome="B013 - Florianópolis (Centro)" data-regional="Regional 1" data-uf="SC"
+                        data-editor="https://docs.google.com/spreadsheets/d/1nXScGWP5fzWy67oA63beweQKRVmUWDE0cWD5aoAn5XY/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B013 - Florianópolis (Centro)
+                </button>
+            </div>
+        </div>
+
+        <!-- B014 -->
+        <div class="card loja-item" data-regional="Regional 1" data-regiao="sul" data-gerente="anderson" data-estado="sc" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B014 - SC</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 1</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B014" data-nome="B014 - Blumenau (Centro)" data-regional="Regional 1" data-uf="SC"
+                        data-editor="https://docs.google.com/spreadsheets/d/1nXScGWP5fzWy67oA63beweQKRVmUWDE0cWD5aoAn5XY/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B014 - Blumenau (Centro)
+                </button>
+            </div>
+        </div>
+
+        <!-- B015 -->
+        <div class="card loja-item" data-regional="Regional 1" data-regiao="sul" data-gerente="anderson" data-estado="rs" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B015 - RS</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 1</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B015" data-nome="B015 - Porto Alegre (Centro Histórico)" data-regional="Regional 1" data-uf="RS"
+                        data-editor="https://docs.google.com/spreadsheets/d/1BK08gF3LPgzaIR-XjfAa7CifPOYNbki7JU9pUqCQQ5U/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B015 - Porto Alegre (Centro Histórico)
+                </button>
+            </div>
+        </div>
+
+        <!-- B016 -->
+        <div class="card loja-item" data-regional="Regional 1" data-regiao="sul" data-gerente="anderson" data-estado="sc" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B016 - SC</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 1</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B016" data-nome="B016 - Balneário Camboriú (Centro)" data-regional="Regional 1" data-uf="SC"
+                        data-editor="https://docs.google.com/spreadsheets/d/1q20E91iAcKuMrTup1m1kARsKm23Xw-rreygFAFAxT3g/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B016 - Balneário Camboriú (Centro)
+                </button>
+            </div>
+        </div>
+
+        <!-- B017 -->
+        <div class="card loja-item" data-regional="Regional 1" data-regiao="sul" data-gerente="anderson" data-estado="rs" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B017 - RS</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 1</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B017" data-nome="B017 - São Leopoldo (Centro)" data-regional="Regional 1" data-uf="RS"
+                        data-editor="https://docs.google.com/spreadsheets/d/14oCRBaWYbH_qFYx9cUWBGWXL6o9SeTmTrvrMpa05WrU/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B017 - São Leopoldo (Centro)
+                </button>
+            </div>
+        </div>
+
+        <!-- B018 -->
+        <div class="card loja-item" data-regional="Regional 2" data-regiao="sudeste" data-gerente="clodes" data-estado="sp" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B018 - SP</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 2</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B018" data-nome="B018 - São Bernardo 2 (Centro)" data-regional="Regional 2" data-uf="SP"
+                        data-editor="https://docs.google.com/spreadsheets/d/1hrO_fuoc7GLB7fBp8g00lGOyCEHLSkfmK4eTudI8lRg/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B018 - São Bernardo 2 (Centro)
+                </button>
+            </div>
+        </div>
+
+        <!-- B019 -->
+        <div class="card loja-item" data-regional="Regional 1" data-regiao="centro-oeste" data-gerente="anderson" data-estado="go" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B019 - GO</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 1</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B019" data-nome="B019 - Goiania (Set Campinas)" data-regional="Regional 1" data-uf="GO"
+                        data-editor="https://docs.google.com/spreadsheets/d/1yXbDfvW9oTO_yPPFL5sFZx37vnCE35kPy0_Px0nwmnI/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B019 - Goiania (Set Campinas)
+                </button>
+            </div>
+        </div>
+
+        <!-- B020 -->
+        <div class="card loja-item" data-regional="Regional 1" data-regiao="sul" data-gerente="anderson" data-estado="rs" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B020 - RS</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 1</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B020" data-nome="B020 - Porto Alegre 2 (Centro Historico)" data-regional="Regional 1" data-uf="RS"
+                        data-editor="https://docs.google.com/spreadsheets/d/1BJUv3goiH5piWSeQAYBc6nfIc9AN0naRe3owyJOKK-0/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B020 - Porto Alegre 2 (Centro Historico)
+                </button>
+            </div>
+        </div>
+
+        <!-- B021 -->
+        <div class="card loja-item" data-regional="Regional 1" data-regiao="sul" data-gerente="anderson" data-estado="rs" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B021 - RS</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 1</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B021" data-nome="B021 - Porto Alegre 3 (Centro Historico)" data-regional="Regional 1" data-uf="RS"
+                        data-editor="https://docs.google.com/spreadsheets/d/1F_ygWcVS0wSVpUVi3Px_2FUM-8NEqvQ1rop3DirhwQM/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B021 - Porto Alegre 3 (Centro Historico)
+                </button>
+            </div>
+        </div>
+
+        <!-- B022 -->
+        <div class="card loja-item" data-regional="Regional 1" data-regiao="sul" data-gerente="anderson" data-estado="pr" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B022 - PR</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 1</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B022" data-nome="B022 - Curitiba (Centro)" data-regional="Regional 1" data-uf="PR"
+                        data-editor="https://docs.google.com/spreadsheets/d/1oYKhF2tpbZQFqqFm5hTK1vd6j7dcqzPpsB2EDSay6g4/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B022 - Curitiba (Centro)
+                </button>
+            </div>
+        </div>
+
+        <!-- B023 -->
+        <div class="card loja-item" data-regional="Regional 1" data-regiao="sul" data-gerente="anderson" data-estado="rs" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B023 - RS</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 1</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B023" data-nome="B023 - Porto Alegre 4 (Centro Historico)" data-regional="Regional 1" data-uf="RS"
+                        data-editor="https://docs.google.com/spreadsheets/d/1aX5ygyyDKz7WKFAohGkJmLPL0REWuVXIV-A34Y1jxw8/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B023 - Porto Alegre 4 (Centro Historico)
+                </button>
+            </div>
+        </div>
+
+        <!-- B024 -->
+        <div class="card loja-item" data-regional="Regional 1" data-regiao="nordeste" data-gerente="anderson" data-estado="ce" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B024 - CE</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 1</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B024" data-nome="B024 - Fortaleza (Papicu)" data-regional="Regional 1" data-uf="CE"
+                        data-editor="https://docs.google.com/spreadsheets/d/1pLmJuCZ6JZL2MosUeJF-XDCQYp1D_SqOISHsV14FAAQ/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B024 - Fortaleza (Papicu)
+                </button>
+            </div>
+        </div>
+
+        <!-- B025 -->
+        <div class="card loja-item" data-regional="Regional 3" data-regiao="nordeste" data-gerente="sem gerente" data-estado="ba" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B025 - BA</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 3</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B025" data-nome="B025 - Salvador (Caminho das Arvores)" data-regional="Regional 3" data-uf="BA"
+                        data-editor="https://docs.google.com/spreadsheets/d/1LqR5O-9sD4e402h2Fz5e8BvG4L9J0_e2K1L2M3N4O5P/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B025 - Salvador (Caminho das Arvores)
+                </button>
+            </div>
+        </div>
+
+        <!-- B026 -->
+        <div class="card loja-item" data-regional="Regional 3" data-regiao="nordeste" data-gerente="sem gerente" data-estado="ba" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B026 - BA</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 3</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B026" data-nome="B026 - Salvador 2 (Cassange)" data-regional="Regional 3" data-uf="BA"
+                        data-editor="https://docs.google.com/spreadsheets/d/1LqR5O-9sD4e402h2Fz5e8BvG4L9J0_e2K1L2M3N4O5P/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B026 - Salvador 2 (Cassange)
+                </button>
+            </div>
+        </div>
+
+        <!-- B027 -->
+        <div class="card loja-item" data-regional="Regional 1" data-regiao="nordeste" data-gerente="anderson" data-estado="pe" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B027 - PE</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 1</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B027" data-nome="B027 - Olinda (Casa Caiada)" data-regional="Regional 1" data-uf="PE"
+                        data-editor="https://docs.google.com/spreadsheets/d/1LqR5O-9sD4e402h2Fz5e8BvG4L9J0_e2K1L2M3N4O5P/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B027 - Olinda (Casa Caiada)
+                </button>
+            </div>
+        </div>
+
+        <!-- B028 -->
+        <div class="card loja-item" data-regional="Regional 1" data-regiao="sul" data-gerente="anderson" data-estado="pr" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B028 - PR</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 1</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B028" data-nome="B028 - Maringá (Zona 01)" data-regional="Regional 1" data-uf="PR"
+                        data-editor="https://docs.google.com/spreadsheets/d/1LqR5O-9sD4e402h2Fz5e8BvG4L9J0_e2K1L2M3N4O5P/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B028 - Maringá (Zona 01)
+                </button>
+            </div>
+        </div>
+
+        <!-- B029 -->
+        <div class="card loja-item" data-regional="Regional 1" data-regiao="nordeste" data-gerente="anderson" data-estado="rn" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B029 - RN</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 1</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B029" data-nome="B029 - Natal (Tirol)" data-regional="Regional 1" data-uf="RN"
+                        data-editor="https://docs.google.com/spreadsheets/d/1LqR5O-9sD4e402h2Fz5e8BvG4L9J0_e2K1L2M3N4O5P/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B029 - Natal (Tirol)
+                </button>
+            </div>
+        </div>
+
+        <!-- B030 -->
+        <div class="card loja-item" data-regional="Regional 2" data-regiao="sudeste" data-gerente="clodes" data-estado="sp" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B030 - SP</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 2</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B030" data-nome="B030 - Av Paulista (Av. Paulista)" data-regional="Regional 2" data-uf="SP"
+                        data-editor="https://docs.google.com/spreadsheets/d/1LqR5O-9sD4e402h2Fz5e8BvG4L9J0_e2K1L2M3N4O5P/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B030 - Av Paulista (Av. Paulista)
+                </button>
+            </div>
+        </div>
+
+        <!-- B031 -->
+        <div class="card loja-item" data-regional="Regional 1" data-regiao="nordeste" data-gerente="anderson" data-estado="ce" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B031 - CE</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 1</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B031" data-nome="B031 - Fortaleza 2 (Nordeste)" data-regional="Regional 1" data-uf="CE"
+                        data-editor="https://docs.google.com/spreadsheets/d/1LqR5O-9sD4e402h2Fz5e8BvG4L9J0_e2K1L2M3N4O5P/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B031 - Fortaleza 2 (Nordeste)
+                </button>
+            </div>
+        </div>
+
+        <!-- B032 -->
+        <div class="card loja-item" data-regional="Regional 3" data-regiao="nordeste" data-gerente="sem gerente" data-estado="ba" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B032 - BA</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 3</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B032" data-nome="B032 - Salvador 3 (Shopping Barra)" data-regional="Regional 3" data-uf="BA"
+                        data-editor="https://docs.google.com/spreadsheets/d/1LqR5O-9sD4e402h2Fz5e8BvG4L9J0_e2K1L2M3N4O5P/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B032 - Salvador 3 (Shopping Barra)
+                </button>
+            </div>
+        </div>
+
+        <!-- B033 -->
+        <div class="card loja-item" data-regional="Regional 1" data-regiao="nordeste" data-gerente="anderson" data-estado="pe" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B033 - PE</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 1</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B033" data-nome="B033 - Recife (Shopping Tacaruna)" data-regional="Regional 1" data-uf="PE"
+                        data-editor="https://docs.google.com/spreadsheets/d/1LqR5O-9sD4e402h2Fz5e8BvG4L9J0_e2K1L2M3N4O5P/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B033 - Recife (Shopping Tacaruna)
+                </button>
+            </div>
+        </div>
+
+        <!-- B034 -->
+        <div class="card loja-item" data-regional="Regional 3" data-regiao="nordeste" data-gerente="sem gerente" data-estado="ba" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B034 - BA</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 3</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B034" data-nome="B034 - Salvador 4 (Bonocô)" data-regional="Regional 3" data-uf="BA"
+                        data-editor="https://docs.google.com/spreadsheets/d/1IDF8d8SuWQQIZ_NN8MLqmb8izo3A-zR7wpgnXbIvabo/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B034 - Salvador 4 (Bonocô)
+                </button>
+            </div>
+        </div>
+
+        <!-- B035 -->
+        <div class="card loja-item" data-regional="Regional 1" data-regiao="nordeste" data-gerente="anderson" data-estado="ce" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B035 - CE</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 1</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B035" data-nome="B035 - Fortaleza 3 (Rio Mar Kennedy)" data-regional="Regional 1" data-uf="CE"
+                        data-editor="https://docs.google.com/spreadsheets/d/1LqR5O-9sD4e402h2Fz5e8BvG4L9J0_e2K1L2M3N4O5P/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B035 - Fortaleza 3 (Rio Mar Kennedy)
+                </button>
+            </div>
+        </div>
+
+        <!-- B036 -->
+        <div class="card loja-item" data-regional="Regional 1" data-regiao="nordeste" data-gerente="anderson" data-estado="ce" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B036 - CE</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 1</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B036" data-nome="B036 - Fortaleza 4 (Centro II)" data-regional="Regional 1" data-uf="CE"
+                        data-editor="https://docs.google.com/spreadsheets/d/1LqR5O-9sD4e402h2Fz5e8BvG4L9J0_e2K1L2M3N4O5P/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B036 - Fortaleza 4 (Centro II)
+                </button>
+            </div>
+        </div>
+
+        <!-- B037 -->
+        <div class="card loja-item" data-regional="Regional 1" data-regiao="nordeste" data-gerente="anderson" data-estado="ce" style="padding: 16px;">
+            <div class="card-header" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <span class="card-badge" style="background-color: #E83B84; color: #FFFFFF; font-weight: bold; padding: 3px 8px; border-radius: 6px; font-size: 12px;">B037 - CE</span>
+                <span style="font-size: 11px; opacity: 0.6; font-weight: 500; color: var(--text-main);">Regional 1</span>
+            </div>
+            <div>
+                <button type="button" data-loja="B037" data-nome="B037 - Fortaleza 5 (Parangaba)" data-regional="Regional 1" data-uf="CE"
+                        data-editor="https://docs.google.com/spreadsheets/d/1LqR5O-9sD4e402h2Fz5e8BvG4L9J0_e2K1L2M3N4O5P/edit?usp=drive_link"
+                        onclick="abrirRecebimentoLoja(this)"
+                        class="btn-action" style="font-size: 12px; padding: 8px; width: 100%; text-align: left; border: none; cursor: pointer; background-color: #E83B84; color: #FFFFFF;">
+                    <i class="fa-solid fa-eye"></i> B037 - Fortaleza 5 (Parangaba)
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- TELA 3: VISUALIZAÇÃO DA PLANILHA -->
+<div id="recebimento-visualizar" style="display: none; flex-direction: column; height: 100%;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 12px; flex-wrap: wrap;">
+        <div style="display: flex; align-items: center; gap: 12px;">
+            <button type="button" class="btn-voltar"
+                    onclick="if(window._recVisTimer){clearTimeout(window._recVisTimer);}document.getElementById('recVisIframe').src='';document.getElementById('recVisIframe').style.visibility='hidden';document.getElementById('recVisLoading').style.display='none';document.getElementById('recebimento-visualizar').style.display='none';document.getElementById('recebimento-lojas').style.display='flex';document.getElementById('recebimentoBreadcrumb').innerHTML='<i class=\'fa-solid fa-folder-tree\'></i> Caminho: <span>Lojas</span> &gt; <span>Recebimento</span> &gt; <span>Recebimento de Mercadorias</span>';">
+                <i class="fa-solid fa-arrow-left"></i> Voltar às Lojas
+            </button>
+            <span id="recVisTitulo" style="font-size: 13px; font-weight: bold; color: var(--text-main);">Planilha de Recebimento</span>
+        </div>
+        <a id="recVisLinkEditor" href="#" target="_blank" rel="noopener noreferrer" style="font-size: 13px; color: #E4287E; text-decoration: none; font-weight: 500;">
+            <i class="fa-solid fa-up-right-from-square"></i> Abrir em nova aba (Editor)
+        </a>
+    </div>
+
+    <div style="position: relative; background-color: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 16px; flex-grow: 1; display: flex; flex-direction: column; min-height: 70vh;">
+        <div id="recVisLoading" style="position: absolute; inset: 16px; z-index: 2; background-color: var(--bg-card); border-radius: 8px; display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 32px;">
+            <i class="fa-solid fa-spinner fa-spin" style="font-size: 28px; color: #E4287E; margin-bottom: 12px;"></i>
+            <p style="margin: 0 0 14px 0; font-size: 14px; color: var(--text-main);">Carregando visualização completa da planilha...</p>
+            <button type="button"
+                    onclick="if(window._recVisTimer){clearTimeout(window._recVisTimer);}document.getElementById('recVisLoading').style.display='none';document.getElementById('recVisIframe').style.visibility='visible';"
+                    style="background: transparent; border: 1px solid var(--border-color); color: var(--text-main); padding: 6px 14px; border-radius: 6px; font-size: 12px; cursor: pointer;">
+                Exibir agora
+            </button>
+        </div>
+
+        <iframe id="recVisIframe" src=""
+                onload="if(this.src && this.src !== window.location.href){if(window._recVisTimer){clearTimeout(window._recVisTimer);}window._recVisTimer=setTimeout(function(){document.getElementById('recVisLoading').style.display='none';document.getElementById('recVisIframe').style.visibility='visible';}, 2500);}"
+                style="width: 100%; flex-grow: 1; border: none; border-radius: 8px; background-color: #FFFFFF; display: none; visibility: hidden;"></iframe>
+
+        <div id="recVisAviso" style="display: none; flex-direction: column; align-items: center; justify-content: center; flex-grow: 1; text-align: center; padding: 32px;">
+            <i class="fa-solid fa-table" style="font-size: 36px; color: #E4287E; margin-bottom: 12px;"></i>
+            <p style="margin: 0 0 16px 0; font-size: 14px; color: var(--text-main); max-width: 480px;">
+                Esta planilha ainda não possui link <strong>/pubhtml</strong> configurado em <code>modules/recebimento-links.json</code>. Clique abaixo para abrir a planilha da unidade em nova aba:
+            </p>
+            <a id="recVisBotaoAbrir" href="#" target="_blank" rel="noopener noreferrer" class="btn-action" style="text-decoration: none; padding: 10px 20px; border-radius: 8px; font-size: 13px; background-color: #E83B84; color: #FFFFFF;">
+                <i class="fa-solid fa-up-right-from-square"></i> Abrir Planilha da Unidade
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- TELA 4: PASTA DE AVARIAS / VENCIMENTOS / FURTOS -->
+<div id="recebimento-avarias" style="display: none; flex-direction: column;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+        <button type="button" class="btn-voltar"
+                onclick="document.getElementById('recebimento-lojas').style.display='none'; document.getElementById('recebimento-avarias').style.display='none'; document.getElementById('recebimento-visualizar').style.display='none'; document.getElementById('recebimento-menu').style.display='block'; document.getElementById('recebimentoBreadcrumb').innerHTML='<i class=\'fa-solid fa-folder-tree\'></i> Caminho: <span>Lojas</span> &gt; <span>Recebimento</span>';">
+            <i class="fa-solid fa-arrow-left"></i> Voltar às Pastas
+        </button>
+        <span style="font-size: 13px; opacity: 0.8; font-weight: 500; color: var(--text-main);">
+            <i class="fa-solid fa-triangle-exclamation" style="color: #E4287E;"></i> Controle de Avarias &amp; Vencimentos
+        </span>
+    </div>
+
+    <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 30px; text-align: center;">
+        <i class="fa-solid fa-folder-open" style="font-size: 40px; color: #E4287E; margin-bottom: 12px; opacity: 0.8;"></i>
+        <h3 style="margin: 0 0 8px 0; font-size: 16px; color: var(--text-main); text-transform: uppercase;">PASTA DE AVARIAS / VENCIMENTOS / FURTOS</h3>
+        <p style="margin: 0; font-size: 13px; opacity: 0.7; color: var(--text-main);">
+            Esta pasta está estruturada para receber os registros e planilhas de controle de avarias, prazos de vencimento e ocorrências.
+        </p>
+    </div>
+</div>

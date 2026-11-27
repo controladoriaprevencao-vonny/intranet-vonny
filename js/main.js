@@ -31,8 +31,8 @@ window._VN_SENHA_EDITADA_NO_FORM = false;
 window._VN_VALIDADE_CODIGO_MS = 10 * 60 * 1000;
 window._VN_CODIGOS_VERIFICACAO = {};
 window._VN_EMAIL_REMETENTE = 'controladoriaprevencao@gmail.com';
-window._VN_EMAIL_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbyn6H4r_WOwUKGch9WwpESbEOflyZuBcM8CfFRjiptDkQcebOLY9JCECTzsHDaN3xUN/exec';
-window._VN_BOAS_VINDAS_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbyn6H4r_WOwUKGch9WwpESbEOflyZuBcM8CfFRjiptDkQcebOLY9JCECTzsHDaN3xUN/exec';
+window._VN_EMAIL_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbzbIg4TV9SOqgJm_6so5SkR-pYOZhOH8hG7bUv9WTYSM-a3TY990kXoqMds30A-woUm/exec';
+window._VN_BOAS_VINDAS_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbzbIg4TV9SOqgJm_6so5SkR-pYOZhOH8hG7bUv9WTYSM-a3TY990kXoqMds30A-woUm/exec';
 window._VN_SERAFIM_LOGO_URL = 'https://github.com/controladoriaprevencao-vonny/vonny-foto-email/blob/main/joinha%20circulo%20branco.jpeg?raw=true';
 window._VN_SERAFIM_LOGO_BASE64 = '';
 window._VN_SENHAS_TEMP_REVELADAS_TABELA = {};
@@ -148,11 +148,11 @@ window.montarEmailBoasVindasSerafimVonny = function(dadosUsuario) {
                         '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">' +
                             '<tr>' +
                                 '<td valign="middle" style="color:#FFFFFF;">' +
-                                    '<div class="vonny-email-header-sub" style="font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#FFFFFF;font-family:Roboto,Arial,sans-serif;">VONNÝ COSMÉTICOS</div>' +
+                                    '<div class="vonny-email-header-sub" style="font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#FFFFFF;font-family:Roboto,Arial,sans-serif;">VONNÝ COSMÉTICOS • INTRANET CORPORATIVA</div>' +
                                     '<div class="vonny-email-header-title" style="font-size:18px;font-weight:700;text-transform:uppercase;color:#FFFFFF;margin-top:4px;font-family:Roboto,Arial,sans-serif;">BOAS-VINDAS AO SISTEMA</div>' +
                                 '</td>' +
                                 '<td valign="middle" align="right">' +
-                                    '<span class="vonny-email-badge" style="display:inline-block;background-color:#F34691;color:#FFFFFF;padding:5px 12px;border-radius:999px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;font-family:Roboto,Arial,sans-serif;">CADASTRO ATIVO</span>' +
+                                    '<span class="vonny-email-badge" style="display:inline-block;background-color:#F34691;color:#FFFFFF;padding:5px 12px;border-radius:999px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;font-family:Roboto,Arial,sans-serif;">ACESSO LIBERADO</span>' +
                                 '</td>' +
                             '</tr>' +
                         '</table>' +
@@ -239,7 +239,7 @@ window.dispararEmailBoasVindasNovoUsuarioVonny = function(dadosUsuario) {
 
     var payloadEmail = window.montarEmailBoasVindasSerafimVonny(u);
 
-    if (window._VN_BOAS_VINDAS_WEBHOOK_URL) {
+    if (window._VN_BOAS_VINDAS_WEBHOOK_URL && /^https:\/\//i.test(window._VN_BOAS_VINDAS_WEBHOOK_URL)) {
         fetch(window._VN_BOAS_VINDAS_WEBHOOK_URL, {
             method: 'POST',
             mode: 'no-cors',
@@ -266,7 +266,7 @@ window.dispararEmailBoasVindasNovoUsuarioVonny = function(dadosUsuario) {
 
     window.registrarHistoricoVonny(
         'ACESSO',
-        'Disparo automático de boas-vindas (' + payloadEmail.remetente + ' -> ' + emailDestino + ') para o usuário "' + (u.usuario || '') + '" no sistema Controladoria / Prevenção de Perdas / Inventários.',
+        'Disparo automático de boas-vindas (' + payloadEmail.remetente + ' -> ' + emailDestino + ') preparado para o usuário "' + (u.usuario || '') + '".',
         'USUARIOS'
     );
 };
@@ -799,7 +799,7 @@ window.enviarCodigoVerificacaoEmailVonny = function() {
         erroBox.textContent = '';
     }
 
-    if (window._VN_EMAIL_WEBHOOK_URL) {
+    if (window._VN_EMAIL_WEBHOOK_URL && /^https:\/\//i.test(window._VN_EMAIL_WEBHOOK_URL)) {
         fetch(window._VN_EMAIL_WEBHOOK_URL, {
             method: 'POST',
             mode: 'no-cors',
@@ -824,7 +824,7 @@ window.enviarCodigoVerificacaoEmailVonny = function() {
             statusEl.style.color = '#60A5FA';
             statusEl.innerHTML =
                 '<i class="fa-solid fa-envelope-open-text"></i> Código gerado para <strong>' + escaparHtmlEmail(emailDestino) + '</strong> (válido por 10 min). ' +
-                'Modo local sem servidor de e-mail — código de teste: <code style="font-size:12px;font-weight:700;padding:1px 5px;border-radius:4px;background:rgba(59,130,246,0.2);">' + escaparHtmlEmail(codigo) + '</code>';
+                'Modo local — código de teste: <code style="font-size:12px;font-weight:700;padding:1px 5px;border-radius:4px;background:rgba(59,130,246,0.2);">' + escaparHtmlEmail(codigo) + '</code>';
         }
     }
 
@@ -1775,7 +1775,7 @@ window.importarBackupVonny = function(event) {
                 ? dados.usuarios
                 : null;
 
-            var msgConfirm = 'Importar "' + arquivo.name + '" com ' + lojasImportadas.length + ' lojas? Isso substituirá os dados atuais deste ambiente no navegador e na nuvem.';
+            var msgConfirm = 'Importar "' + arquivo.name + '" com ' + lojasImportadas.length + ' lojas? Isso substituirá os dados atuais.';
             if (!confirm(msgConfirm)) return;
 
             localStorage.setItem(window._VN_LOJAS_CUSTOM_KEY, JSON.stringify(lojasImportadas));
@@ -2870,7 +2870,7 @@ window.initControladoriaLojasVonny = function() {
     window.baixarEstadoDaNuvemVonny = function(exibirAviso) {
         if (!urlValida(VN_SYNC_URL)) {
             _leituraInicialConcluida = true;
-            if (exibirAviso) alert('Configure a URL /exec do Google Apps Script no main.js antes de sincronizar.');
+            if (exibirAviso) alert('Configure a URL /exec do Google Apps Script no js/main.js antes de sincronizar.');
             return Promise.resolve(false);
         }
 
@@ -2921,13 +2921,13 @@ window.initControladoriaLojasVonny = function() {
             } catch (e) {}
 
             if (mudou) atualizarTelaSeAberta();
-            if (exibirAviso) alert('Dados sincronizados com a base compartilhada!');
+            if (exibirAviso) alert('Dados sincronizados com sucesso!');
             return true;
         })
         .catch(function(err) {
             _leituraInicialConcluida = true;
             console.warn('Falha ao ler da nuvem:', err);
-            if (exibirAviso) alert('Não foi possível ler os dados compartilhados agora. Verifique a publicação do Apps Script.');
+            if (exibirAviso) alert('Não foi possível ler os dados da planilha agora. Verifique a publicação do Apps Script.');
             return false;
         });
     };

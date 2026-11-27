@@ -18,11 +18,11 @@ const modulePaths = {
     'administrativo': ['modules/Administrativo/administrativo.html', 'modules/administrativo.html']
 };
 
-window._VN_HISTORICO_KEY = 'vonny_controladoria_historico_v1';
-window._VN_LOJAS_CUSTOM_KEY = 'vonny_controladoria_lojas_v1';
-window._VN_PONTOS_KEY = 'vonny_controladoria_pontos_salvamento_v1';
-window._VN_USUARIOS_KEY = 'vonny_intranet_usuarios_v1';
-window._VN_SESSAO_KEY = 'vonny_intranet_sessao_v1';
+window._VN_HISTORICO_KEY = 'vonny_controladoria_historico_homolog_v1';
+window._VN_LOJAS_CUSTOM_KEY = 'vonny_controladoria_lojas_homolog_v1';
+window._VN_PONTOS_KEY = 'vonny_controladoria_pontos_salvamento_homolog_v1';
+window._VN_USUARIOS_KEY = 'vonny_intranet_usuarios_homolog_v1';
+window._VN_SESSAO_KEY = 'vonny_intranet_sessao_homolog_v1';
 
 window._VN_TODAS_VISOES = ['inicio', 'controladoria', 'recebimento', 'financeiro', 'historico', 'administrativo'];
 window._VN_MASCARA_SENHA_ATIVA = '••••••••';
@@ -31,8 +31,8 @@ window._VN_SENHA_EDITADA_NO_FORM = false;
 window._VN_VALIDADE_CODIGO_MS = 10 * 60 * 1000;
 window._VN_CODIGOS_VERIFICACAO = {};
 window._VN_EMAIL_REMETENTE = 'controladoriaprevencao@gmail.com';
-window._VN_EMAIL_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbyn6H4r_WOwUKGch9WwpESbEOflyZuBcM8CfFRjiptDkQcebOLY9JCECTzsHDaN3xUN/exec';
-window._VN_BOAS_VINDAS_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbyn6H4r_WOwUKGch9WwpESbEOflyZuBcM8CfFRjiptDkQcebOLY9JCECTzsHDaN3xUN/exec';
+window._VN_EMAIL_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbzznRrRW3Q4HtZ8kBLNlJFg57K_d3FYL8sV7MSL5y32lnPZsttGn-07w4e0LXfwx45rfQ/exec';
+window._VN_BOAS_VINDAS_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbzznRrRW3Q4HtZ8kBLNlJFg57K_d3FYL8sV7MSL5y32lnPZsttGn-07w4e0LXfwx45rfQ/exec';
 window._VN_SERAFIM_LOGO_URL = 'https://github.com/controladoriaprevencao-vonny/vonny-foto-email/blob/main/joinha%20circulo%20branco.jpeg?raw=true';
 window._VN_SERAFIM_LOGO_BASE64 = '';
 window._VN_SENHAS_TEMP_REVELADAS_TABELA = {};
@@ -108,7 +108,7 @@ window.montarEmailBoasVindasSerafimVonny = function(dadosUsuario) {
         ? obterSrcAvatarSerafimEmail()
         : String(window._VN_SERAFIM_LOGO_URL || '').trim();
 
-    var assunto = 'Boas-vindas à Controladoria / Prevenção de Perdas / Inventários — Vonný Cosméticos';
+    var assunto = '[HOMOLOGAÇÃO] Boas-vindas à Controladoria / Prevenção de Perdas / Inventários — Vonný Cosméticos';
 
     var blocoAvatarHtml = avatarSrc
         ? '<td valign="top" width="116" align="center" bgcolor="#F5F5F5" class="vonny-email-box" style="padding-right:16px;text-align:center;background-color:#F5F5F5;color:#555555;">' +
@@ -148,11 +148,11 @@ window.montarEmailBoasVindasSerafimVonny = function(dadosUsuario) {
                         '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">' +
                             '<tr>' +
                                 '<td valign="middle" style="color:#FFFFFF;">' +
-                                    '<div class="vonny-email-header-sub" style="font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#FFFFFF;font-family:Roboto,Arial,sans-serif;">VONNÝ COSMÉTICOS</div>' +
+                                    '<div class="vonny-email-header-sub" style="font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#FFFFFF;font-family:Roboto,Arial,sans-serif;">VONNÝ COSMÉTICOS • AMBIENTE DE HOMOLOGAÇÃO</div>' +
                                     '<div class="vonny-email-header-title" style="font-size:18px;font-weight:700;text-transform:uppercase;color:#FFFFFF;margin-top:4px;font-family:Roboto,Arial,sans-serif;">BOAS-VINDAS AO SISTEMA</div>' +
                                 '</td>' +
                                 '<td valign="middle" align="right">' +
-                                    '<span class="vonny-email-badge" style="display:inline-block;background-color:#F34691;color:#FFFFFF;padding:5px 12px;border-radius:999px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;font-family:Roboto,Arial,sans-serif;">CADASTRO ATIVO</span>' +
+                                    '<span class="vonny-email-badge" style="display:inline-block;background-color:#F34691;color:#FFFFFF;padding:5px 12px;border-radius:999px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;font-family:Roboto,Arial,sans-serif;">HOMOLOGAÇÃO</span>' +
                                 '</td>' +
                             '</tr>' +
                         '</table>' +
@@ -172,7 +172,7 @@ window.montarEmailBoasVindasSerafimVonny = function(dadosUsuario) {
                                             '<td valign="top" bgcolor="#F5F5F5" class="vonny-email-box vonny-email-text" style="background-color:#F5F5F5;color:#555555;font-family:Roboto,Arial,sans-serif;">' +
                                                 '<div class="vonny-email-accent" style="margin:0 0 8px 0;font-size:17px;font-weight:700;color:#E4287E;text-transform:uppercase;font-family:Roboto,Arial,sans-serif;">OLÁ, ' + escaparHtmlEmail(nome.toUpperCase()) + '!</div>' +
                                                 '<p class="vonny-email-text" style="margin:0 0 8px 0;font-size:13px;line-height:1.55;color:#555555;font-family:Roboto,Arial,sans-serif;">' +
-                                                    'Que alegria ter você com a gente! Seu acesso foi cadastrado no sistema de <strong class="vonny-email-text" style="color:#555555;">Controladoria / Prevenção de Perdas / Inventários</strong> da <strong class="vonny-email-text" style="color:#555555;">Vonný Cosméticos</strong>.' +
+                                                    'Que alegria ter você com a gente! Seu acesso foi cadastrado no sistema de <strong class="vonny-email-text" style="color:#555555;">Controladoria / Prevenção de Perdas / Inventários (Homologação)</strong> da <strong class="vonny-email-text" style="color:#555555;">Vonný Cosméticos</strong>.' +
                                                 '</p>' +
                                                 '<p class="vonny-email-text" style="margin:0;font-size:13px;line-height:1.55;color:#555555;font-family:Roboto,Arial,sans-serif;">' +
                                                     'Conte com a nossa equipe no dia a dia para cuidar dos processos e fortalecer nossos resultados.' +
@@ -202,17 +202,17 @@ window.montarEmailBoasVindasSerafimVonny = function(dadosUsuario) {
                 '</tr>' +
                 '<tr>' +
                     '<td bgcolor="#F5F5F5" class="vonny-email-footer vonny-email-text" style="background-color:#F5F5F5;border-top:1px solid #FFD2E9;padding:12px 24px;font-size:11px;color:#555555;text-align:center;font-family:Roboto,Arial,sans-serif;">' +
-                        '<strong class="vonny-email-accent" style="color:#E4287E;">Vonný Cosméticos</strong> • Controladoria / Prevenção de Perdas / Inventários' +
+                        '<strong class="vonny-email-accent" style="color:#E4287E;">Vonný Cosméticos</strong> • Controladoria / Prevenção de Perdas / Inventários (Homologação)' +
                     '</td>' +
                 '</tr>' +
             '</table>' +
         '</div>';
 
     var texto =
-        'VONNÝ COSMÉTICOS — BOAS-VINDAS AO SISTEMA\n' +
+        'VONNÝ COSMÉTICOS — BOAS-VINDAS AO SISTEMA (HOMOLOGAÇÃO)\n' +
         'Controladoria / Prevenção de Perdas / Inventários\n\n' +
         'Olá, ' + nome + '! Que alegria ter você com a gente!\n' +
-        'Seu acesso foi cadastrado no sistema de Controladoria / Prevenção de Perdas / Inventários da Vonný Cosméticos.\n\n' +
+        'Seu acesso foi cadastrado no sistema de Controladoria / Prevenção de Perdas / Inventários (Homologação) da Vonný Cosméticos.\n\n' +
         'Dados do seu acesso:\n' +
         '- Nome: ' + nome + '\n' +
         '- E-mail: ' + (email || '[preencher]') + '\n' +
@@ -239,7 +239,7 @@ window.dispararEmailBoasVindasNovoUsuarioVonny = function(dadosUsuario) {
 
     var payloadEmail = window.montarEmailBoasVindasSerafimVonny(u);
 
-    if (window._VN_BOAS_VINDAS_WEBHOOK_URL) {
+    if (window._VN_BOAS_VINDAS_WEBHOOK_URL && /^https:\/\//i.test(window._VN_BOAS_VINDAS_WEBHOOK_URL)) {
         fetch(window._VN_BOAS_VINDAS_WEBHOOK_URL, {
             method: 'POST',
             mode: 'no-cors',
@@ -266,7 +266,7 @@ window.dispararEmailBoasVindasNovoUsuarioVonny = function(dadosUsuario) {
 
     window.registrarHistoricoVonny(
         'ACESSO',
-        'Disparo automático de boas-vindas (' + payloadEmail.remetente + ' -> ' + emailDestino + ') para o usuário "' + (u.usuario || '') + '" no sistema Controladoria / Prevenção de Perdas / Inventários.',
+        'Disparo automático de boas-vindas (' + payloadEmail.remetente + ' -> ' + emailDestino + ') para o usuário "' + (u.usuario || '') + '" no ambiente de Homologação.',
         'USUARIOS'
     );
 };
@@ -285,7 +285,7 @@ window.reenviarEmailUsuarioVonny = function(idUsuario) {
         return;
     }
 
-    if (!confirm('Reenviar o e-mail de boas-vindas para "' + emailDestino + '" (' + (alvo.nome || alvo.usuario) + ')?')) {
+    if (!confirm('Reenviar o e-mail de boas-vindas (Homologação) para "' + emailDestino + '" (' + (alvo.nome || alvo.usuario) + ')?')) {
         return;
     }
 
@@ -356,12 +356,20 @@ window.obterUsuariosVonny = function() {
     try {
         var raw = localStorage.getItem(window._VN_USUARIOS_KEY);
         if (!raw) {
-            localStorage.setItem(window._VN_USUARIOS_KEY, JSON.stringify(padraoAdmin));
+            if (typeof window._VN_SET_ITEM_SILENCIOSO === 'function') {
+                window._VN_SET_ITEM_SILENCIOSO(window._VN_USUARIOS_KEY, JSON.stringify(padraoAdmin));
+            } else {
+                localStorage.setItem(window._VN_USUARIOS_KEY, JSON.stringify(padraoAdmin));
+            }
             return padraoAdmin;
         }
         var lista = JSON.parse(raw);
         if (!Array.isArray(lista) || lista.length === 0) {
-            localStorage.setItem(window._VN_USUARIOS_KEY, JSON.stringify(padraoAdmin));
+            if (typeof window._VN_SET_ITEM_SILENCIOSO === 'function') {
+                window._VN_SET_ITEM_SILENCIOSO(window._VN_USUARIOS_KEY, JSON.stringify(padraoAdmin));
+            } else {
+                localStorage.setItem(window._VN_USUARIOS_KEY, JSON.stringify(padraoAdmin));
+            }
             return padraoAdmin;
         }
         return lista.map(window.normalizarContaUsuarioVonny);
@@ -791,7 +799,7 @@ window.enviarCodigoVerificacaoEmailVonny = function() {
         erroBox.textContent = '';
     }
 
-    if (window._VN_EMAIL_WEBHOOK_URL) {
+    if (window._VN_EMAIL_WEBHOOK_URL && /^https:\/\//i.test(window._VN_EMAIL_WEBHOOK_URL)) {
         fetch(window._VN_EMAIL_WEBHOOK_URL, {
             method: 'POST',
             mode: 'no-cors',
@@ -816,7 +824,7 @@ window.enviarCodigoVerificacaoEmailVonny = function() {
             statusEl.style.color = '#60A5FA';
             statusEl.innerHTML =
                 '<i class="fa-solid fa-envelope-open-text"></i> Código gerado para <strong>' + escaparHtmlEmail(emailDestino) + '</strong> (válido por 10 min). ' +
-                'Modo local sem servidor de e-mail — código de teste: <code style="font-size:12px;font-weight:700;padding:1px 5px;border-radius:4px;background:rgba(59,130,246,0.2);">' + escaparHtmlEmail(codigo) + '</code>';
+                'Modo local — código de teste: <code style="font-size:12px;font-weight:700;padding:1px 5px;border-radius:4px;background:rgba(59,130,246,0.2);">' + escaparHtmlEmail(codigo) + '</code>';
         }
     }
 
@@ -859,7 +867,7 @@ window.atualizarInterfaceSessaoVonny = function() {
             var cargoDept = [conta.cargo, conta.departamento].filter(Boolean).join(' • ');
             nomeSpan.textContent = (conta.nome || conta.usuario) + (cargoDept ? ' (' + cargoDept + ')' : '');
         } else {
-            nomeSpan.textContent = 'Equipe Vonný';
+            nomeSpan.textContent = 'Equipe Vonný [HOMOLOG]';
         }
     }
 
@@ -1703,7 +1711,7 @@ window.exportarBackupVonny = function() {
         var agora = new Date();
         var dataArq = agora.toISOString().slice(0, 10);
         var payload = {
-            sistema: 'Vonny Cosmeticos - Controladoria',
+            sistema: 'Vonny Cosmeticos - Controladoria (HOMOLOGACAO)',
             exportadoEm: agora.toLocaleDateString('pt-BR') + ' ' + agora.toLocaleTimeString('pt-BR'),
             lojas: lojasAtuais,
             pontosSalvamento: pontosAtuais,
@@ -1715,7 +1723,7 @@ window.exportarBackupVonny = function() {
         var url = URL.createObjectURL(blob);
         var a = document.createElement('a');
         a.href = url;
-        a.download = 'backup_vonny_controladoria_' + dataArq + '.json';
+        a.download = 'backup_vonny_homologacao_' + dataArq + '.json';
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -1767,7 +1775,7 @@ window.importarBackupVonny = function(event) {
                 ? dados.usuarios
                 : null;
 
-            var msgConfirm = 'Importar "' + arquivo.name + '" com ' + lojasImportadas.length + ' lojas? Isso substituirá os dados atuais deste ambiente no navegador.';
+            var msgConfirm = 'Importar "' + arquivo.name + '" com ' + lojasImportadas.length + ' lojas na HOMOLOGAÇÃO? Isso substituirá os dados atuais deste ambiente de testes.';
             if (!confirm(msgConfirm)) return;
 
             localStorage.setItem(window._VN_LOJAS_CUSTOM_KEY, JSON.stringify(lojasImportadas));
@@ -1797,7 +1805,10 @@ window.importarBackupVonny = function(event) {
                 'Importou backup "' + arquivo.name + '" com ' + lojasImportadas.length + ' lojas.',
                 'ADMINISTRATIVO'
             );
-            alert('Backup importado com sucesso (' + lojasImportadas.length + ' lojas)!');
+            if (typeof window.enviarEstadoParaNuvemVonny === 'function') {
+                window.enviarEstadoParaNuvemVonny('IMPORTACAO_BACKUP', 'Importou backup "' + arquivo.name + '"', 'ADMINISTRATIVO', true);
+            }
+            alert('Backup importado com sucesso na Homologação (' + lojasImportadas.length + ' lojas)!');
         } catch (err) {
             console.error('Erro ao importar backup:', err);
             alert('Erro ao ler o arquivo JSON. Verifique se o arquivo não está corrompido.');
@@ -2401,7 +2412,7 @@ window.fecharModalRecebimento = function() {
 window.initControladoriaLojasVonny = function() {
     var W = window;
     var $ = function(id) { return document.getElementById(id); };
-    var STORAGE_LOJAS = window._VN_LOJAS_CUSTOM_KEY || 'vonny_controladoria_lojas_v1';
+    var STORAGE_LOJAS = window._VN_LOJAS_CUSTOM_KEY || 'vonny_controladoria_lojas_homolog_v1';
 
     function parseDataBR(str) {
         var m = (str || '').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
@@ -2451,7 +2462,11 @@ window.initControladoriaLojasVonny = function() {
         } catch (e) {}
         var inicial = extrairLojasDoDOM();
         if (inicial.length > 0) {
-            localStorage.setItem(STORAGE_LOJAS, JSON.stringify(inicial));
+            if (typeof window._VN_SET_ITEM_SILENCIOSO === 'function') {
+                window._VN_SET_ITEM_SILENCIOSO(STORAGE_LOJAS, JSON.stringify(inicial));
+            } else {
+                localStorage.setItem(STORAGE_LOJAS, JSON.stringify(inicial));
+            }
         }
         return inicial;
     }
@@ -2748,17 +2763,19 @@ window.initControladoriaLojasVonny = function() {
 };
 
 // =========================================================================
-// SINCRONIZAÇÃO COMPARTILHADA VIA GOOGLE APPS SCRIPT (ETAPA B - COMPLETA)
+// SINCRONIZAÇÃO COMPARTILHADA VIA GOOGLE APPS SCRIPT (HOMOLOGAÇÃO - BLINDADA)
 // =========================================================================
 (function() {
-    var VN_SYNC_URL = 'https://script.google.com/macros/s/AKfycbzbIg4TV9SOqgJm_6so5SkR-pYOZhOH8hG7bUv9WTYSM-a3TY990kXoqMds30A-woUm/exec';
-    var KEY_LOJAS = 'vonny_controladoria_lojas_v1';
-    var KEY_HIST = 'vonny_controladoria_historico_v1';
-    var KEY_PONTOS = 'vonny_controladoria_pontos_salvamento_v1';
-    var KEY_USUARIOS = 'vonny_intranet_usuarios_v1';
-    var KEY_SYNC_META = 'vonny_controladoria_sync_meta_v1';
+    var VN_SYNC_URL = 'https://script.google.com/macros/s/AKfycbzznRrRW3Q4HtZ8kBLNlJFg57K_d3FYL8sV7MSL5y32lnPZsttGn-07w4e0LXfwx45rfQ/exec';
+    var KEY_LOJAS = 'vonny_controladoria_lojas_homolog_v1';
+    var KEY_HIST = 'vonny_controladoria_historico_homolog_v1';
+    var KEY_PONTOS = 'vonny_controladoria_pontos_salvamento_homolog_v1';
+    var KEY_USUARIOS = 'vonny_intranet_usuarios_homolog_v1';
+    var KEY_SYNC_META = 'vonny_controladoria_sync_meta_homolog_v1';
     var _aplicandoRemoto = false;
+    var _leituraInicialConcluida = false;
     var _ultimoJsonRemoto = '';
+    var _qtdUsuariosRemotos = 0;
 
     function urlValida(u) {
         return typeof u === 'string' && /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/i.test(u.trim());
@@ -2774,13 +2791,19 @@ window.initControladoriaLojasVonny = function() {
         }
     }
 
-    function salvarArrayLocalSilencioso(chave, arr) {
+    var _setItemOriginal = localStorage.setItem.bind(localStorage);
+
+    window._VN_SET_ITEM_SILENCIOSO = function(chave, valor) {
         _aplicandoRemoto = true;
         try {
-            _setItemOriginal(chave, JSON.stringify(Array.isArray(arr) ? arr : []));
+            _setItemOriginal(chave, valor);
         } catch (e) {} finally {
             _aplicandoRemoto = false;
         }
+    };
+
+    function salvarArrayLocalSilencioso(chave, arr) {
+        window._VN_SET_ITEM_SILENCIOSO(chave, JSON.stringify(Array.isArray(arr) ? arr : []));
     }
 
     function atualizarTelaSeAberta() {
@@ -2803,8 +2826,15 @@ window.initControladoriaLojasVonny = function() {
         } catch (e) {}
     }
 
-    window.enviarEstadoParaNuvemVonny = function(acao, detalhe, lojaRef) {
+    window.enviarEstadoParaNuvemVonny = function(acao, detalhe, lojaRef, forcar) {
         if (!urlValida(VN_SYNC_URL)) return Promise.resolve(false);
+        if (!forcar && !_leituraInicialConcluida) return Promise.resolve(false);
+
+        var usuariosLocais = lerArrayLocal(KEY_USUARIOS);
+        var apenasAdminPadraoLocal = (usuariosLocais.length === 1 && usuariosLocais[0].id === 'usr_admin_padrao');
+        if (!forcar && apenasAdminPadraoLocal && _qtdUsuariosRemotos > 1) {
+            return Promise.resolve(false);
+        }
 
         var payload = {
             acao: acao || 'SYNC_ESTADO',
@@ -2813,7 +2843,7 @@ window.initControladoriaLojasVonny = function() {
             lojas: lerArrayLocal(KEY_LOJAS),
             historico: lerArrayLocal(KEY_HIST),
             pontosSalvamento: lerArrayLocal(KEY_PONTOS),
-            usuarios: lerArrayLocal(KEY_USUARIOS)
+            usuarios: usuariosLocais
         };
 
         return fetch(VN_SYNC_URL.trim(), {
@@ -2839,7 +2869,8 @@ window.initControladoriaLojasVonny = function() {
 
     window.baixarEstadoDaNuvemVonny = function(exibirAviso) {
         if (!urlValida(VN_SYNC_URL)) {
-            if (exibirAviso) alert('Configure a URL /exec do Google Apps Script no main.js antes de sincronizar.');
+            _leituraInicialConcluida = true;
+            if (exibirAviso) alert('Configure a URL /exec do Google Apps Script de Homologação no 01_homologacao/js/main.js antes de sincronizar.');
             return Promise.resolve(false);
         }
 
@@ -2852,7 +2883,12 @@ window.initControladoriaLojasVonny = function() {
             return res.json();
         })
         .then(function(data) {
+            _leituraInicialConcluida = true;
             if (!data || data.ok === false) return false;
+
+            if (Array.isArray(data.usuarios)) {
+                _qtdUsuariosRemotos = data.usuarios.length;
+            }
 
             var snapshot = JSON.stringify({
                 lojas: data.lojas || null,
@@ -2885,22 +2921,22 @@ window.initControladoriaLojasVonny = function() {
             } catch (e) {}
 
             if (mudou) atualizarTelaSeAberta();
-            if (exibirAviso) alert('Dados sincronizados com a base compartilhada!');
+            if (exibirAviso) alert('Dados de Homologação sincronizados com sucesso!');
             return true;
         })
         .catch(function(err) {
+            _leituraInicialConcluida = true;
             console.warn('Falha ao ler da nuvem:', err);
-            if (exibirAviso) alert('Não foi possível ler os dados compartilhados agora. Verifique a publicação do Apps Script.');
+            if (exibirAviso) alert('Não foi possível ler os dados de Homologação agora. Verifique a publicação do Apps Script.');
             return false;
         });
     };
 
-    var _setItemOriginal = localStorage.setItem.bind(localStorage);
     var _envioTimer = null;
 
     localStorage.setItem = function(chave, valor) {
         _setItemOriginal(chave, valor);
-        if (_aplicandoRemoto) return;
+        if (_aplicandoRemoto || !_leituraInicialConcluida) return;
         if (chave === KEY_LOJAS || chave === KEY_HIST || chave === KEY_PONTOS || chave === KEY_USUARIOS) {
             clearTimeout(_envioTimer);
             _envioTimer = setTimeout(function() {
@@ -2915,7 +2951,7 @@ window.initControladoriaLojasVonny = function() {
     };
 
     function iniciarSincronizacaoAutomatica() {
-        setTimeout(function() { window.baixarEstadoDaNuvemVonny(false); }, 300);
+        window.baixarEstadoDaNuvemVonny(false);
         setInterval(function() {
             if (!document.hidden) {
                 window.baixarEstadoDaNuvemVonny(false);

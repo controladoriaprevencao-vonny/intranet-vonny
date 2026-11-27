@@ -1,3 +1,14 @@
+const _VN_CFG = window._VN_ENV || {
+    ambiente: 'PRODUCAO',
+    sufixoChave: '',
+    rotuloEquipe: 'Equipe Vonný',
+    tagAssuntoEmail: '',
+    tagTituloEmail: 'INTRANET CORPORATIVA',
+    tagBadgeEmail: 'ACESSO LIBERADO',
+    nomeArquivoBackup: 'backup_vonny_controladoria_',
+    webhookUrl: ''
+};
+
 const titles = {
     'inicio': 'Intranet Corporativa & Hub de Ferramentas',
     'controladoria': 'Controladoria / Prevenção de Perdas / Inventários',
@@ -18,11 +29,11 @@ const modulePaths = {
     'administrativo': ['modules/Administrativo/administrativo.html', 'modules/administrativo.html']
 };
 
-window._VN_HISTORICO_KEY = 'vonny_controladoria_historico_homolog_v1';
-window._VN_LOJAS_CUSTOM_KEY = 'vonny_controladoria_lojas_homolog_v1';
-window._VN_PONTOS_KEY = 'vonny_controladoria_pontos_salvamento_homolog_v1';
-window._VN_USUARIOS_KEY = 'vonny_intranet_usuarios_homolog_v1';
-window._VN_SESSAO_KEY = 'vonny_intranet_sessao_homolog_v1';
+window._VN_HISTORICO_KEY = 'vonny_controladoria_historico' + _VN_CFG.sufixoChave + '_v1';
+window._VN_LOJAS_CUSTOM_KEY = 'vonny_controladoria_lojas' + _VN_CFG.sufixoChave + '_v1';
+window._VN_PONTOS_KEY = 'vonny_controladoria_pontos_salvamento' + _VN_CFG.sufixoChave + '_v1';
+window._VN_USUARIOS_KEY = 'vonny_intranet_usuarios' + _VN_CFG.sufixoChave + '_v1';
+window._VN_SESSAO_KEY = 'vonny_intranet_sessao' + _VN_CFG.sufixoChave + '_v1';
 
 window._VN_TODAS_VISOES = ['inicio', 'controladoria', 'recebimento', 'financeiro', 'historico', 'administrativo'];
 window._VN_MASCARA_SENHA_ATIVA = '••••••••';
@@ -31,8 +42,8 @@ window._VN_SENHA_EDITADA_NO_FORM = false;
 window._VN_VALIDADE_CODIGO_MS = 10 * 60 * 1000;
 window._VN_CODIGOS_VERIFICACAO = {};
 window._VN_EMAIL_REMETENTE = 'controladoriaprevencao@gmail.com';
-window._VN_EMAIL_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbzznRrRW3Q4HtZ8kBLNlJFg57K_d3FYL8sV7MSL5y32lnPZsttGn-07w4e0LXfwx45rfQ/exec';
-window._VN_BOAS_VINDAS_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbzznRrRW3Q4HtZ8kBLNlJFg57K_d3FYL8sV7MSL5y32lnPZsttGn-07w4e0LXfwx45rfQ/exec';
+window._VN_EMAIL_WEBHOOK_URL = _VN_CFG.webhookUrl;
+window._VN_BOAS_VINDAS_WEBHOOK_URL = _VN_CFG.webhookUrl;
 window._VN_SERAFIM_LOGO_URL = 'https://github.com/controladoriaprevencao-vonny/vonny-foto-email/blob/main/joinha%20circulo%20branco.jpeg?raw=true';
 window._VN_SERAFIM_LOGO_BASE64 = '';
 window._VN_SENHAS_TEMP_REVELADAS_TABELA = {};
@@ -108,7 +119,13 @@ window.montarEmailBoasVindasSerafimVonny = function(dadosUsuario) {
         ? obterSrcAvatarSerafimEmail()
         : String(window._VN_SERAFIM_LOGO_URL || '').trim();
 
-    var assunto = '[HOMOLOGAÇÃO] Boas-vindas à Controladoria / Prevenção de Perdas / Inventários — Vonný Cosméticos';
+    var isHomolog = _VN_CFG.ambiente === 'HOMOLOGACAO';
+    var tagAssunto = _VN_CFG.tagAssuntoEmail || '';
+    var tagTitulo = _VN_CFG.tagTituloEmail || 'INTRANET CORPORATIVA';
+    var tagBadge = _VN_CFG.tagBadgeEmail || 'ACESSO LIBERADO';
+    var sufixoSistema = isHomolog ? ' (Homologação)' : '';
+
+    var assunto = tagAssunto + 'Boas-vindas à Controladoria / Prevenção de Perdas / Inventários — Vonný Cosméticos';
 
     var blocoAvatarHtml = avatarSrc
         ? '<td valign="top" width="116" align="center" bgcolor="#F5F5F5" class="vonny-email-box" style="padding-right:16px;text-align:center;background-color:#F5F5F5;color:#555555;">' +
@@ -148,11 +165,11 @@ window.montarEmailBoasVindasSerafimVonny = function(dadosUsuario) {
                         '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">' +
                             '<tr>' +
                                 '<td valign="middle" style="color:#FFFFFF;">' +
-                                    '<div class="vonny-email-header-sub" style="font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#FFFFFF;font-family:Roboto,Arial,sans-serif;">VONNÝ COSMÉTICOS • AMBIENTE DE HOMOLOGAÇÃO</div>' +
+                                    '<div class="vonny-email-header-sub" style="font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#FFFFFF;font-family:Roboto,Arial,sans-serif;">VONNÝ COSMÉTICOS • ' + escaparHtmlEmail(tagTitulo) + '</div>' +
                                     '<div class="vonny-email-header-title" style="font-size:18px;font-weight:700;text-transform:uppercase;color:#FFFFFF;margin-top:4px;font-family:Roboto,Arial,sans-serif;">BOAS-VINDAS AO SISTEMA</div>' +
                                 '</td>' +
                                 '<td valign="middle" align="right">' +
-                                    '<span class="vonny-email-badge" style="display:inline-block;background-color:#F34691;color:#FFFFFF;padding:5px 12px;border-radius:999px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;font-family:Roboto,Arial,sans-serif;">HOMOLOGAÇÃO</span>' +
+                                    '<span class="vonny-email-badge" style="display:inline-block;background-color:#F34691;color:#FFFFFF;padding:5px 12px;border-radius:999px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;font-family:Roboto,Arial,sans-serif;">' + escaparHtmlEmail(tagBadge) + '</span>' +
                                 '</td>' +
                             '</tr>' +
                         '</table>' +
@@ -172,7 +189,7 @@ window.montarEmailBoasVindasSerafimVonny = function(dadosUsuario) {
                                             '<td valign="top" bgcolor="#F5F5F5" class="vonny-email-box vonny-email-text" style="background-color:#F5F5F5;color:#555555;font-family:Roboto,Arial,sans-serif;">' +
                                                 '<div class="vonny-email-accent" style="margin:0 0 8px 0;font-size:17px;font-weight:700;color:#E4287E;text-transform:uppercase;font-family:Roboto,Arial,sans-serif;">OLÁ, ' + escaparHtmlEmail(nome.toUpperCase()) + '!</div>' +
                                                 '<p class="vonny-email-text" style="margin:0 0 8px 0;font-size:13px;line-height:1.55;color:#555555;font-family:Roboto,Arial,sans-serif;">' +
-                                                    'Que alegria ter você com a gente! Seu acesso foi cadastrado no sistema de <strong class="vonny-email-text" style="color:#555555;">Controladoria / Prevenção de Perdas / Inventários (Homologação)</strong> da <strong class="vonny-email-text" style="color:#555555;">Vonný Cosméticos</strong>.' +
+                                                    'Que alegria ter você com a gente! Seu acesso foi cadastrado no sistema de <strong class="vonny-email-text" style="color:#555555;">Controladoria / Prevenção de Perdas / Inventários' + escaparHtmlEmail(sufixoSistema) + '</strong> da <strong class="vonny-email-text" style="color:#555555;">Vonný Cosméticos</strong>.' +
                                                 '</p>' +
                                                 '<p class="vonny-email-text" style="margin:0;font-size:13px;line-height:1.55;color:#555555;font-family:Roboto,Arial,sans-serif;">' +
                                                     'Conte com a nossa equipe no dia a dia para cuidar dos processos e fortalecer nossos resultados.' +
@@ -202,17 +219,17 @@ window.montarEmailBoasVindasSerafimVonny = function(dadosUsuario) {
                 '</tr>' +
                 '<tr>' +
                     '<td bgcolor="#F5F5F5" class="vonny-email-footer vonny-email-text" style="background-color:#F5F5F5;border-top:1px solid #FFD2E9;padding:12px 24px;font-size:11px;color:#555555;text-align:center;font-family:Roboto,Arial,sans-serif;">' +
-                        '<strong class="vonny-email-accent" style="color:#E4287E;">Vonný Cosméticos</strong> • Controladoria / Prevenção de Perdas / Inventários (Homologação)' +
+                        '<strong class="vonny-email-accent" style="color:#E4287E;">Vonný Cosméticos</strong> • Controladoria / Prevenção de Perdas / Inventários' + escaparHtmlEmail(sufixoSistema) +
                     '</td>' +
                 '</tr>' +
             '</table>' +
         '</div>';
 
     var texto =
-        'VONNÝ COSMÉTICOS — BOAS-VINDAS AO SISTEMA (HOMOLOGAÇÃO)\n' +
+        'VONNÝ COSMÉTICOS — BOAS-VINDAS AO SISTEMA' + (isHomolog ? ' (HOMOLOGAÇÃO)' : '') + '\n' +
         'Controladoria / Prevenção de Perdas / Inventários\n\n' +
         'Olá, ' + nome + '! Que alegria ter você com a gente!\n' +
-        'Seu acesso foi cadastrado no sistema de Controladoria / Prevenção de Perdas / Inventários (Homologação) da Vonný Cosméticos.\n\n' +
+        'Seu acesso foi cadastrado no sistema de Controladoria / Prevenção de Perdas / Inventários' + sufixoSistema + ' da Vonný Cosméticos.\n\n' +
         'Dados do seu acesso:\n' +
         '- Nome: ' + nome + '\n' +
         '- E-mail: ' + (email || '[preencher]') + '\n' +
@@ -266,7 +283,7 @@ window.dispararEmailBoasVindasNovoUsuarioVonny = function(dadosUsuario) {
 
     window.registrarHistoricoVonny(
         'ACESSO',
-        'Disparo automático de boas-vindas (' + payloadEmail.remetente + ' -> ' + emailDestino + ') para o usuário "' + (u.usuario || '') + '" no ambiente de Homologação.',
+        'Disparo automático de boas-vindas (' + payloadEmail.remetente + ' -> ' + emailDestino + ') para o usuário "' + (u.usuario || '') + '" [' + _VN_CFG.ambiente + '].',
         'USUARIOS'
     );
 };
@@ -285,7 +302,7 @@ window.reenviarEmailUsuarioVonny = function(idUsuario) {
         return;
     }
 
-    if (!confirm('Reenviar o e-mail de boas-vindas (Homologação) para "' + emailDestino + '" (' + (alvo.nome || alvo.usuario) + ')?')) {
+    if (!confirm('Reenviar o e-mail de boas-vindas para "' + emailDestino + '" (' + (alvo.nome || alvo.usuario) + ')?')) {
         return;
     }
 
@@ -867,7 +884,7 @@ window.atualizarInterfaceSessaoVonny = function() {
             var cargoDept = [conta.cargo, conta.departamento].filter(Boolean).join(' • ');
             nomeSpan.textContent = (conta.nome || conta.usuario) + (cargoDept ? ' (' + cargoDept + ')' : '');
         } else {
-            nomeSpan.textContent = 'Equipe Vonný [HOMOLOG]';
+            nomeSpan.textContent = _VN_CFG.rotuloEquipe || 'Equipe Vonný';
         }
     }
 
@@ -1711,7 +1728,7 @@ window.exportarBackupVonny = function() {
         var agora = new Date();
         var dataArq = agora.toISOString().slice(0, 10);
         var payload = {
-            sistema: 'Vonny Cosmeticos - Controladoria (HOMOLOGACAO)',
+            sistema: 'Vonny Cosmeticos - Controladoria (' + _VN_CFG.ambiente + ')',
             exportadoEm: agora.toLocaleDateString('pt-BR') + ' ' + agora.toLocaleTimeString('pt-BR'),
             lojas: lojasAtuais,
             pontosSalvamento: pontosAtuais,
@@ -1723,7 +1740,7 @@ window.exportarBackupVonny = function() {
         var url = URL.createObjectURL(blob);
         var a = document.createElement('a');
         a.href = url;
-        a.download = 'backup_vonny_homologacao_' + dataArq + '.json';
+        a.download = (_VN_CFG.nomeArquivoBackup || 'backup_vonny_') + dataArq + '.json';
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -1775,7 +1792,7 @@ window.importarBackupVonny = function(event) {
                 ? dados.usuarios
                 : null;
 
-            var msgConfirm = 'Importar "' + arquivo.name + '" com ' + lojasImportadas.length + ' lojas na HOMOLOGAÇÃO? Isso substituirá os dados atuais deste ambiente de testes.';
+            var msgConfirm = 'Importar "' + arquivo.name + '" com ' + lojasImportadas.length + ' lojas em ' + _VN_CFG.ambiente + '? Isso substituirá os dados atuais deste ambiente.';
             if (!confirm(msgConfirm)) return;
 
             localStorage.setItem(window._VN_LOJAS_CUSTOM_KEY, JSON.stringify(lojasImportadas));
@@ -1808,7 +1825,7 @@ window.importarBackupVonny = function(event) {
             if (typeof window.enviarEstadoParaNuvemVonny === 'function') {
                 window.enviarEstadoParaNuvemVonny('IMPORTACAO_BACKUP', 'Importou backup "' + arquivo.name + '"', 'ADMINISTRATIVO', true);
             }
-            alert('Backup importado com sucesso na Homologação (' + lojasImportadas.length + ' lojas)!');
+            alert('Backup importado com sucesso (' + lojasImportadas.length + ' lojas)!');
         } catch (err) {
             console.error('Erro ao importar backup:', err);
             alert('Erro ao ler o arquivo JSON. Verifique se o arquivo não está corrompido.');
@@ -2412,7 +2429,7 @@ window.fecharModalRecebimento = function() {
 window.initControladoriaLojasVonny = function() {
     var W = window;
     var $ = function(id) { return document.getElementById(id); };
-    var STORAGE_LOJAS = window._VN_LOJAS_CUSTOM_KEY || 'vonny_controladoria_lojas_homolog_v1';
+    var STORAGE_LOJAS = window._VN_LOJAS_CUSTOM_KEY;
 
     function parseDataBR(str) {
         var m = (str || '').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
@@ -2763,15 +2780,15 @@ window.initControladoriaLojasVonny = function() {
 };
 
 // =========================================================================
-// SINCRONIZAÇÃO COMPARTILHADA VIA GOOGLE APPS SCRIPT (HOMOLOGAÇÃO - BLINDADA)
+// SINCRONIZAÇÃO COMPARTILHADA VIA GOOGLE APPS SCRIPT (BLINDADA POR AMBIENTE)
 // =========================================================================
 (function() {
-    var VN_SYNC_URL = 'https://script.google.com/macros/s/AKfycbzznRrRW3Q4HtZ8kBLNlJFg57K_d3FYL8sV7MSL5y32lnPZsttGn-07w4e0LXfwx45rfQ/exec';
-    var KEY_LOJAS = 'vonny_controladoria_lojas_homolog_v1';
-    var KEY_HIST = 'vonny_controladoria_historico_homolog_v1';
-    var KEY_PONTOS = 'vonny_controladoria_pontos_salvamento_homolog_v1';
-    var KEY_USUARIOS = 'vonny_intranet_usuarios_homolog_v1';
-    var KEY_SYNC_META = 'vonny_controladoria_sync_meta_homolog_v1';
+    var VN_SYNC_URL = _VN_CFG.webhookUrl || '';
+    var KEY_LOJAS = window._VN_LOJAS_CUSTOM_KEY;
+    var KEY_HIST = window._VN_HISTORICO_KEY;
+    var KEY_PONTOS = window._VN_PONTOS_KEY;
+    var KEY_USUARIOS = window._VN_USUARIOS_KEY;
+    var KEY_SYNC_META = 'vonny_controladoria_sync_meta' + _VN_CFG.sufixoChave + '_v1';
     var _aplicandoRemoto = false;
     var _leituraInicialConcluida = false;
     var _ultimoJsonRemoto = '';
@@ -2870,7 +2887,7 @@ window.initControladoriaLojasVonny = function() {
     window.baixarEstadoDaNuvemVonny = function(exibirAviso) {
         if (!urlValida(VN_SYNC_URL)) {
             _leituraInicialConcluida = true;
-            if (exibirAviso) alert('Configure a URL /exec do Google Apps Script de Homologação no 01_homologacao/js/main.js antes de sincronizar.');
+            if (exibirAviso) alert('Configure a URL /exec no arquivo js/config.js antes de sincronizar.');
             return Promise.resolve(false);
         }
 
@@ -2921,13 +2938,13 @@ window.initControladoriaLojasVonny = function() {
             } catch (e) {}
 
             if (mudou) atualizarTelaSeAberta();
-            if (exibirAviso) alert('Dados de Homologação sincronizados com sucesso!');
+            if (exibirAviso) alert('Dados (' + _VN_CFG.ambiente + ') sincronizados com sucesso!');
             return true;
         })
         .catch(function(err) {
             _leituraInicialConcluida = true;
             console.warn('Falha ao ler da nuvem:', err);
-            if (exibirAviso) alert('Não foi possível ler os dados de Homologação agora. Verifique a publicação do Apps Script.');
+            if (exibirAviso) alert('Não foi possível ler os dados da planilha agora. Verifique a publicação do Apps Script.');
             return false;
         });
     };

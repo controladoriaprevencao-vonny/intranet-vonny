@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Vonný Cosméticos - Intranet Corporativa [HOMOLOGAÇÃO]</title>
+    <title>Vonný Cosméticos - Intranet Corporativa</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="css/style.css">
 </head>
@@ -13,14 +13,11 @@
         <div style="width:100%;max-width:400px;background:var(--bg-card);border:1px solid var(--border-color);border-radius:16px;padding:30px 26px;box-shadow:0 20px 50px rgba(0,0,0,0.45);">
             <div style="text-align:center;margin-bottom:22px;">
                 <img src="assets/logo.png" alt="Vonný Cosméticos" style="max-width:165px;height:auto;margin-bottom:10px;" onerror="this.style.display='none';">
-                <div style="display:inline-block;background:rgba(245,158,11,0.18);color:#F59E0B;border:1px solid rgba(245,158,11,0.45);padding:3px 10px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:8px;">
-                    <i class="fa-solid fa-flask"></i> Ambiente de Homologação
-                </div>
                 <div style="font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--primary);margin-bottom:4px;">
                     <i class="fa-solid fa-lock"></i> Acesso Restrito
                 </div>
                 <h2 style="font-size:20px;margin:0;color:var(--text-main);">Intranet Vonný Cosméticos</h2>
-                <p style="font-size:12px;opacity:0.75;margin:6px 0 0;">Informe seu usuário e senha para acessar o ambiente de testes.</p>
+                <p style="font-size:12px;opacity:0.75;margin:6px 0 0;">Informe seu usuário e senha para acessar o painel.</p>
             </div>
 
             <form onsubmit="window.realizarLoginVonny(event)">
@@ -37,11 +34,7 @@
                 <div id="vnLoginErro" style="display:none;margin-bottom:14px;padding:9px 12px;border-radius:8px;background:rgba(239,68,68,0.16);border:1px solid rgba(239,68,68,0.45);color:#EF4444;font-size:12px;font-weight:600;"></div>
 
                 <button type="submit" style="width:100%;padding:11px 16px;background:var(--primary);color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;">
-                    <i class="fa-solid fa-right-to-bracket"></i> Entrar na Homologação
-                </button>
-
-                <button type="button" id="vnBtnAutoLoginHomolog" onclick="window.acessoRapidoAdminDireto()" style="display:flex;width:100%;margin-top:10px;padding:10px 16px;background:rgba(245,158,11,0.18);color:#F59E0B;border:1px solid rgba(245,158,11,0.55);border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;align-items:center;justify-content:center;gap:8px;">
-                    <i class="fa-solid fa-bolt"></i> Entrar Automaticamente como Admin
+                    <i class="fa-solid fa-right-to-bracket"></i> Entrar no Sistema
                 </button>
             </form>
         </div>
@@ -97,11 +90,6 @@
     <aside class="sidebar">
         <div class="logo-area">
             <img src="assets/logo.png" alt="Vonný Cosméticos" onerror="this.style.display='none';">
-            <div style="margin-top:6px;text-align:center;">
-                <span style="display:inline-block;background:rgba(245,158,11,0.18);color:#F59E0B;border:1px solid rgba(245,158,11,0.45);padding:2px 8px;border-radius:999px;font-size:9px;font-weight:800;letter-spacing:1px;text-transform:uppercase;">
-                    HOMOLOGAÇÃO
-                </span>
-            </div>
         </div>
 
         <ul class="nav-menu">
@@ -152,59 +140,23 @@
     <main class="main-content">
         <header class="topbar">
             <h1 id="header-title">Intranet Corporativa & Hub de Ferramentas</h1>
-            <div style="display:flex;align-items:center;gap:10px;">
-                <span style="background:rgba(245,158,11,0.18);color:#F59E0B;border:1px solid rgba(245,158,11,0.45);padding:4px 10px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:0.8px;text-transform:uppercase;">
-                    <i class="fa-solid fa-flask"></i> Homologação
-                </span>
-                <div class="user-badge">
-                    <i class="fa-solid fa-circle-user"></i>
-                    <span id="vnUsuarioLogadoNome">Equipe Vonný [HOMOLOG]</span>
-                </div>
+            <div class="user-badge">
+                <i class="fa-solid fa-circle-user"></i>
+                <span id="vnUsuarioLogadoNome">Equipe Vonný</span>
             </div>
         </header>
 
         <section class="content-body" id="app-container">
             <div class="welcome-box">
-                <span class="welcome-badge">Ambiente de Homologação</span>
+                <span class="welcome-badge">Portal Interno</span>
                 <h2>Olá! É um prazer ter você aqui. ✨</h2>
-                <p>Bem-vindo ao ambiente de testes e validação da <strong>Vonný Cosméticos</strong>. Utilize o menu lateral para acessar os módulos do seu departamento.</p>
+                <p>Bem-vindo ao ambiente centralizado de inteligência operacional da <strong>Vonný Cosméticos</strong>. Utilize o menu lateral para acessar os módulos do seu departamento.</p>
             </div>
         </section>
     </main>
 
-    <script>
-        window._VN_ENV = window._VN_ENV || {
-            ambiente: 'HOMOLOGACAO',
-            sufixoChave: '_homolog',
-            webhookUrl: '',
-            nomeArquivoBackup: 'backup_vonny_homolog_'
-        };
-        window._VN_ENV.ambiente = 'HOMOLOGACAO';
-
-        window.acessoRapidoAdminDireto = function() {
-            if (typeof window.entrarAutomaticoAdminHomologVonny === 'function') {
-                window.entrarAutomaticoAdminHomologVonny();
-                return;
-            }
-            var usuarios = typeof window.obterUsuariosVonny === 'function' ? window.obterUsuariosVonny() : [];
-            var admin = usuarios.find(function(u) {
-                return String(u.usuario || '').trim().toLowerCase() === 'admin';
-            }) || {
-                id: 'usr_admin_padrao',
-                usuario: 'admin',
-                nome: 'Administrador Geral',
-                senha: '123'
-            };
-            var campoUsuario = document.getElementById('vnLoginUsuario');
-            var campoSenha = document.getElementById('vnLoginSenha');
-            if (campoUsuario) campoUsuario.value = admin.usuario;
-            if (campoSenha) campoSenha.value = admin.senha;
-            if (typeof window.realizarLoginVonny === 'function') {
-                window.realizarLoginVonny();
-            }
-        };
-    </script>
-    <script src="js/config.js"></script>
+    <script src="js/env.js"></script>
+    <script src="js/homologacao-admin.js"></script>
     <script src="js/main.js"></script>
 </body>
 </html>

@@ -1,60 +1,35 @@
+// #region 1. CONFIGURAÇÃO DE AMBIENTE, CONSTANTES E TEMA
 const _VN_CFG = window._VN_ENV || {
     ambiente: 'PRODUCAO',
     sufixoChave: '',
-    rotuloEquipe: 'Equipe Vonný',
-    tagAssuntoEmail: '',
-    tagTituloEmail: 'INTRANET CORPORATIVA',
-    tagBadgeEmail: 'ACESSO LIBERADO',
-    nomeArquivoBackup: 'backup_vonny_controladoria_',
-    webhookUrl: ''
+    webhookUrl: '',
+    nomeArquivoBackup: 'backup_vonny_producao_'
+};
+
+window._VN_LOJAS_CUSTOM_KEY = 'vonny_controladoria_lojas_custom' + _VN_CFG.sufixoChave + '_v1';
+window._VN_HISTORICO_KEY = 'vonny_controladoria_historico' + _VN_CFG.sufixoChave + '_v1';
+window._VN_PONTOS_KEY = 'vonny_controladoria_pontos_salvamento' + _VN_CFG.sufixoChave + '_v1';
+window._VN_USUARIOS_KEY = 'vonny_controladoria_usuarios' + _VN_CFG.sufixoChave + '_v1';
+window._VN_SESSAO_KEY = 'vonny_controladoria_sessao_atual' + _VN_CFG.sufixoChave + '_v1';
+
+const modulePaths = {
+    'controladoria': ['modules/controladoria.html', 'modules/Controladoria/controladoria.html'],
+    'controladoria-agenda': ['modules/Controladoria/agenda-inventarios.html', 'modules/agenda-inventarios.html'],
+    'controladoria-unidades': ['modules/Controladoria/painel-lojas.html', 'modules/painel-lojas.html'],
+    'recebimento': ['modules/Recebimento/recebimento.html', 'modules/recebimento.html'],
+    'financeiro': ['modules/financeiro.html'],
+    'administrativo': ['modules/administrativo.html']
 };
 
 const titles = {
     'inicio': 'Intranet Corporativa & Hub de Ferramentas',
-    'controladoria': 'Controladoria / Prevenção de Perdas / Inventários',
-    'controladoria-agenda': 'Agenda Controladoria - Prevenção',
-    'controladoria-unidades': 'Painel Geral de Unidades & Redes',
-    'recebimento': 'Setor de Recebimento & Lojas',
-    'financeiro': 'Planilhas Financeiras',
-    'historico': 'Histórico de Acessos e Ações',
-    'administrativo': 'Administrativo — Usuários, Visões e Backup'
-};
-
-const modulePaths = {
-    'controladoria': ['modules/Controladoria/controladoria.html', 'modules/controladoria.html'],
-    'controladoria-agenda': ['modules/Controladoria/controladoria-agenda.html', 'modules/controladoria-agenda.html'],
-    'controladoria-unidades': ['modules/Controladoria/controladoria-unidades.html', 'modules/controladoria-unidades.html'],
-    'recebimento': ['modules/Recebimento/recebimento.html', 'modules/recebimento.html'],
-    'financeiro': ['modules/financeiro.html'],
-    'administrativo': ['modules/Administrativo/administrativo.html', 'modules/administrativo.html']
-};
-
-window._VN_HISTORICO_KEY = 'vonny_controladoria_historico' + _VN_CFG.sufixoChave + '_v1';
-window._VN_LOJAS_CUSTOM_KEY = 'vonny_controladoria_lojas' + _VN_CFG.sufixoChave + '_v1';
-window._VN_PONTOS_KEY = 'vonny_controladoria_pontos_salvamento' + _VN_CFG.sufixoChave + '_v1';
-window._VN_USUARIOS_KEY = 'vonny_intranet_usuarios' + _VN_CFG.sufixoChave + '_v1';
-window._VN_SESSAO_KEY = 'vonny_intranet_sessao' + _VN_CFG.sufixoChave + '_v1';
-
-window._VN_TODAS_VISOES = ['inicio', 'controladoria', 'recebimento', 'financeiro', 'historico', 'administrativo'];
-window._VN_MASCARA_SENHA_ATIVA = '••••••••';
-window._VN_LIMITE_HISTORICO_SENHAS = 3;
-window._VN_SENHA_EDITADA_NO_FORM = false;
-window._VN_VALIDADE_CODIGO_MS = 10 * 60 * 1000;
-window._VN_CODIGOS_VERIFICACAO = {};
-window._VN_EMAIL_REMETENTE = 'controladoriaprevencao@gmail.com';
-window._VN_EMAIL_WEBHOOK_URL = _VN_CFG.webhookUrl;
-window._VN_BOAS_VINDAS_WEBHOOK_URL = _VN_CFG.webhookUrl;
-window._VN_SERAFIM_LOGO_URL = 'https://github.com/controladoriaprevencao-vonny/vonny-foto-email/blob/main/joinha%20circulo%20branco.jpeg?raw=true';
-window._VN_SERAFIM_LOGO_BASE64 = '';
-window._VN_SENHAS_TEMP_REVELADAS_TABELA = {};
-
-window._VN_CAPTCHA_ESTADO = {
-    modo: 'texto',
-    codigoTexto: '',
-    alvoNome: '',
-    alvoIcone: '',
-    selecionados: [],
-    resolvido: false
+    'controladoria': 'Controladoria & Prevenção de Perdas',
+    'controladoria-agenda': 'Agenda Oficial de Inventários - 2026',
+    'controladoria-unidades': 'Unidades & Lojas - Controladoria',
+    'recebimento': 'Setor de Recebimento de Mercadorias',
+    'financeiro': 'Planilhas Financeiras & Orçamento',
+    'historico': 'Histórico de Acessos e Alterações',
+    'administrativo': 'Configurações & Administrativo'
 };
 
 window._VN_ROTULOS_VISAO = {
@@ -66,337 +41,185 @@ window._VN_ROTULOS_VISAO = {
     'administrativo': 'Administrativo'
 };
 
-window._VN_CREDENCIAIS = {
-    usuario: 'admin',
-    senha: '123',
-    nomeExibicao: 'Administrador Vonný',
-    email: 'admin@vonny.com.br',
-    cargo: 'Administrador',
-    departamento: 'Controladoria / Prevenção'
-};
+window._VN_CODIGOS_VERIFICACAO = window._VN_CODIGOS_VERIFICACAO || {};
+window._VN_DESAFIO_CAPTCHA = window._VN_DESAFIO_CAPTCHA || { a: 0, b: 0, soma: 0 };
+window._VN_MASCARA_SENHA_ATIVA = '••••••••••••';
+window._VN_SENHA_EDITADA_NO_FORM = false;
+window._VN_SENHAS_TEMP_REVELADAS_TABELA = window._VN_SENHAS_TEMP_REVELADAS_TABELA || {};
 
-function escaparHtmlEmail(s) {
-    return String(s || '')
+function escaparHtmlEmail(texto) {
+    return String(texto == null ? '' : texto)
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 }
 
-function escaparAtributoJs(val) {
-    return JSON.stringify(String(val || '')).replace(/"/g, '&quot;');
+function escaparAtributoJs(texto) {
+    return JSON.stringify(String(texto == null ? '' : texto)).replace(/"/g, '&quot;');
 }
 
-function obterLogoVonnyEmail(versaoClara) {
-    var baseUrl = String(window._VN_SERAFIM_LOGO_URL || '').trim();
-    if (/^https?:\/\/.+\/[^/]+$/i.test(baseUrl) && baseUrl.indexOf('SEU_USUARIO') === -1 && baseUrl.indexOf('SEU_REPO') === -1) {
-        var pasta = baseUrl.replace(/\/[^/]+$/, '');
-        return pasta + (versaoClara ? '/logo-vonny-branco.png' : '/logo-vonny-rosa.png');
+function toggleTheme() {
+    const html = document.documentElement;
+    const themeIcon = document.getElementById('themeIcon');
+    const themeText = document.getElementById('themeText');
+
+    if (html.getAttribute('data-theme') === 'dark') {
+        html.setAttribute('data-theme', 'light');
+        if (themeIcon) themeIcon.className = 'fa-solid fa-moon';
+        if (themeText) themeText.innerText = 'Modo Escuro';
+    } else {
+        html.setAttribute('data-theme', 'dark');
+        if (themeIcon) themeIcon.className = 'fa-solid fa-sun';
+        if (themeText) themeText.innerText = 'Modo Claro';
     }
-    return '';
 }
+// #endregion
 
-function obterSrcAvatarSerafimEmail() {
-    var logoUrl = String(window._VN_SERAFIM_LOGO_URL || '').trim();
-    if (/^https?:\/\//i.test(logoUrl)) {
-        return logoUrl;
+// #region 2. ENVIO DE E-MAILS (BOAS-VINDAS E CÓDIGO DE VERIFICAÇÃO)
+function enviarEmailViaWebhookVonny(payload) {
+    var url = (_VN_CFG.webhookUrl || '').trim();
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/i.test(url)) {
+        return Promise.resolve({ ok: false, motivo: 'SEM_URL' });
     }
-    return '';
+    return fetch(url, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+    })
+    .then(function() { return { ok: true }; })
+    .catch(function(err) {
+        console.warn('Erro ao acionar envio de e-mail:', err);
+        return { ok: false, motivo: 'ERRO_REDE' };
+    });
 }
 
-window.montarEmailBoasVindasSerafimVonny = function(dadosUsuario) {
-    var u = dadosUsuario || {};
-    var nome = String(u.nome || u.usuario || 'Novo Usuário').trim();
-    var email = String(u.email || '').trim();
-    var usuarioLogin = String(u.usuario || '').trim();
-    var cargo = String(u.cargo || '[preencher]').trim();
-    var departamento = String(u.departamento || 'Controladoria / Prevenção de Perdas / Inventários').trim();
-    var senhaTemp = String(u.senhaTemporaria || '').trim();
-    var visoesArr = Array.isArray(u.visoes) ? u.visoes : [];
-    var visoesRotulos = visoesArr.map(function(v) { return window._VN_ROTULOS_VISAO[v] || v; });
-    var remetente = window._VN_EMAIL_REMETENTE || 'controladoriaprevencao@gmail.com';
-    var avatarSrc = typeof obterSrcAvatarSerafimEmail === 'function'
-        ? obterSrcAvatarSerafimEmail()
-        : String(window._VN_SERAFIM_LOGO_URL || '').trim();
+window.dispararEmailBoasVindasNovoUsuarioVonny = function(dados) {
+    if (!dados || !dados.email) return;
+    var linkSistema = window.location.origin + window.location.pathname;
+    var visoesNomes = Array.isArray(dados.visoes)
+        ? dados.visoes.map(function(v) { return window._VN_ROTULOS_VISAO[v] || v; }).join(', ')
+        : 'Início';
 
-    var isHomolog = _VN_CFG.ambiente === 'HOMOLOGACAO';
-    var tagAssunto = _VN_CFG.tagAssuntoEmail || '';
-    var tagTitulo = _VN_CFG.tagTituloEmail || 'INTRANET CORPORATIVA';
-    var tagBadge = _VN_CFG.tagBadgeEmail || 'ACESSO LIBERADO';
-    var sufixoSistema = isHomolog ? ' (Homologação)' : '';
+    var assunto = 'Acesso Liberado - Intranet Vonný Cosméticos (' + _VN_CFG.ambiente + ')';
+    var corpoTexto =
+        'Olá, ' + dados.nome + '!\n\n' +
+        'Seu acesso à Intranet Corporativa da Vonný Cosméticos (' + _VN_CFG.ambiente + ') foi criado.\n\n' +
+        'Link de acesso: ' + linkSistema + '\n' +
+        'Usuário: ' + dados.usuario + '\n' +
+        (dados.senhaTemporaria ? 'Senha temporária (troca obrigatória no 1º acesso): ' + dados.senhaTemporaria + '\n' : '') +
+        'Cargo / Departamento: ' + (dados.cargo || '—') + ' / ' + (dados.departamento || '—') + '\n' +
+        'Módulos liberados: ' + visoesNomes + '\n\n' +
+        'Atenciosamente,\nControladoria / Prevenção de Perdas - Vonný Cosméticos';
 
-    var assunto = tagAssunto + 'Boas-vindas à Controladoria / Prevenção de Perdas / Inventários — Vonný Cosméticos';
-
-    var blocoAvatarHtml = avatarSrc
-        ? '<td valign="top" width="116" align="center" bgcolor="#F5F5F5" class="vonny-email-box" style="padding-right:16px;text-align:center;background-color:#F5F5F5;color:#555555;">' +
-              '<img src="' + escaparHtmlEmail(avatarSrc) + '" alt="SERAFIM" width="88" height="88" class="vonny-email-avatar" style="width:88px;height:88px;object-fit:cover;border-radius:50%;border:3px solid #E4287E;background-color:#FFFFFF;display:block;margin:0 auto 6px;">' +
-              '<div class="vonny-email-accent" style="font-size:11px;font-weight:700;color:#E4287E;text-transform:uppercase;letter-spacing:0.6px;font-family:Roboto,Arial,sans-serif;">SERAFIM</div>' +
-              '<div class="vonny-email-sub" style="font-size:10px;color:#555555;font-family:Roboto,Arial,sans-serif;">Será fim das perdas</div>' +
-          '</td>'
-        : '<td valign="top" width="116" align="center" bgcolor="#F5F5F5" class="vonny-email-box" style="padding-right:16px;text-align:center;background-color:#F5F5F5;color:#555555;">' +
-              '<div class="vonny-email-pill" style="width:76px;height:76px;line-height:76px;border-radius:50%;background-color:#FFD2E9;color:#E4287E;font-weight:700;font-size:20px;margin:0 auto 6px;border:2px solid #E4287E;font-family:Roboto,Arial,sans-serif;">V</div>' +
-              '<div class="vonny-email-accent" style="font-size:11px;font-weight:700;color:#E4287E;text-transform:uppercase;letter-spacing:0.6px;font-family:Roboto,Arial,sans-serif;">SERAFIM</div>' +
-              '<div class="vonny-email-sub" style="font-size:10px;color:#555555;font-family:Roboto,Arial,sans-serif;">Será fim das perdas</div>' +
-          '</td>';
-
-    var html =
-        '<meta name="color-scheme" content="light dark">' +
-        '<meta name="supported-color-schemes" content="light dark">' +
-        '<style>' +
-            ':root { color-scheme: light dark; supported-color-schemes: light dark; }' +
-            '@media (prefers-color-scheme: dark) {' +
-                'body, .vonny-email-wrap, .vonny-email-card { background-color: #121212 !important; color: #e0e0e0 !important; }' +
-                '.vonny-email-card { border-color: #3a1c2d !important; }' +
-                '.vonny-email-header { background-color: #1a1a1a !important; color: #F34691 !important; border-bottom: 2px solid #E4287E !important; }' +
-                '.vonny-email-header-title, .vonny-email-header-sub { color: #F34691 !important; }' +
-                '.vonny-email-badge { background-color: #3a1c2d !important; color: #FFD2E9 !important; border: 1px solid #F34691 !important; }' +
-                '.vonny-email-divider { background-color: #E4287E !important; }' +
-                '.vonny-email-box, .vonny-email-footer { background-color: #1e1e1e !important; color: #e0e0e0 !important; border-color: #333333 !important; }' +
-                '.vonny-email-text, .vonny-email-sub { color: #e0e0e0 !important; }' +
-                '.vonny-email-accent { color: #F34691 !important; }' +
-                '.vonny-email-pill { background-color: #3a1c2d !important; color: #FFD2E9 !important; border: 1px solid #F34691 !important; }' +
-                '.vonny-email-avatar { border-color: #F34691 !important; background-color: #1e1e1e !important; }' +
-            '}' +
-        '</style>' +
-        '<div class="vonny-email-wrap" bgcolor="#FFFFFF" style="background-color:#FFFFFF;color:#555555;padding:20px 12px;font-family:Roboto,Arial,sans-serif;">' +
-            '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="#FFFFFF" class="vonny-email-card" style="max-width:620px;margin:0 auto;background-color:#FFFFFF;color:#555555;border:1px solid #FFD2E9;border-radius:12px;overflow:hidden;">' +
-                '<tr>' +
-                    '<td bgcolor="#E83B84" class="vonny-email-header" style="background-color:#E83B84;padding:18px 24px;color:#FFFFFF;">' +
-                        '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">' +
-                            '<tr>' +
-                                '<td valign="middle" style="color:#FFFFFF;">' +
-                                    '<div class="vonny-email-header-sub" style="font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#FFFFFF;font-family:Roboto,Arial,sans-serif;">VONNÝ COSMÉTICOS • ' + escaparHtmlEmail(tagTitulo) + '</div>' +
-                                    '<div class="vonny-email-header-title" style="font-size:18px;font-weight:700;text-transform:uppercase;color:#FFFFFF;margin-top:4px;font-family:Roboto,Arial,sans-serif;">BOAS-VINDAS AO SISTEMA</div>' +
-                                '</td>' +
-                                '<td valign="middle" align="right">' +
-                                    '<span class="vonny-email-badge" style="display:inline-block;background-color:#F34691;color:#FFFFFF;padding:5px 12px;border-radius:999px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;font-family:Roboto,Arial,sans-serif;">' + escaparHtmlEmail(tagBadge) + '</span>' +
-                                '</td>' +
-                            '</tr>' +
-                        '</table>' +
-                    '</td>' +
-                '</tr>' +
-                '<tr>' +
-                    '<td bgcolor="#E4287E" class="vonny-email-divider" style="height:3px;background-color:#E4287E;font-size:0;line-height:0;">&nbsp;</td>' +
-                '</tr>' +
-                '<tr>' +
-                    '<td bgcolor="#FFFFFF" class="vonny-email-wrap" style="padding:24px;background-color:#FFFFFF;color:#555555;">' +
-                        '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="#F5F5F5" class="vonny-email-box" style="background-color:#F5F5F5;color:#555555;border:1px solid #FFD2E9;border-radius:10px;margin-bottom:18px;">' +
-                            '<tr>' +
-                                '<td bgcolor="#F5F5F5" class="vonny-email-box" style="padding:16px;background-color:#F5F5F5;color:#555555;">' +
-                                    '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">' +
-                                        '<tr>' +
-                                            blocoAvatarHtml +
-                                            '<td valign="top" bgcolor="#F5F5F5" class="vonny-email-box vonny-email-text" style="background-color:#F5F5F5;color:#555555;font-family:Roboto,Arial,sans-serif;">' +
-                                                '<div class="vonny-email-accent" style="margin:0 0 8px 0;font-size:17px;font-weight:700;color:#E4287E;text-transform:uppercase;font-family:Roboto,Arial,sans-serif;">OLÁ, ' + escaparHtmlEmail(nome.toUpperCase()) + '!</div>' +
-                                                '<p class="vonny-email-text" style="margin:0 0 8px 0;font-size:13px;line-height:1.55;color:#555555;font-family:Roboto,Arial,sans-serif;">' +
-                                                    'Que alegria ter você com a gente! Seu acesso foi cadastrado no sistema de <strong class="vonny-email-text" style="color:#555555;">Controladoria / Prevenção de Perdas / Inventários' + escaparHtmlEmail(sufixoSistema) + '</strong> da <strong class="vonny-email-text" style="color:#555555;">Vonný Cosméticos</strong>.' +
-                                                '</p>' +
-                                                '<p class="vonny-email-text" style="margin:0;font-size:13px;line-height:1.55;color:#555555;font-family:Roboto,Arial,sans-serif;">' +
-                                                    'Conte com a nossa equipe no dia a dia para cuidar dos processos e fortalecer nossos resultados.' +
-                                                '</p>' +
-                                            '</td>' +
-                                        '</tr>' +
-                                    '</table>' +
-                                '</td>' +
-                            '</tr>' +
-                        '</table>' +
-                        '<div bgcolor="#F5F5F5" class="vonny-email-box vonny-email-text" style="background-color:#F5F5F5;border:1px solid #FFD2E9;border-radius:10px;padding:16px;margin-bottom:16px;color:#555555;">' +
-                            '<div class="vonny-email-accent" style="font-size:12px;font-weight:700;color:#E4287E;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:10px;font-family:Roboto,Arial,sans-serif;">DADOS DO SEU ACESSO</div>' +
-                            '<div class="vonny-email-text" style="font-size:13px;line-height:1.75;color:#555555;font-family:Roboto,Arial,sans-serif;">' +
-                                '<div><strong class="vonny-email-text" style="color:#555555;">Nome:</strong> ' + escaparHtmlEmail(nome) + '</div>' +
-                                '<div><strong class="vonny-email-text" style="color:#555555;">E-mail:</strong> ' + escaparHtmlEmail(email || '[preencher]') + '</div>' +
-                                '<div><strong class="vonny-email-text" style="color:#555555;">Usuário (login):</strong> ' + escaparHtmlEmail(usuarioLogin || '[preencher]') + '</div>' +
-                                '<div><strong class="vonny-email-text" style="color:#555555;">Cargo:</strong> ' + escaparHtmlEmail(cargo) + '</div>' +
-                                '<div><strong class="vonny-email-text" style="color:#555555;">Departamento:</strong> ' + escaparHtmlEmail(departamento) + '</div>' +
-                                (senhaTemp ? '<div><strong class="vonny-email-text" style="color:#555555;">Senha temporária:</strong> <span class="vonny-email-pill" style="display:inline-block;background-color:#FFD2E9;color:#E4287E;padding:1px 7px;border-radius:4px;font-weight:700;font-family:Roboto,Arial,sans-serif;">' + escaparHtmlEmail(senhaTemp) + '</span></div>' : '') +
-                                '<div><strong class="vonny-email-text" style="color:#555555;">Visões liberadas:</strong> ' + escaparHtmlEmail(visoesRotulos.join(', ') || 'Início') + '</div>' +
-                            '</div>' +
-                        '</div>' +
-                        '<p class="vonny-email-text" style="margin:0;font-size:12px;line-height:1.55;color:#555555;font-family:Roboto,Arial,sans-serif;">' +
-                            'No seu primeiro acesso, caso uma senha temporária tenha sido informada, o sistema pedirá a troca por uma senha segura e a confirmação do código enviado ao seu e-mail.' +
-                        '</p>' +
-                    '</td>' +
-                '</tr>' +
-                '<tr>' +
-                    '<td bgcolor="#F5F5F5" class="vonny-email-footer vonny-email-text" style="background-color:#F5F5F5;border-top:1px solid #FFD2E9;padding:12px 24px;font-size:11px;color:#555555;text-align:center;font-family:Roboto,Arial,sans-serif;">' +
-                        '<strong class="vonny-email-accent" style="color:#E4287E;">Vonný Cosméticos</strong> • Controladoria / Prevenção de Perdas / Inventários' + escaparHtmlEmail(sufixoSistema) +
-                    '</td>' +
-                '</tr>' +
-            '</table>' +
+    var corpoHtml =
+        '<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;border:1px solid #e5e7eb;border-radius:12px;">' +
+            '<h2 style="color:#E83B84;margin:0 0 12px;">Bem-vindo(a) à Intranet Vonný Cosméticos</h2>' +
+            '<p style="font-size:14px;color:#333;">Olá, <strong>' + escaparHtmlEmail(dados.nome) + '</strong>! Seu acesso foi cadastrado no ambiente <strong>' + escaparHtmlEmail(_VN_CFG.ambiente) + '</strong>.</p>' +
+            '<div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:14px;margin:16px 0;font-size:13px;color:#111;">' +
+                '<div><strong>Link:</strong> <a href="' + escaparHtmlEmail(linkSistema) + '">' + escaparHtmlEmail(linkSistema) + '</a></div>' +
+                '<div style="margin-top:6px;"><strong>Usuário:</strong> ' + escaparHtmlEmail(dados.usuario) + '</div>' +
+                (dados.senhaTemporaria ? '<div style="margin-top:6px;"><strong>Senha temporária:</strong> <code>' + escaparHtmlEmail(dados.senhaTemporaria) + '</code> (troca obrigatória no 1º acesso)</div>' : '') +
+                '<div style="margin-top:6px;"><strong>Módulos liberados:</strong> ' + escaparHtmlEmail(visoesNomes) + '</div>' +
+            '</div>' +
+            '<p style="font-size:12px;color:#6b7280;">Mensagem automática enviada pela Intranet Vonný Cosméticos.</p>' +
         '</div>';
 
-    var texto =
-        'VONNÝ COSMÉTICOS — BOAS-VINDAS AO SISTEMA' + (isHomolog ? ' (HOMOLOGAÇÃO)' : '') + '\n' +
-        'Controladoria / Prevenção de Perdas / Inventários\n\n' +
-        'Olá, ' + nome + '! Que alegria ter você com a gente!\n' +
-        'Seu acesso foi cadastrado no sistema de Controladoria / Prevenção de Perdas / Inventários' + sufixoSistema + ' da Vonný Cosméticos.\n\n' +
-        'Dados do seu acesso:\n' +
-        '- Nome: ' + nome + '\n' +
-        '- E-mail: ' + (email || '[preencher]') + '\n' +
-        '- Usuário (login): ' + (usuarioLogin || '[preencher]') + '\n' +
-        '- Cargo: ' + cargo + '\n' +
-        '- Departamento: ' + departamento + '\n' +
-        (senhaTemp ? '- Senha temporária: ' + senhaTemp + '\n' : '') +
-        '- Visões liberadas: ' + (visoesRotulos.join(', ') || 'Início') + '\n\n' +
-        'Vonný Cosméticos • Controladoria / Prevenção de Perdas / Inventários';
-
-    return {
-        remetente: remetente,
-        para: email,
+    enviarEmailViaWebhookVonny({
+        acao: 'ENVIAR_EMAIL',
+        destinatario: dados.email,
         assunto: assunto,
-        html: html,
-        texto: texto
-    };
-};
-
-window.dispararEmailBoasVindasNovoUsuarioVonny = function(dadosUsuario) {
-    var u = dadosUsuario || {};
-    var emailDestino = String(u.email || '').trim();
-    if (!emailDestino) return;
-
-    var payloadEmail = window.montarEmailBoasVindasSerafimVonny(u);
-
-    if (window._VN_BOAS_VINDAS_WEBHOOK_URL && /^https:\/\//i.test(window._VN_BOAS_VINDAS_WEBHOOK_URL)) {
-        fetch(window._VN_BOAS_VINDAS_WEBHOOK_URL, {
-            method: 'POST',
-            mode: 'no-cors',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({
-                remetente: payloadEmail.remetente,
-                para: payloadEmail.para,
-                assunto: payloadEmail.assunto,
-                html: payloadEmail.html,
-                texto: payloadEmail.texto,
-                usuario: {
-                    nome: u.nome || '',
-                    email: emailDestino,
-                    usuario: u.usuario || '',
-                    cargo: u.cargo || '',
-                    departamento: u.departamento || '',
-                    visoes: Array.isArray(u.visoes) ? u.visoes : []
-                }
-            })
-        }).catch(function(err) {
-            console.error('Erro ao disparar webhook de boas-vindas:', err);
-        });
-    }
-
-    window.registrarHistoricoVonny(
-        'ACESSO',
-        'Disparo automático de boas-vindas (' + payloadEmail.remetente + ' -> ' + emailDestino + ') para o usuário "' + (u.usuario || '') + '" [' + _VN_CFG.ambiente + '].',
-        'USUARIOS'
-    );
+        corpoTexto: corpoTexto,
+        corpoHtml: corpoHtml
+    });
 };
 
 window.reenviarEmailUsuarioVonny = function(idUsuario) {
     var usuarios = window.obterUsuariosVonny();
     var alvo = usuarios.find(function(u) { return u.id === idUsuario; });
-    if (!alvo) {
-        alert('Usuário não encontrado.');
+    if (!alvo) return;
+    if (!alvo.email) {
+        alert('Este usuário não possui e-mail cadastrado. Clique em Editar e informe o e-mail primeiro.');
         return;
     }
-
-    var emailDestino = String(alvo.email || '').trim();
-    if (!emailDestino) {
-        alert('Este usuário não possui e-mail cadastrado. Edite o cadastro para informar um e-mail.');
-        return;
-    }
-
-    if (!confirm('Reenviar o e-mail de boas-vindas para "' + emailDestino + '" (' + (alvo.nome || alvo.usuario) + ')?')) {
-        return;
-    }
-
     window.dispararEmailBoasVindasNovoUsuarioVonny({
-        nome: alvo.nome || alvo.usuario,
-        email: emailDestino,
+        nome: alvo.nome,
+        email: alvo.email,
         usuario: alvo.usuario,
-        cargo: alvo.cargo || '',
-        departamento: alvo.departamento || '',
-        senhaTemporaria: alvo.exigirTrocaSenha ? (alvo.senha || '') : '',
-        visoes: Array.isArray(alvo.visoes) ? alvo.visoes : []
+        cargo: alvo.cargo,
+        departamento: alvo.departamento,
+        senhaTemporaria: alvo.exigirTrocaSenha ? alvo.senha : '',
+        visoes: alvo.visoes
     });
-
-    window.registrarHistoricoVonny(
-        'ACESSO',
-        'Reenviou manualmente o e-mail de boas-vindas para "' + emailDestino + '" (usuário "' + (alvo.usuario || '') + '").',
-        'USUARIOS'
-    );
-
-    alert('E-mail de boas-vindas reenviado para ' + emailDestino + '!');
+    window.registrarHistoricoVonny('ACESSO', 'Reenviou e-mail de acesso para "' + alvo.usuario + '" (' + alvo.email + ').', 'USUARIOS');
+    alert('Solicitação de envio de e-mail disparada para ' + alvo.email + '!');
 };
+// #endregion
 
+// #region 3. AUTENTICAÇÃO, SESSÃO, AUTO-LOGIN HOMOLOGAÇÃO E TROCA DE SENHA
 window.normalizarContaUsuarioVonny = function(u) {
-    var copia = Object.assign({}, u || {});
-    copia.email = String(copia.email || '').trim();
-    var senhaAtual = String(copia.senha || '');
-    var hist = Array.isArray(copia.historicoSenhas) ? copia.historicoSenhas.slice() : [];
-    if (senhaAtual && hist.indexOf(senhaAtual) === -1) {
-        hist.unshift(senhaAtual);
+    var historico = Array.isArray(u && u.historicoSenhas)
+        ? u.historicoSenhas.map(function(s) { return String(s || ''); }).filter(Boolean)
+        : [];
+    var senhaAtual = String((u && u.senha) || '');
+    if (senhaAtual && historico[0] !== senhaAtual) {
+        historico.unshift(senhaAtual);
     }
-    copia.historicoSenhas = hist.slice(0, window._VN_LIMITE_HISTORICO_SENHAS);
-    return copia;
-};
+    historico = historico.slice(0, 3);
 
-window.registrarSenhaNoHistoricoVonny = function(conta, novaSenha) {
-    var s = String(novaSenha || '');
-    if (!s) return [];
-    var atual = Array.isArray(conta && conta.historicoSenhas) ? conta.historicoSenhas.slice() : [];
-    var semDuplicata = atual.filter(function(item) { return item !== s; });
-    semDuplicata.unshift(s);
-    return semDuplicata.slice(0, window._VN_LIMITE_HISTORICO_SENHAS);
-};
-
-window.estaNasUltimasTresSenhasVonny = function(conta, senhaCandidata) {
-    var s = String(senhaCandidata || '');
-    if (!s || !conta) return false;
-    var hist = Array.isArray(conta.historicoSenhas) ? conta.historicoSenhas : [];
-    if (hist.indexOf(s) !== -1) return true;
-    return String(conta.senha || '') === s;
+    return {
+        id: (u && u.id) || ('usr_' + Date.now()),
+        nome: (u && u.nome) || 'Usuário',
+        email: (u && u.email) || '',
+        cargo: (u && u.cargo) || '',
+        departamento: (u && u.departamento) || '',
+        usuario: (u && u.usuario) || '',
+        senha: senhaAtual,
+        historicoSenhas: historico,
+        status: String((u && u.status) || 'ATIVO').toUpperCase(),
+        exigirTrocaSenha: Boolean(u && u.exigirTrocaSenha),
+        visoes: Array.isArray(u && u.visoes) && u.visoes.length ? u.visoes : ['inicio']
+    };
 };
 
 window.obterUsuariosVonny = function() {
-    var senhaAdmin = window._VN_CREDENCIAIS.senha || '123';
-    var padraoAdmin = [window.normalizarContaUsuarioVonny({
+    var padrao = [{
         id: 'usr_admin_padrao',
-        nome: window._VN_CREDENCIAIS.nomeExibicao || 'Administrador Vonný',
-        email: window._VN_CREDENCIAIS.email || 'admin@vonny.com.br',
-        cargo: window._VN_CREDENCIAIS.cargo || 'Administrador',
-        departamento: window._VN_CREDENCIAIS.departamento || 'Controladoria / Prevenção',
-        usuario: window._VN_CREDENCIAIS.usuario || 'admin',
-        senha: senhaAdmin,
-        historicoSenhas: [senhaAdmin],
+        nome: 'Administrador Geral',
+        email: 'controladoria@vonny.com.br',
+        cargo: 'Administrador',
+        departamento: 'Controladoria',
+        usuario: 'admin',
+        senha: '123',
+        historicoSenhas: ['123'],
         status: 'ATIVO',
         exigirTrocaSenha: false,
-        visoes: window._VN_TODAS_VISOES.slice()
-    })];
+        visoes: ['inicio', 'controladoria', 'recebimento', 'financeiro', 'historico', 'administrativo']
+    }];
 
     try {
         var raw = localStorage.getItem(window._VN_USUARIOS_KEY);
-        if (!raw) {
-            if (typeof window._VN_SET_ITEM_SILENCIOSO === 'function') {
-                window._VN_SET_ITEM_SILENCIOSO(window._VN_USUARIOS_KEY, JSON.stringify(padraoAdmin));
-            } else {
-                localStorage.setItem(window._VN_USUARIOS_KEY, JSON.stringify(padraoAdmin));
+        if (raw) {
+            var parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+                return parsed.map(window.normalizarContaUsuarioVonny);
             }
-            return padraoAdmin;
         }
-        var lista = JSON.parse(raw);
-        if (!Array.isArray(lista) || lista.length === 0) {
-            if (typeof window._VN_SET_ITEM_SILENCIOSO === 'function') {
-                window._VN_SET_ITEM_SILENCIOSO(window._VN_USUARIOS_KEY, JSON.stringify(padraoAdmin));
-            } else {
-                localStorage.setItem(window._VN_USUARIOS_KEY, JSON.stringify(padraoAdmin));
-            }
-            return padraoAdmin;
-        }
-        return lista.map(window.normalizarContaUsuarioVonny);
-    } catch (e) {
-        return padraoAdmin;
+    } catch (e) {}
+
+    if (typeof window._VN_SET_ITEM_SILENCIOSO === 'function') {
+        window._VN_SET_ITEM_SILENCIOSO(window._VN_USUARIOS_KEY, JSON.stringify(padrao));
+    } else {
+        localStorage.setItem(window._VN_USUARIOS_KEY, JSON.stringify(padrao));
     }
+    return padrao;
 };
 
 window.salvarUsuariosVonny = function(lista) {
-    localStorage.setItem(window._VN_USUARIOS_KEY, JSON.stringify(lista));
+    var normalizada = (Array.isArray(lista) ? lista : []).map(window.normalizarContaUsuarioVonny);
+    localStorage.setItem(window._VN_USUARIOS_KEY, JSON.stringify(normalizada));
 };
 
 window.obterSessaoAtualVonny = function() {
@@ -404,500 +227,139 @@ window.obterSessaoAtualVonny = function() {
         var raw = sessionStorage.getItem(window._VN_SESSAO_KEY);
         if (!raw) return null;
         var s = JSON.parse(raw);
-        return (s && s.autenticado === true) ? s : null;
+        if (!s || !s.usuario) return null;
+
+        var usuarios = window.obterUsuariosVonny();
+        var contaAtual = usuarios.find(function(u) {
+            return String(u.usuario || '').trim().toLowerCase() === String(s.usuario || '').trim().toLowerCase();
+        });
+        if (!contaAtual || String(contaAtual.status || 'ATIVO').toUpperCase() !== 'ATIVO') {
+            sessionStorage.removeItem(window._VN_SESSAO_KEY);
+            return null;
+        }
+        return contaAtual;
     } catch (e) {
         return null;
     }
 };
 
-window.obterContaLogadaVonny = function() {
-    var sessao = window.obterSessaoAtualVonny();
-    if (!sessao) return null;
-    var usuarios = window.obterUsuariosVonny();
-    return usuarios.find(function(u) {
-        return String(u.usuario || '').toLowerCase() === String(sessao.usuario || '').toLowerCase();
-    }) || null;
-};
-
 window.estaAutenticadoVonny = function() {
-    var conta = window.obterContaLogadaVonny();
-    if (!conta) return false;
-    return String(conta.status || 'ATIVO').toUpperCase() === 'ATIVO';
+    return window.obterSessaoAtualVonny() !== null;
 };
 
 window.precisaTrocarSenhaVonny = function() {
-    var conta = window.obterContaLogadaVonny();
-    if (!conta) return false;
-    return Boolean(conta.exigirTrocaSenha === true);
+    var conta = window.obterSessaoAtualVonny();
+    return Boolean(conta && conta.exigirTrocaSenha);
 };
 
-window.usuarioTemVisaoVonny = function(moduloOuChave) {
-    if (window.precisaTrocarSenhaVonny()) return false;
-    var conta = window.obterContaLogadaVonny();
-    if (!conta || String(conta.status || 'ATIVO').toUpperCase() !== 'ATIVO') return false;
-
-    var visoes = Array.isArray(conta.visoes) ? conta.visoes : [];
-    var chave = 'inicio';
-    if (!moduloOuChave || moduloOuChave === 'inicio') chave = 'inicio';
-    else if (String(moduloOuChave).indexOf('controladoria') === 0) chave = 'controladoria';
-    else if (moduloOuChave === 'recebimento') chave = 'recebimento';
-    else if (moduloOuChave === 'financeiro') chave = 'financeiro';
-    else if (moduloOuChave === 'historico') chave = 'historico';
-    else if (moduloOuChave === 'administrativo') chave = 'administrativo';
-
-    return visoes.indexOf(chave) !== -1;
+window.usuarioTemVisaoVonny = function(moduleName) {
+    var conta = window.obterSessaoAtualVonny();
+    if (!conta) return false;
+    var chave = String(moduleName || '').startsWith('controladoria') ? 'controladoria' : String(moduleName || '');
+    return Array.isArray(conta.visoes) && conta.visoes.indexOf(chave) !== -1;
 };
 
 window.obterPrimeiraVisaoLiberadaVonny = function() {
-    var conta = window.obterContaLogadaVonny();
-    if (!conta) return 'inicio';
-    var visoes = Array.isArray(conta.visoes) ? conta.visoes : [];
-    for (var i = 0; i < window._VN_TODAS_VISOES.length; i++) {
-        var v = window._VN_TODAS_VISOES[i];
-        if (visoes.indexOf(v) !== -1) return v;
+    var conta = window.obterSessaoAtualVonny();
+    if (!conta || !Array.isArray(conta.visoes) || !conta.visoes.length) return null;
+    var ordem = ['inicio', 'controladoria', 'recebimento', 'financeiro', 'historico', 'administrativo'];
+    for (var i = 0; i < ordem.length; i++) {
+        if (conta.visoes.indexOf(ordem[i]) !== -1) return ordem[i];
     }
-    return null;
+    return conta.visoes[0];
 };
 
-window.avaliarForcaSenhaVonny = function(senhaNova, contaOuSenhaAtual) {
-    var s = String(senhaNova || '');
-    var conta = (contaOuSenhaAtual && typeof contaOuSenhaAtual === 'object') ? contaOuSenhaAtual : null;
-    var atual = conta ? String(conta.senha || '') : String(contaOuSenhaAtual || '');
-    var repetidaNoHistorico = conta ? window.estaNasUltimasTresSenhasVonny(conta, s) : (s.length > 0 && s === atual);
-
-    var checks = {
-        tamanho: s.length >= 12,
-        maiuscula: /[A-Z]/.test(s),
-        minuscula: /[a-z]/.test(s),
-        numero: /[0-9]/.test(s),
-        especial: /[^A-Za-z0-9]/.test(s),
-        diferente: s.length > 0 && !repetidaNoHistorico
-    };
-    checks.valida = checks.tamanho && checks.maiuscula && checks.minuscula && checks.numero && checks.especial && checks.diferente;
-    return checks;
-};
-
-window.validarIndicadoresSenhaVonny = function() {
-    var conta = window.obterContaLogadaVonny();
-    var inputNova = document.getElementById('vnNovaSenhaInput');
-    var nova = inputNova ? inputNova.value : '';
-    var res = window.avaliarForcaSenhaVonny(nova, conta || '');
-
-    function setRegra(id, ok, textoFixo) {
-        var el = document.getElementById(id);
-        if (!el) return;
-        if (ok) {
-            el.classList.add('vn-regra-ok');
-            el.innerHTML = '<i class="fa-solid fa-circle-check"></i> ' + textoFixo;
-        } else {
-            el.classList.remove('vn-regra-ok');
-            el.innerHTML = '<i class="fa-regular fa-circle"></i> ' + textoFixo;
-        }
-    }
-
-    setRegra('vnRegraTam', res.tamanho, 'Mínimo de 12 caracteres');
-    setRegra('vnRegraMaiusc', res.maiuscula, 'Pelo menos 1 letra maiúscula (A–Z)');
-    setRegra('vnRegraMinusc', res.minuscula, 'Pelo menos 1 letra minúscula (a–z)');
-    setRegra('vnRegraNumero', res.numero, 'Pelo menos 1 número (0–9)');
-    setRegra('vnRegraEspecial', res.especial, 'Pelo menos 1 caractere especial (!@#$%&*...)');
-    setRegra('vnRegraDiferente', res.diferente, 'Diferente das últimas 3 senhas utilizadas');
-    return res;
-};
-
-function desenharCaptchaTextoCanvas(texto) {
-    var canvas = document.getElementById('vnCaptchaTextoCanvas');
-    if (!canvas) return;
-    var ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    var w = canvas.width;
-    var h = canvas.height;
-    ctx.clearRect(0, 0, w, h);
-
-    ctx.fillStyle = '#111827';
-    ctx.fillRect(0, 0, w, h);
-
-    for (var i = 0; i < 8; i++) {
-        ctx.strokeStyle = i % 2 === 0 ? 'rgba(96, 165, 250, 0.35)' : 'rgba(244, 114, 182, 0.35)';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(Math.random() * w, Math.random() * h);
-        ctx.lineTo(Math.random() * w, Math.random() * h);
-        ctx.stroke();
-    }
-
-    for (var p = 0; p < 35; p++) {
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
-        ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
-    }
-
-    ctx.font = 'bold 22px ui-monospace, Menlo, Consolas, monospace';
-    ctx.textBaseline = 'middle';
-    var passo = (w - 24) / Math.max(texto.length, 1);
-    for (var c = 0; c < texto.length; c++) {
-        var ch = texto.charAt(c);
-        var ang = (Math.random() - 0.5) * 0.38;
-        var px = 14 + c * passo + (Math.random() - 0.5) * 4;
-        var py = h / 2 + (Math.random() - 0.5) * 6;
-        ctx.save();
-        ctx.translate(px, py);
-        ctx.rotate(ang);
-        ctx.fillStyle = c % 2 === 0 ? '#F9FAFB' : '#93C5FD';
-        ctx.fillText(ch, 0, 0);
-        ctx.restore();
-    }
-}
-
-window.gerarDesafioCaptchaVonny = function(modoEscolhido) {
-    var modo = modoEscolhido || window._VN_CAPTCHA_ESTADO.modo || 'texto';
-    window._VN_CAPTCHA_ESTADO.modo = modo;
-    window._VN_CAPTCHA_ESTADO.resolvido = false;
-    window._VN_CAPTCHA_ESTADO.selecionados = [];
-
-    var btnTexto = document.getElementById('vnBtnModoCaptchaTexto');
-    var btnImg = document.getElementById('vnBtnModoCaptchaImg');
-    var boxTexto = document.getElementById('vnCaptchaPainelTexto');
-    var boxImg = document.getElementById('vnCaptchaPainelImagem');
-    var statusEl = document.getElementById('vnCaptchaStatus');
-
-    if (btnTexto) {
-        btnTexto.style.background = modo === 'texto' ? '#3B82F6' : 'transparent';
-        btnTexto.style.color = modo === 'texto' ? '#fff' : 'inherit';
-    }
-    if (btnImg) {
-        btnImg.style.background = modo === 'imagem' ? '#3B82F6' : 'transparent';
-        btnImg.style.color = modo === 'imagem' ? '#fff' : 'inherit';
-    }
-    if (boxTexto) boxTexto.style.display = modo === 'texto' ? 'block' : 'none';
-    if (boxImg) boxImg.style.display = modo === 'imagem' ? 'block' : 'none';
-    if (statusEl) {
-        statusEl.style.color = '#9CA3AF';
-        statusEl.innerHTML = '<i class="fa-regular fa-circle-question"></i> Verificação pendente: conclua o desafio "Não sou um robô".';
-    }
-
-    if (modo === 'texto') {
-        var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-        var cod = '';
-        for (var i = 0; i < 6; i++) {
-            cod += chars.charAt(Math.floor(Math.random() * chars.length));
-        }
-        window._VN_CAPTCHA_ESTADO.codigoTexto = cod;
-        var inp = document.getElementById('vnCaptchaTextoInput');
-        if (inp) inp.value = '';
-        desenharCaptchaTextoCanvas(cod);
+window.configurarBotaoAutoLoginHomologVonny = function() {
+    var btnAuto = document.getElementById('vnBtnAutoLoginHomolog');
+    if (!btnAuto) return;
+    if (_VN_CFG.ambiente === 'HOMOLOGACAO') {
+        btnAuto.style.display = 'flex';
     } else {
-        var catalogo = [
-            { nome: 'Chave', icone: 'fa-key' },
-            { nome: 'Estrela', icone: 'fa-star' },
-            { nome: 'Coração', icone: 'fa-heart' },
-            { nome: 'Escudo', icone: 'fa-shield-halved' },
-            { nome: 'Sol', icone: 'fa-sun' },
-            { nome: 'Caixa', icone: 'fa-box-open' }
-        ];
-        var alvo = catalogo[Math.floor(Math.random() * catalogo.length)];
-        window._VN_CAPTCHA_ESTADO.alvoNome = alvo.nome;
-        window._VN_CAPTCHA_ESTADO.alvoIcone = alvo.icone;
-
-        var grade = [];
-        for (var k = 0; k < 2; k++) grade.push(alvo);
-        while (grade.length < 6) {
-            var cand = catalogo[Math.floor(Math.random() * catalogo.length)];
-            var jaTemAlvo = grade.filter(function(item) { return item.nome === alvo.nome; }).length;
-            if (cand.nome === alvo.nome && jaTemAlvo >= 2) continue;
-            grade.push(cand);
-        }
-        for (var j = grade.length - 1; j > 0; j--) {
-            var r = Math.floor(Math.random() * (j + 1));
-            var tmp = grade[j];
-            grade[j] = grade[r];
-            grade[r] = tmp;
-        }
-
-        var instrucaoEl = document.getElementById('vnCaptchaImgInstrucao');
-        if (instrucaoEl) {
-            instrucaoEl.innerHTML = 'Selecione os <strong>2 quadrados</strong> com o ícone de <strong>' + escaparHtmlEmail(alvo.nome) + '</strong>:';
-        }
-
-        var gridEl = document.getElementById('vnCaptchaImgGrid');
-        if (gridEl) {
-            gridEl.innerHTML = grade.map(function(item, idx) {
-                return '<button type="button" data-idx="' + idx + '" data-nome="' + escaparHtmlEmail(item.nome) + '" onclick="window.alternarTileCaptchaImagemVonny(this)" style="padding:12px 6px;border-radius:8px;border:1px solid var(--border-color);background:var(--bg-card);color:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;font-weight:600;">' +
-                    '<i class="fa-solid ' + escaparHtmlEmail(item.icone) + '" style="font-size:18px;"></i>' +
-                    '<span>' + escaparHtmlEmail(item.nome) + '</span>' +
-                '</button>';
-            }).join('');
-        }
+        btnAuto.style.display = 'none';
     }
 };
 
-window.alternarTileCaptchaImagemVonny = function(btn) {
-    if (!btn) return;
-    var idx = Number(btn.getAttribute('data-idx'));
-    var sel = window._VN_CAPTCHA_ESTADO.selecionados;
-    var pos = sel.indexOf(idx);
+window.entrarAutomaticoAdminHomologVonny = function() {
+    if (_VN_CFG.ambiente !== 'HOMOLOGACAO') return;
 
-    if (pos !== -1) {
-        sel.splice(pos, 1);
-        btn.style.borderColor = 'var(--border-color)';
-        btn.style.background = 'var(--bg-card)';
-    } else {
-        if (sel.length >= 2) {
-            var primeiroIdx = sel.shift();
-            var antBtn = document.querySelector('#vnCaptchaImgGrid button[data-idx="' + primeiroIdx + '"]');
-            if (antBtn) {
-                antBtn.style.borderColor = 'var(--border-color)';
-                antBtn.style.background = 'var(--bg-card)';
-            }
-        }
-        sel.push(idx);
-        btn.style.borderColor = '#3B82F6';
-        btn.style.background = 'rgba(59, 130, 246, 0.18)';
-    }
+    var usuarios = window.obterUsuariosVonny();
+    var contaAdmin = usuarios.find(function(u) {
+        return String(u.usuario || '').trim().toLowerCase() === 'admin' && String(u.status || 'ATIVO').toUpperCase() === 'ATIVO';
+    }) || usuarios.find(function(u) {
+        return Array.isArray(u.visoes) && u.visoes.indexOf('administrativo') !== -1 && String(u.status || 'ATIVO').toUpperCase() === 'ATIVO';
+    });
 
-    window.validarCaptchaInterativoVonny();
-};
-
-window.validarCaptchaInterativoVonny = function() {
-    var statusEl = document.getElementById('vnCaptchaStatus');
-    var modo = window._VN_CAPTCHA_ESTADO.modo;
-    var ok = false;
-
-    if (modo === 'texto') {
-        var inp = document.getElementById('vnCaptchaTextoInput');
-        var digitado = inp ? String(inp.value || '').trim().toUpperCase() : '';
-        ok = digitado.length > 0 && digitado === window._VN_CAPTCHA_ESTADO.codigoTexto;
-    } else {
-        var sel = window._VN_CAPTCHA_ESTADO.selecionados || [];
-        var alvoNome = window._VN_CAPTCHA_ESTADO.alvoNome;
-        if (sel.length === 2) {
-            var b1 = document.querySelector('#vnCaptchaImgGrid button[data-idx="' + sel[0] + '"]');
-            var b2 = document.querySelector('#vnCaptchaImgGrid button[data-idx="' + sel[1] + '"]');
-            var n1 = b1 ? b1.getAttribute('data-nome') : '';
-            var n2 = b2 ? b2.getAttribute('data-nome') : '';
-            ok = (n1 === alvoNome && n2 === alvoNome);
-        }
-    }
-
-    window._VN_CAPTCHA_ESTADO.resolvido = ok;
-    if (statusEl) {
-        if (ok) {
-            statusEl.style.color = '#10B981';
-            statusEl.innerHTML = '<i class="fa-solid fa-circle-check"></i> Verificação "Não sou um robô" concluída.';
-        } else {
-            statusEl.style.color = '#9CA3AF';
-            statusEl.innerHTML = '<i class="fa-regular fa-circle-question"></i> Verificação pendente: conclua o desafio "Não sou um robô".';
-        }
-    }
-    return ok;
-};
-
-function garantirControlesCodigoEmailNaTrocaSenha() {
-    var trocaOverlay = document.getElementById('vnTrocaSenhaOverlay');
-    if (!trocaOverlay) return;
-
-    var conta = window.obterContaLogadaVonny();
-    var emailConta = (conta && conta.email) ? String(conta.email).trim() : '';
-
-    var infoEmailEl = document.getElementById('vnTrocaEmailDestino');
-    if (!infoEmailEl) {
-        var sub = document.getElementById('vnTrocaSenhaSubtitulo');
-        infoEmailEl = document.createElement('div');
-        infoEmailEl.id = 'vnTrocaEmailDestino';
-        infoEmailEl.style.cssText = 'margin-top:8px;padding:8px 10px;border-radius:7px;background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.35);font-size:12px;line-height:1.45;';
-        if (sub && sub.parentNode) {
-            sub.parentNode.insertBefore(infoEmailEl, sub.nextSibling);
-        }
-    }
-
-    if (infoEmailEl) {
-        infoEmailEl.innerHTML = emailConta
-            ? '<i class="fa-solid fa-envelope"></i> Código será enviado para: <strong>' + escaparHtmlEmail(emailConta) + '</strong>'
-            : '<i class="fa-solid fa-triangle-exclamation" style="color:#F59E0B;"></i> Nenhum e-mail cadastrado nesta conta. Solicite ao Administrador o cadastro do seu e-mail.';
-    }
-
-    var form = trocaOverlay.querySelector('form');
-    var inputNova = document.getElementById('vnNovaSenhaInput');
-    var containerAlvo = inputNova ? (inputNova.closest('.vn-login-field') || inputNova.closest('.vn-user-field') || inputNova.parentNode) : null;
-
-    var campoCodigo = document.getElementById('vnCodigoEmailTrocaSenha');
-    if (!campoCodigo) {
-        var blocoCodigo = document.createElement('div');
-        blocoCodigo.id = 'vnBlocoCodigoEmailTrocaSenha';
-        blocoCodigo.style.cssText = 'margin:10px 0;padding:10px;border-radius:8px;border:1px solid var(--border-color);background:var(--bg-main);';
-        blocoCodigo.innerHTML =
-            '<label for="vnCodigoEmailTrocaSenha" style="display:block;font-size:12px;font-weight:600;margin-bottom:6px;">Código enviado para o e-mail</label>' +
-            '<div style="display:flex;gap:8px;align-items:center;">' +
-                '<input type="text" id="vnCodigoEmailTrocaSenha" maxlength="8" autocomplete="one-time-code" placeholder="Digite o código de 6 dígitos" style="flex:1;padding:8px 10px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-card);color:inherit;font-size:13px;letter-spacing:2px;font-weight:700;">' +
-                '<button type="button" id="vnBtnEnviarCodigoEmail" onclick="window.enviarCodigoVerificacaoEmailVonny()" style="padding:8px 12px;background:#3B82F6;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:12px;font-weight:600;white-space:nowrap;">' +
-                    '<i class="fa-solid fa-paper-plane"></i> Enviar Código' +
-                '</button>' +
-            '</div>' +
-            '<div id="vnStatusEnvioCodigoEmail" style="margin-top:6px;font-size:11px;opacity:0.85;"></div>';
-
-        if (form && containerAlvo && containerAlvo.parentNode) {
-            containerAlvo.parentNode.insertBefore(blocoCodigo, containerAlvo);
-        } else if (form) {
-            form.insertBefore(blocoCodigo, form.firstChild);
-        }
-    }
-
-    var blocoCaptcha = document.getElementById('vnBlocoCaptchaTrocaSenha');
-    if (!blocoCaptcha && form) {
-        blocoCaptcha = document.createElement('div');
-        blocoCaptcha.id = 'vnBlocoCaptchaTrocaSenha';
-        blocoCaptcha.style.cssText = 'margin:10px 0;padding:10px;border-radius:8px;border:1px solid var(--border-color);background:var(--bg-main);';
-        blocoCaptcha.innerHTML =
-            '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">' +
-                '<span style="font-size:12px;font-weight:700;"><i class="fa-solid fa-robot"></i> Não sou um robô</span>' +
-                '<div style="display:flex;gap:6px;align-items:center;">' +
-                    '<button type="button" id="vnBtnModoCaptchaTexto" onclick="window.gerarDesafioCaptchaVonny(\'texto\')" style="padding:4px 8px;border-radius:5px;border:1px solid var(--border-color);background:var(--bg-main);color:var(--text-main);font-size:11px;cursor:pointer;">Código</button>' +
-                    '<button type="button" id="vnBtnModoCaptchaImg" onclick="window.gerarDesafioCaptchaVonny(\'imagem\')" style="padding:4px 8px;border-radius:5px;border:1px solid var(--border-color);background:var(--bg-main);color:var(--text-main);font-size:11px;cursor:pointer;">Imagens</button>' +
-                    '<button type="button" onclick="window.gerarDesafioCaptchaVonny()" title="Novo desafio" style="padding:4px 8px;border-radius:5px;border:1px solid var(--border-color);background:var(--bg-main);color:var(--text-main);font-size:11px;cursor:pointer;"><i class="fa-solid fa-rotate-right"></i></button>' +
-                '</div>' +
-            '</div>' +
-            '<div id="vnCaptchaPainelTexto">' +
-                '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
-                    '<canvas id="vnCaptchaTextoCanvas" width="160" height="44" style="border-radius:6px;border:1px solid var(--border-color);display:block;"></canvas>' +
-                    '<input type="text" id="vnCaptchaTextoInput" maxlength="8" autocomplete="off" oninput="window.validarCaptchaInterativoVonny()" placeholder="Digite o código" style="padding:7px 10px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:var(--text-main);font-size:12px;width:150px;">' +
-                '</div>' +
-            '</div>' +
-            '<div id="vnCaptchaPainelImagem" style="display:none;">' +
-                '<div id="vnCaptchaImgInstrucao" style="font-size:12px;margin-bottom:8px;"></div>' +
-                '<div id="vnCaptchaImgGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;"></div>' +
-            '</div>' +
-            '<div id="vnCaptchaStatus" style="margin-top:8px;font-size:11px;font-weight:600;"></div>';
-
-        var submitBtn = form.querySelector('button[type="submit"]');
-        if (submitBtn && submitBtn.parentNode) {
-            submitBtn.parentNode.insertBefore(blocoCaptcha, submitBtn);
-        } else {
-            form.appendChild(blocoCaptcha);
-        }
-        window.gerarDesafioCaptchaVonny('texto');
-    }
-}
-
-window.enviarCodigoVerificacaoEmailVonny = function() {
-    var conta = window.obterContaLogadaVonny();
-    var statusEl = document.getElementById('vnStatusEnvioCodigoEmail');
-    var erroBox = document.getElementById('vnTrocaSenhaErro');
-
-    if (!conta) {
-        alert('Sessão inválida. Faça login novamente.');
+    if (!contaAdmin) {
+        alert('Nenhuma conta administrativa ativa encontrada na Homologação.');
         return;
     }
 
-    var emailDestino = String(conta.email || '').trim();
-    if (!emailDestino) {
-        if (erroBox) {
-            erroBox.textContent = 'Este usuário não possui e-mail cadastrado. Peça ao Administrador para preencher o campo E-mail.';
-            erroBox.style.display = 'block';
-        }
+    var campoUsuario = document.getElementById('vnLoginUsuario');
+    var campoSenha = document.getElementById('vnLoginSenha');
+    if (campoUsuario) campoUsuario.value = contaAdmin.usuario;
+    if (campoSenha) campoSenha.value = contaAdmin.senha;
+
+    sessionStorage.setItem(window._VN_SESSAO_KEY, JSON.stringify({
+        id: contaAdmin.id,
+        usuario: contaAdmin.usuario,
+        nome: contaAdmin.nome
+    }));
+
+    window.atualizarInterfaceSessaoVonny();
+    window.registrarHistoricoVonny('ACESSO', 'Login rápido automático de homologação como "' + contaAdmin.usuario + '".', 'LOGIN');
+
+    if (contaAdmin.exigirTrocaSenha) {
+        window.validarIndicadoresSenhaVonny();
         return;
     }
 
-    var codigo = String(Math.floor(100000 + Math.random() * 900000));
-    var expiraEm = Date.now() + window._VN_VALIDADE_CODIGO_MS;
-    var chave = String(conta.id || conta.usuario || '').toLowerCase();
-
-    window._VN_CODIGOS_VERIFICACAO[chave] = {
-        codigo: codigo,
-        email: emailDestino,
-        expiraEm: expiraEm
-    };
-
-    var inputCod = document.getElementById('vnCodigoEmailTrocaSenha');
-    if (inputCod) {
-        inputCod.value = '';
-        inputCod.focus();
+    var primeira = window.obterPrimeiraVisaoLiberadaVonny();
+    if (primeira) {
+        loadModule(primeira);
     }
-    if (erroBox) {
-        erroBox.style.display = 'none';
-        erroBox.textContent = '';
-    }
-
-    if (window._VN_EMAIL_WEBHOOK_URL && /^https:\/\//i.test(window._VN_EMAIL_WEBHOOK_URL)) {
-        fetch(window._VN_EMAIL_WEBHOOK_URL, {
-            method: 'POST',
-            mode: 'no-cors',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({
-                remetente: window._VN_EMAIL_REMETENTE || 'controladoriaprevencao@gmail.com',
-                para: emailDestino,
-                usuario: conta.usuario,
-                nome: conta.nome || conta.usuario,
-                codigo: codigo,
-                validadeMinutos: 10
-            })
-        }).catch(function(err) {
-            console.error('Falha ao chamar webhook de e-mail:', err);
-        });
-        if (statusEl) {
-            statusEl.style.color = '#10B981';
-            statusEl.innerHTML = '<i class="fa-solid fa-circle-check"></i> Código enviado para <strong>' + escaparHtmlEmail(emailDestino) + '</strong> (válido por 10 minutos).';
-        }
-    } else {
-        if (statusEl) {
-            statusEl.style.color = '#60A5FA';
-            statusEl.innerHTML =
-                '<i class="fa-solid fa-envelope-open-text"></i> Código gerado para <strong>' + escaparHtmlEmail(emailDestino) + '</strong> (válido por 10 min). ' +
-                'Modo local — código de teste: <code style="font-size:12px;font-weight:700;padding:1px 5px;border-radius:4px;background:rgba(59,130,246,0.2);">' + escaparHtmlEmail(codigo) + '</code>';
-        }
-    }
-
-    window.registrarHistoricoVonny(
-        'ACESSO',
-        'Solicitou código de verificação por e-mail (' + emailDestino + ') para alterar a senha.',
-        'SEGURANCA'
-    );
 };
 
 window.atualizarInterfaceSessaoVonny = function() {
-    var loginOverlay = document.getElementById('vnLoginOverlay');
-    var trocaOverlay = document.getElementById('vnTrocaSenhaOverlay');
-    var nomeSpan = document.getElementById('vnUsuarioLogadoNome');
-    var autenticado = window.estaAutenticadoVonny();
-    var precisaTrocar = autenticado && window.precisaTrocarSenhaVonny();
-    var conta = window.obterContaLogadaVonny();
+    window.configurarBotaoAutoLoginHomologVonny();
 
-    if (loginOverlay) {
-        loginOverlay.style.display = autenticado ? 'none' : 'flex';
+    var overlay = document.getElementById('vnLoginOverlay');
+    var overlayTroca = document.getElementById('vnTrocaSenhaOverlay');
+    var badgeNome = document.getElementById('vnUsuarioLogadoNome');
+    var conta = window.obterSessaoAtualVonny();
+
+    if (!conta) {
+        if (overlay) overlay.style.display = 'flex';
+        if (overlayTroca) overlayTroca.style.display = 'none';
+        if (badgeNome) badgeNome.textContent = _VN_CFG.ambiente === 'HOMOLOGACAO' ? 'Equipe Vonný [HOMOLOG]' : 'Equipe Vonný';
+        return;
     }
-    if (trocaOverlay) {
-        var jaEstavaVisivel = trocaOverlay.style.display === 'flex';
-        trocaOverlay.style.display = precisaTrocar ? 'flex' : 'none';
-        if (precisaTrocar) {
-            garantirControlesCodigoEmailNaTrocaSenha();
-            if (!jaEstavaVisivel) {
-                window.gerarDesafioCaptchaVonny(window._VN_CAPTCHA_ESTADO.modo || 'texto');
-            }
+
+    if (overlay) overlay.style.display = 'none';
+
+    if (badgeNome) {
+        var extra = conta.cargo ? ' • ' + conta.cargo : '';
+        badgeNome.textContent = conta.nome + ' (' + conta.usuario + extra + ')';
+    }
+
+    if (conta.exigirTrocaSenha) {
+        if (overlayTroca) {
+            overlayTroca.style.display = 'flex';
             var sub = document.getElementById('vnTrocaSenhaSubtitulo');
-            if (sub && conta) {
-                sub.textContent = 'Olá, ' + (conta.nome || conta.usuario) + '! Informe o código enviado por e-mail, conclua a verificação anti-robô e defina uma nova senha segura.';
+            if (sub) {
+                sub.textContent = 'Olá, ' + conta.nome + '! Por segurança, crie uma nova senha forte antes de acessar a intranet.';
             }
-            window.validarIndicadoresSenhaVonny();
         }
+    } else if (overlayTroca) {
+        overlayTroca.style.display = 'none';
     }
 
-    if (nomeSpan) {
-        if (autenticado && conta) {
-            var cargoDept = [conta.cargo, conta.departamento].filter(Boolean).join(' • ');
-            nomeSpan.textContent = (conta.nome || conta.usuario) + (cargoDept ? ' (' + cargoDept + ')' : '');
-        } else {
-            nomeSpan.textContent = _VN_CFG.rotuloEquipe || 'Equipe Vonný';
-        }
-    }
-
-    window._VN_TODAS_VISOES.forEach(function(chave) {
-        var navEl = document.getElementById('nav-' + chave);
-        if (!navEl) return;
-        var liEl = navEl.parentElement;
-        var podeVer = autenticado && !precisaTrocar && window.usuarioTemVisaoVonny(chave);
-        if (liEl) {
-            liEl.style.display = podeVer ? '' : 'none';
-        } else {
-            navEl.style.display = podeVer ? '' : 'none';
-        }
+    var navIds = ['inicio', 'controladoria', 'recebimento', 'financeiro', 'historico', 'administrativo'];
+    navIds.forEach(function(mod) {
+        var el = document.getElementById('nav-' + mod);
+        if (!el) return;
+        var li = el.closest('li') || el;
+        var permitido = Array.isArray(conta.visoes) && conta.visoes.indexOf(mod) !== -1;
+        li.style.display = permitido ? '' : 'none';
     });
 };
 
@@ -907,12 +369,12 @@ window.realizarLoginVonny = function(event) {
     var campoSenha = document.getElementById('vnLoginSenha');
     var erroBox = document.getElementById('vnLoginErro');
 
-    var usuarioDigitado = (campoUsuario && campoUsuario.value ? campoUsuario.value : '').trim().toLowerCase();
-    var senhaDigitada = campoSenha && campoSenha.value ? campoSenha.value : '';
+    var usr = ((campoUsuario && campoUsuario.value) || '').trim();
+    var pwd = (campoSenha && campoSenha.value) || '';
 
     var usuarios = window.obterUsuariosVonny();
     var encontrado = usuarios.find(function(u) {
-        return String(u.usuario || '').trim().toLowerCase() === usuarioDigitado && String(u.senha || '') === senhaDigitada;
+        return String(u.usuario || '').trim().toLowerCase() === usr.toLowerCase() && String(u.senha || '') === pwd;
     });
 
     if (!encontrado) {
@@ -925,140 +387,124 @@ window.realizarLoginVonny = function(event) {
 
     if (String(encontrado.status || 'ATIVO').toUpperCase() !== 'ATIVO') {
         if (erroBox) {
-            erroBox.textContent = 'Este usuário está INATIVO. O acesso está bloqueado.';
+            erroBox.textContent = 'Este usuário está INATIVO. Procure o Administrador.';
             erroBox.style.display = 'block';
         }
         return;
     }
-
-    var visoesUser = Array.isArray(encontrado.visoes) ? encontrado.visoes : [];
-    if (!visoesUser.length) {
-        if (erroBox) {
-            erroBox.textContent = 'Este usuário não possui nenhuma visão liberada no momento.';
-            erroBox.style.display = 'block';
-        }
-        return;
-    }
-
-    sessionStorage.setItem(window._VN_SESSAO_KEY, JSON.stringify({
-        autenticado: true,
-        usuario: encontrado.usuario,
-        nome: encontrado.nome || encontrado.usuario,
-        loginEm: new Date().toLocaleString('pt-BR')
-    }));
 
     if (erroBox) {
         erroBox.style.display = 'none';
         erroBox.textContent = '';
     }
-    if (campoSenha) campoSenha.value = '';
-    window.atualizarInterfaceSessaoVonny();
-    window.registrarHistoricoVonny('ACESSO', 'Login realizado pelo usuário "' + encontrado.usuario + '" (' + (encontrado.nome || '') + ').', 'LOGIN');
 
-    if (window.precisaTrocarSenhaVonny()) {
-        garantirControlesCodigoEmailNaTrocaSenha();
-        window.gerarDesafioCaptchaVonny(window._VN_CAPTCHA_ESTADO.modo || 'texto');
-        var inpCod = document.getElementById('vnCodigoEmailTrocaSenha');
-        var inpNova = document.getElementById('vnNovaSenhaInput');
-        var inpConf = document.getElementById('vnConfirmarSenhaInput');
-        var errTroca = document.getElementById('vnTrocaSenhaErro');
-        if (inpCod) inpCod.value = '';
-        if (inpNova) inpNova.value = '';
-        if (inpConf) inpConf.value = '';
-        if (errTroca) { errTroca.style.display = 'none'; errTroca.textContent = ''; }
+    sessionStorage.setItem(window._VN_SESSAO_KEY, JSON.stringify({
+        id: encontrado.id,
+        usuario: encontrado.usuario,
+        nome: encontrado.nome
+    }));
+
+    window.atualizarInterfaceSessaoVonny();
+    window.registrarHistoricoVonny('ACESSO', 'Login realizado pelo usuário "' + encontrado.usuario + '" (' + encontrado.nome + ').', 'LOGIN');
+
+    if (encontrado.exigirTrocaSenha) {
         window.validarIndicadoresSenhaVonny();
-        if (inpCod) inpCod.focus();
         return;
     }
 
-    var primeiraVisao = window.obterPrimeiraVisaoLiberadaVonny();
-    if (primeiraVisao) {
-        loadModule(primeiraVisao);
+    var primeira = window.obterPrimeiraVisaoLiberadaVonny();
+    if (primeira) {
+        loadModule(primeira);
     }
+};
+
+window.estaNasUltimasTresSenhasVonny = function(conta, senhaCandidata) {
+    if (!conta) return false;
+    var hist = Array.isArray(conta.historicoSenhas) ? conta.historicoSenhas.slice(0, 3) : [];
+    if (conta.senha && hist.indexOf(conta.senha) === -1) {
+        hist.unshift(conta.senha);
+        hist = hist.slice(0, 3);
+    }
+    return hist.indexOf(String(senhaCandidata || '')) !== -1;
+};
+
+window.registrarSenhaNoHistoricoVonny = function(conta, novaSenha) {
+    var hist = Array.isArray(conta && conta.historicoSenhas) ? conta.historicoSenhas.slice() : [];
+    if (conta && conta.senha && hist[0] !== conta.senha) {
+        hist.unshift(conta.senha);
+    }
+    hist = hist.filter(function(s) { return s !== novaSenha; });
+    hist.unshift(novaSenha);
+    return hist.slice(0, 3);
+};
+
+window.avaliarRegrasSenhaVonny = function(novaSenha, conta) {
+    var s = String(novaSenha || '');
+    return {
+        tamanho: s.length >= 12,
+        maiuscula: /[A-Z]/.test(s),
+        minuscula: /[a-z]/.test(s),
+        numero: /[0-9]/.test(s),
+        especial: /[^A-Za-z0-9\s]/.test(s),
+        diferenteUltimas3: s.length > 0 && !window.estaNasUltimasTresSenhasVonny(conta, s)
+    };
+};
+
+window.validarIndicadoresSenhaVonny = function() {
+    var conta = window.obterSessaoAtualVonny();
+    var nova = ((document.getElementById('vnNovaSenhaInput') || { value: '' }).value || '');
+    var res = window.avaliarRegrasSenhaVonny(nova, conta);
+
+    function marcar(id, ok, texto) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        el.style.color = ok ? '#10B981' : 'inherit';
+        el.style.opacity = ok ? '1' : '0.8';
+        el.innerHTML = '<i class="fa-solid ' + (ok ? 'fa-circle-check' : 'fa-circle-dot') + '"></i> ' + texto;
+    }
+
+    marcar('vnRegraTam', res.tamanho, 'Mínimo de 12 caracteres');
+    marcar('vnRegraMaiusc', res.maiuscula, 'Pelo menos 1 letra maiúscula (A–Z)');
+    marcar('vnRegraMinusc', res.minuscula, 'Pelo menos 1 letra minúscula (a–z)');
+    marcar('vnRegraNumero', res.numero, 'Pelo menos 1 número (0–9)');
+    marcar('vnRegraEspecial', res.especial, 'Pelo menos 1 caractere especial (!@#$%&*...)');
+    marcar('vnRegraDiferente', res.diferenteUltimas3, 'Diferente das últimas 3 senhas utilizadas');
 };
 
 window.confirmarTrocaSenhaObrigatoriaVonny = function(event) {
     if (event) event.preventDefault();
-    garantirControlesCodigoEmailNaTrocaSenha();
+    var conta = window.obterSessaoAtualVonny();
+    if (!conta) return;
 
-    var conta = window.obterContaLogadaVonny();
-    var erroBox = document.getElementById('vnTrocaSenhaErro');
-    var codInput = document.getElementById('vnCodigoEmailTrocaSenha');
     var novaInput = document.getElementById('vnNovaSenhaInput');
     var confInput = document.getElementById('vnConfirmarSenhaInput');
+    var erroBox = document.getElementById('vnTrocaSenhaErro');
 
-    if (!conta) {
-        window.sairLoginVonny();
-        return;
-    }
+    var novaSenha = (novaInput && novaInput.value) || '';
+    var confirmarSenha = (confInput && confInput.value) || '';
+    var res = window.avaliarRegrasSenhaVonny(novaSenha, conta);
 
-    if (!String(conta.email || '').trim()) {
+    function mostrarErro(msg) {
         if (erroBox) {
-            erroBox.textContent = 'Sua conta não possui e-mail cadastrado. Solicite ao Administrador o cadastro do seu e-mail.';
+            erroBox.textContent = msg;
             erroBox.style.display = 'block';
         }
+    }
+
+    if (!res.tamanho || !res.maiuscula || !res.minuscula || !res.numero || !res.especial) {
+        mostrarErro('A nova senha deve ter no mínimo 12 caracteres, incluindo maiúscula, minúscula, número e caractere especial.');
         return;
     }
 
-    var chave = String(conta.id || conta.usuario || '').toLowerCase();
-    var registroCod = window._VN_CODIGOS_VERIFICACAO[chave];
-    var codigoDigitado = codInput ? String(codInput.value || '').trim() : '';
-
-    if (!registroCod) {
-        if (erroBox) {
-            erroBox.textContent = 'Clique em "Enviar Código" para receber o código de verificação no seu e-mail antes de alterar a senha.';
-            erroBox.style.display = 'block';
-        }
+    if (!res.diferenteUltimas3) {
+        mostrarErro('A nova senha não pode ser igual a nenhuma das suas últimas 3 senhas.');
         return;
     }
 
-    if (Date.now() > registroCod.expiraEm) {
-        delete window._VN_CODIGOS_VERIFICACAO[chave];
-        if (erroBox) {
-            erroBox.textContent = 'O código enviado para o e-mail expirou. Clique em "Enviar Código" novamente.';
-            erroBox.style.display = 'block';
-        }
+    if (novaSenha !== confirmarSenha) {
+        mostrarErro('A confirmação da nova senha não confere.');
         return;
     }
-
-    if (!codigoDigitado || codigoDigitado !== registroCod.codigo) {
-        if (erroBox) {
-            erroBox.textContent = 'Código de verificação inválido. Confira o código enviado para o seu e-mail.';
-            erroBox.style.display = 'block';
-        }
-        return;
-    }
-
-    if (!window.validarCaptchaInterativoVonny()) {
-        if (erroBox) {
-            erroBox.textContent = 'Conclua corretamente a verificação "Não sou um robô" antes de alterar a senha.';
-            erroBox.style.display = 'block';
-        }
-        return;
-    }
-
-    var novaSenha = novaInput ? novaInput.value : '';
-    var confSenha = confInput ? confInput.value : '';
-    var avaliacao = window.avaliarForcaSenhaVonny(novaSenha, conta);
-
-    if (!avaliacao.valida) {
-        if (erroBox) {
-            erroBox.textContent = 'A nova senha não atende a todos os requisitos (mínimo 12 caracteres, maiúscula, minúscula, número, caractere especial e não pode ser igual às últimas 3 senhas).';
-            erroBox.style.display = 'block';
-        }
-        return;
-    }
-
-    if (novaSenha !== confSenha) {
-        if (erroBox) {
-            erroBox.textContent = 'A confirmação da nova senha não confere.';
-            erroBox.style.display = 'block';
-        }
-        return;
-    }
-
-    delete window._VN_CODIGOS_VERIFICACAO[chave];
-    delete window._VN_SENHAS_TEMP_REVELADAS_TABELA[conta.id];
 
     var usuarios = window.obterUsuariosVonny();
     var idx = usuarios.findIndex(function(u) { return u.id === conta.id; });
@@ -1069,6 +515,7 @@ window.confirmarTrocaSenhaObrigatoriaVonny = function(event) {
         window.salvarUsuariosVonny(usuarios);
     }
 
+    delete window._VN_SENHAS_TEMP_REVELADAS_TABELA[conta.id];
     if (typeof window.renderizarUsuariosVonny === 'function') {
         window.renderizarUsuariosVonny();
     }
@@ -1077,13 +524,11 @@ window.confirmarTrocaSenhaObrigatoriaVonny = function(event) {
         erroBox.style.display = 'none';
         erroBox.textContent = '';
     }
-    if (codInput) codInput.value = '';
     if (novaInput) novaInput.value = '';
     if (confInput) confInput.value = '';
 
     window.atualizarInterfaceSessaoVonny();
-    window.registrarHistoricoVonny('EDITAR', 'Validou código por e-mail (' + conta.email + '), concluiu verificação anti-robô e alterou a senha.', 'SEGURANCA');
-    alert('Código validado e senha alterada com sucesso! Agora seu acesso está liberado.');
+    window.registrarHistoricoVonny('EDITAR', 'Usuário "' + conta.usuario + '" concluiu a troca obrigatória de senha.', 'SEGURANCA');
 
     var primeira = window.obterPrimeiraVisaoLiberadaVonny();
     if (primeira) {
@@ -1102,7 +547,8 @@ window.sairLoginVonny = function() {
     if (campoSenha) campoSenha.value = '';
     if (campoUsuario) campoUsuario.focus();
 };
-
+// #endregion
+// #region 4. GESTÃO DE USUÁRIOS E SENHAS TEMPORÁRIAS
 function criarSenhaTemporariaAleatoria() {
     var maiusc = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
     var minusc = 'abcdefghijkmnopqrstuvwxyz';
@@ -1632,7 +1078,9 @@ window.renderizarUsuariosVonny = function() {
         '</tr>';
     }).join('');
 };
+// #endregion
 
+// #region 5. HISTÓRICO, BACKUPS (.JSON) E PONTOS DE SALVAMENTO
 window.registrarHistoricoVonny = function(tipo, detalhe, lojaRef) {
     try {
         var lista = JSON.parse(localStorage.getItem(window._VN_HISTORICO_KEY) || '[]');
@@ -2039,7 +1487,8 @@ window.renderizarPontosSalvamentoVonny = function() {
         '</tr>';
     }).join('');
 };
-
+// #endregion
+// #region 6. NAVEGAÇÃO ENTRE MÓDULOS E INICIALIZAÇÃO DA PÁGINA
 function buscarHtmlComFallback(caminhos, idx) {
     idx = idx || 0;
     if (idx >= caminhos.length) {
@@ -2257,22 +1706,6 @@ function voltarMenuControladoria() {
     loadModule('controladoria');
 }
 
-function toggleTheme() {
-    const html = document.documentElement;
-    const themeIcon = document.getElementById('themeIcon');
-    const themeText = document.getElementById('themeText');
-
-    if (html.getAttribute('data-theme') === 'dark') {
-        html.setAttribute('data-theme', 'light');
-        if (themeIcon) themeIcon.className = 'fa-solid fa-moon';
-        if (themeText) themeText.innerText = 'Modo Escuro';
-    } else {
-        html.setAttribute('data-theme', 'dark');
-        if (themeIcon) themeIcon.className = 'fa-solid fa-sun';
-        if (themeText) themeText.innerText = 'Modo Claro';
-    }
-}
-
 window.onload = () => {
     window.obterUsuariosVonny();
     window.atualizarInterfaceSessaoVonny();
@@ -2288,7 +1721,9 @@ window.onload = () => {
         if (campoUsuario) campoUsuario.focus();
     }
 };
+// #endregion
 
+// #region 7. SETOR DE RECEBIMENTO (NAVEGAÇÃO, FILTROS E VISUALIZAÇÃO DE PLANILHAS)
 window.irParaLojasRecebimento = function() {
     var menu = document.getElementById('recebimento-menu');
     var lojas = document.getElementById('recebimento-lojas');
@@ -2425,7 +1860,8 @@ window.fecharModalRecebimento = function() {
     var elModal = document.getElementById('modalRecebimento');
     if (elModal) elModal.style.display = 'none';
 };
-
+// #endregion
+// #region 8. CONTROLADORIA (PAINEL DE LOJAS, CRUD E FILTROS)
 window.initControladoriaLojasVonny = function() {
     var W = window;
     var $ = function(id) { return document.getElementById(id); };
@@ -2778,10 +2214,9 @@ window.initControladoriaLojasVonny = function() {
     }
     W.filtrarLojasVonny();
 };
+// #endregion
 
-// =========================================================================
-// SINCRONIZAÇÃO COMPARTILHADA VIA GOOGLE APPS SCRIPT (BLINDADA POR AMBIENTE)
-// =========================================================================
+// #region 9. SINCRONIZAÇÃO COMPARTILHADA VIA GOOGLE APPS SCRIPT (BLINDADA POR AMBIENTE)
 (function() {
     var VN_SYNC_URL = _VN_CFG.webhookUrl || '';
     var KEY_LOJAS = window._VN_LOJAS_CUSTOM_KEY;
@@ -2987,3 +2422,4 @@ window.initControladoriaLojasVonny = function() {
         iniciarSincronizacaoAutomatica();
     }
 })();
+// #endregion

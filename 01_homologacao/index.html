@@ -40,7 +40,7 @@
                     <i class="fa-solid fa-right-to-bracket"></i> Entrar na Homologação
                 </button>
 
-                <button type="button" id="vnBtnAutoLoginHomolog" onclick="window.entrarAutomaticoAdminHomologVonny()" style="display:none;width:100%;margin-top:10px;padding:10px 16px;background:rgba(245,158,11,0.16);color:#F59E0B;border:1px solid rgba(245,158,11,0.5);border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;align-items:center;justify-content:center;gap:8px;">
+                <button type="button" id="vnBtnAutoLoginHomolog" onclick="window.acessoRapidoAdminDireto()" style="display:flex;width:100%;margin-top:10px;padding:10px 16px;background:rgba(245,158,11,0.18);color:#F59E0B;border:1px solid rgba(245,158,11,0.55);border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;align-items:center;justify-content:center;gap:8px;">
                     <i class="fa-solid fa-bolt"></i> Entrar Automaticamente como Admin
                 </button>
             </form>
@@ -172,6 +172,38 @@
         </section>
     </main>
 
+    <script>
+        window._VN_ENV = window._VN_ENV || {
+            ambiente: 'HOMOLOGACAO',
+            sufixoChave: '_homolog',
+            webhookUrl: '',
+            nomeArquivoBackup: 'backup_vonny_homolog_'
+        };
+        window._VN_ENV.ambiente = 'HOMOLOGACAO';
+
+        window.acessoRapidoAdminDireto = function() {
+            if (typeof window.entrarAutomaticoAdminHomologVonny === 'function') {
+                window.entrarAutomaticoAdminHomologVonny();
+                return;
+            }
+            var usuarios = typeof window.obterUsuariosVonny === 'function' ? window.obterUsuariosVonny() : [];
+            var admin = usuarios.find(function(u) {
+                return String(u.usuario || '').trim().toLowerCase() === 'admin';
+            }) || {
+                id: 'usr_admin_padrao',
+                usuario: 'admin',
+                nome: 'Administrador Geral',
+                senha: '123'
+            };
+            var campoUsuario = document.getElementById('vnLoginUsuario');
+            var campoSenha = document.getElementById('vnLoginSenha');
+            if (campoUsuario) campoUsuario.value = admin.usuario;
+            if (campoSenha) campoSenha.value = admin.senha;
+            if (typeof window.realizarLoginVonny === 'function') {
+                window.realizarLoginVonny();
+            }
+        };
+    </script>
     <script src="js/config.js"></script>
     <script src="js/main.js"></script>
 </body>

@@ -2746,15 +2746,19 @@ window.initControladoriaLojasVonny = function() {
     }
     W.filtrarLojasVonny();
 };
+
 // =========================================================================
-// SINCRONIZAÇÃO COMPARTILHADA VIA GOOGLE APPS SCRIPT (ETAPA B)
+// SINCRONIZAÇÃO COMPARTILHADA VIA GOOGLE APPS SCRIPT (ETAPA B - COMPLETA)
 // =========================================================================
 (function() {
     var VN_SYNC_URL = 'https://script.google.com/macros/s/AKfycbzbIg4TV9SOqgJm_6so5SkR-pYOZhOH8hG7bUv9WTYSM-a3TY990kXoqMds30A-woUm/exec';
     var KEY_LOJAS = 'vonny_controladoria_lojas_v1';
     var KEY_HIST = 'vonny_controladoria_historico_v1';
     var KEY_PONTOS = 'vonny_controladoria_pontos_salvamento_v1';
+    var KEY_USUARIOS = 'vonny_intranet_usuarios_v1';
     var KEY_SYNC_META = 'vonny_controladoria_sync_meta_v1';
+    var _aplicandoRemoto = false;
+    var _ultimoJsonRemoto = '';
 
     function urlValida(u) {
         return typeof u === 'string' && /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/i.test(u.trim());
@@ -2770,26 +2774,31 @@ window.initControladoriaLojasVonny = function() {
         }
     }
 
-    function salvarArrayLocal(chave, arr) {
+    function salvarArrayLocalSilencioso(chave, arr) {
+        _aplicandoRemoto = true;
         try {
-            localStorage.setItem(chave, JSON.stringify(Array.isArray(arr) ? arr : []));
-        } catch (e) {}
+            _setItemOriginal(chave, JSON.stringify(Array.isArray(arr) ? arr : []));
+        } catch (e) {} finally {
+            _aplicandoRemoto = false;
+        }
     }
 
     function atualizarTelaSeAberta() {
         try {
             if (document.querySelector('#tabelaLojasVonny tbody') && typeof window.initControladoriaLojasVonny === 'function') {
-                var lojasAtuais = lerArrayLocal(KEY_LOJAS);
-                var tbody = document.querySelector('#tabelaLojasVonny tbody');
-                if (tbody && lojasAtuais.length > 0 && typeof window.filtrarLojasVonny === 'function') {
-                    window.initControladoriaLojasVonny();
-                }
+                window.initControladoriaLojasVonny();
             }
             if (typeof window.renderizarHistoricoVonny === 'function') {
                 window.renderizarHistoricoVonny();
             }
             if (typeof window.renderizarPontosSalvamentoVonny === 'function') {
                 window.renderizarPontosSalvamentoVonny();
+            }
+            if (typeof window.renderizarUsuariosVonny === 'function') {
+                window.renderizarUsuariosVonny();
+            }
+            if (typeof window.atualizarInterfaceSessaoVonny === 'function') {
+                window.atualizarInterfaceSessaoVonny();
             }
         } catch (e) {}
     }
@@ -2803,7 +2812,8 @@ window.initControladoriaLojasVonny = function() {
             lojaRef: lojaRef || '—',
             lojas: lerArrayLocal(KEY_LOJAS),
             historico: lerArrayLocal(KEY_HIST),
-            pontosSalvamento: lerArrayLocal(KEY_PONTOS)
+            pontosSalvamento: lerArrayLocal(KEY_PONTOS),
+            usuarios: lerArrayLocal(KEY_USUARIOS)
         };
 
         return fetch(VN_SYNC_URL.trim(), {
@@ -2814,7 +2824,7 @@ window.initControladoriaLojasVonny = function() {
         })
         .then(function() {
             try {
-                localStorage.setItem(KEY_SYNC_META, JSON.stringify({
+                _setItemOriginal(KEY_SYNC_META, JSON.stringify({
                     ultimoEnvio: new Date().toLocaleString('pt-BR'),
                     acao: payload.acao
                 }));
@@ -2844,22 +2854,31 @@ window.initControladoriaLojasVonny = function() {
         .then(function(data) {
             if (!data || data.ok === false) return false;
 
-            var mudou = false;
+            var snapshot = JSON.stringify({
+                lojas: data.lojas || null,
+                historico: data.historico || [],
+                pontosSalvamento: data.pontosSalvamento || [],
+                usuarios: data.usuarios || null
+            });
+
+            var mudou = (snapshot !== _ultimoJsonRemoto);
+            _ultimoJsonRemoto = snapshot;
+
             if (Array.isArray(data.lojas) && data.lojas.length > 0) {
-                salvarArrayLocal(KEY_LOJAS, data.lojas);
-                mudou = true;
+                salvarArrayLocalSilencioso(KEY_LOJAS, data.lojas);
             }
             if (Array.isArray(data.historico)) {
-                salvarArrayLocal(KEY_HIST, data.historico);
-                mudou = true;
+                salvarArrayLocalSilencioso(KEY_HIST, data.historico);
             }
             if (Array.isArray(data.pontosSalvamento)) {
-                salvarArrayLocal(KEY_PONTOS, data.pontosSalvamento);
-                mudou = true;
+                salvarArrayLocalSilencioso(KEY_PONTOS, data.pontosSalvamento);
+            }
+            if (Array.isArray(data.usuarios) && data.usuarios.length > 0) {
+                salvarArrayLocalSilencioso(KEY_USUARIOS, data.usuarios);
             }
 
             try {
-                localStorage.setItem(KEY_SYNC_META, JSON.stringify({
+                _setItemOriginal(KEY_SYNC_META, JSON.stringify({
                     ultimaLeitura: new Date().toLocaleString('pt-BR'),
                     atualizadoEmNuvem: data.atualizadoEm || ''
                 }));
@@ -2876,30 +2895,42 @@ window.initControladoriaLojasVonny = function() {
         });
     };
 
-    // Intercepta alterações no localStorage das chaves principais para enviar automaticamente à nuvem
     var _setItemOriginal = localStorage.setItem.bind(localStorage);
     var _envioTimer = null;
 
     localStorage.setItem = function(chave, valor) {
         _setItemOriginal(chave, valor);
-        if (chave === KEY_LOJAS || chave === KEY_HIST || chave === KEY_PONTOS) {
+        if (_aplicandoRemoto) return;
+        if (chave === KEY_LOJAS || chave === KEY_HIST || chave === KEY_PONTOS || chave === KEY_USUARIOS) {
             clearTimeout(_envioTimer);
             _envioTimer = setTimeout(function() {
                 var acaoMap = {};
                 acaoMap[KEY_LOJAS] = 'ATUALIZA_LOJAS';
                 acaoMap[KEY_HIST] = 'ATUALIZA_HISTORICO';
                 acaoMap[KEY_PONTOS] = 'ATUALIZA_PONTOS';
+                acaoMap[KEY_USUARIOS] = 'ATUALIZA_USUARIOS';
                 window.enviarEstadoParaNuvemVonny(acaoMap[chave] || 'SYNC_ESTADO', 'Alteração salva na chave ' + chave, chave);
             }, 350);
         }
     };
 
-    // Ao carregar a página, busca o estado mais recente da nuvem
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', function() {
-            setTimeout(function() { window.baixarEstadoDaNuvemVonny(false); }, 400);
+    function iniciarSincronizacaoAutomatica() {
+        setTimeout(function() { window.baixarEstadoDaNuvemVonny(false); }, 300);
+        setInterval(function() {
+            if (!document.hidden) {
+                window.baixarEstadoDaNuvemVonny(false);
+            }
+        }, 15000);
+        document.addEventListener('visibilitychange', function() {
+            if (!document.hidden) {
+                window.baixarEstadoDaNuvemVonny(false);
+            }
         });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', iniciarSincronizacaoAutomatica);
     } else {
-        setTimeout(function() { window.baixarEstadoDaNuvemVonny(false); }, 400);
+        iniciarSincronizacaoAutomatica();
     }
 })();

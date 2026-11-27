@@ -356,12 +356,20 @@ window.obterUsuariosVonny = function() {
     try {
         var raw = localStorage.getItem(window._VN_USUARIOS_KEY);
         if (!raw) {
-            localStorage.setItem(window._VN_USUARIOS_KEY, JSON.stringify(padraoAdmin));
+            if (typeof window._VN_SET_ITEM_SILENCIOSO === 'function') {
+                window._VN_SET_ITEM_SILENCIOSO(window._VN_USUARIOS_KEY, JSON.stringify(padraoAdmin));
+            } else {
+                localStorage.setItem(window._VN_USUARIOS_KEY, JSON.stringify(padraoAdmin));
+            }
             return padraoAdmin;
         }
         var lista = JSON.parse(raw);
         if (!Array.isArray(lista) || lista.length === 0) {
-            localStorage.setItem(window._VN_USUARIOS_KEY, JSON.stringify(padraoAdmin));
+            if (typeof window._VN_SET_ITEM_SILENCIOSO === 'function') {
+                window._VN_SET_ITEM_SILENCIOSO(window._VN_USUARIOS_KEY, JSON.stringify(padraoAdmin));
+            } else {
+                localStorage.setItem(window._VN_USUARIOS_KEY, JSON.stringify(padraoAdmin));
+            }
             return padraoAdmin;
         }
         return lista.map(window.normalizarContaUsuarioVonny);
@@ -1767,7 +1775,7 @@ window.importarBackupVonny = function(event) {
                 ? dados.usuarios
                 : null;
 
-            var msgConfirm = 'Importar "' + arquivo.name + '" com ' + lojasImportadas.length + ' lojas? Isso substituirá os dados atuais deste ambiente no navegador.';
+            var msgConfirm = 'Importar "' + arquivo.name + '" com ' + lojasImportadas.length + ' lojas? Isso substituirá os dados atuais deste ambiente no navegador e na nuvem.';
             if (!confirm(msgConfirm)) return;
 
             localStorage.setItem(window._VN_LOJAS_CUSTOM_KEY, JSON.stringify(lojasImportadas));
@@ -1797,6 +1805,9 @@ window.importarBackupVonny = function(event) {
                 'Importou backup "' + arquivo.name + '" com ' + lojasImportadas.length + ' lojas.',
                 'ADMINISTRATIVO'
             );
+            if (typeof window.enviarEstadoParaNuvemVonny === 'function') {
+                window.enviarEstadoParaNuvemVonny('IMPORTACAO_BACKUP', 'Importou backup "' + arquivo.name + '"', 'ADMINISTRATIVO', true);
+            }
             alert('Backup importado com sucesso (' + lojasImportadas.length + ' lojas)!');
         } catch (err) {
             console.error('Erro ao importar backup:', err);
@@ -2451,7 +2462,11 @@ window.initControladoriaLojasVonny = function() {
         } catch (e) {}
         var inicial = extrairLojasDoDOM();
         if (inicial.length > 0) {
-            localStorage.setItem(STORAGE_LOJAS, JSON.stringify(inicial));
+            if (typeof window._VN_SET_ITEM_SILENCIOSO === 'function') {
+                window._VN_SET_ITEM_SILENCIOSO(STORAGE_LOJAS, JSON.stringify(inicial));
+            } else {
+                localStorage.setItem(STORAGE_LOJAS, JSON.stringify(inicial));
+            }
         }
         return inicial;
     }
@@ -2748,7 +2763,7 @@ window.initControladoriaLojasVonny = function() {
 };
 
 // =========================================================================
-// SINCRONIZAÇÃO COMPARTILHADA VIA GOOGLE APPS SCRIPT (ETAPA B - COMPLETA)
+// SINCRONIZAÇÃO COMPARTILHADA VIA GOOGLE APPS SCRIPT (PRODUÇÃO - BLINDADA)
 // =========================================================================
 (function() {
     var VN_SYNC_URL = 'https://script.google.com/macros/s/AKfycbzbIg4TV9SOqgJm_6so5SkR-pYOZhOH8hG7bUv9WTYSM-a3TY990kXoqMds30A-woUm/exec';
@@ -2758,7 +2773,9 @@ window.initControladoriaLojasVonny = function() {
     var KEY_USUARIOS = 'vonny_intranet_usuarios_v1';
     var KEY_SYNC_META = 'vonny_controladoria_sync_meta_v1';
     var _aplicandoRemoto = false;
+    var _leituraInicialConcluida = false;
     var _ultimoJsonRemoto = '';
+    var _qtdUsuariosRemotos = 0;
 
     function urlValida(u) {
         return typeof u === 'string' && /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/i.test(u.trim());
@@ -2774,13 +2791,19 @@ window.initControladoriaLojasVonny = function() {
         }
     }
 
-    function salvarArrayLocalSilencioso(chave, arr) {
+    var _setItemOriginal = localStorage.setItem.bind(localStorage);
+
+    window._VN_SET_ITEM_SILENCIOSO = function(chave, valor) {
         _aplicandoRemoto = true;
         try {
-            _setItemOriginal(chave, JSON.stringify(Array.isArray(arr) ? arr : []));
+            _setItemOriginal(chave, valor);
         } catch (e) {} finally {
             _aplicandoRemoto = false;
         }
+    };
+
+    function salvarArrayLocalSilencioso(chave, arr) {
+        window._VN_SET_ITEM_SILENCIOSO(chave, JSON.stringify(Array.isArray(arr) ? arr : []));
     }
 
     function atualizarTelaSeAberta() {
@@ -2803,8 +2826,15 @@ window.initControladoriaLojasVonny = function() {
         } catch (e) {}
     }
 
-    window.enviarEstadoParaNuvemVonny = function(acao, detalhe, lojaRef) {
+    window.enviarEstadoParaNuvemVonny = function(acao, detalhe, lojaRef, forcar) {
         if (!urlValida(VN_SYNC_URL)) return Promise.resolve(false);
+        if (!forcar && !_leituraInicialConcluida) return Promise.resolve(false);
+
+        var usuariosLocais = lerArrayLocal(KEY_USUARIOS);
+        var apenasAdminPadraoLocal = (usuariosLocais.length === 1 && usuariosLocais[0].id === 'usr_admin_padrao');
+        if (!forcar && apenasAdminPadraoLocal && _qtdUsuariosRemotos > 1) {
+            return Promise.resolve(false);
+        }
 
         var payload = {
             acao: acao || 'SYNC_ESTADO',
@@ -2813,7 +2843,7 @@ window.initControladoriaLojasVonny = function() {
             lojas: lerArrayLocal(KEY_LOJAS),
             historico: lerArrayLocal(KEY_HIST),
             pontosSalvamento: lerArrayLocal(KEY_PONTOS),
-            usuarios: lerArrayLocal(KEY_USUARIOS)
+            usuarios: usuariosLocais
         };
 
         return fetch(VN_SYNC_URL.trim(), {
@@ -2839,6 +2869,7 @@ window.initControladoriaLojasVonny = function() {
 
     window.baixarEstadoDaNuvemVonny = function(exibirAviso) {
         if (!urlValida(VN_SYNC_URL)) {
+            _leituraInicialConcluida = true;
             if (exibirAviso) alert('Configure a URL /exec do Google Apps Script no main.js antes de sincronizar.');
             return Promise.resolve(false);
         }
@@ -2852,7 +2883,12 @@ window.initControladoriaLojasVonny = function() {
             return res.json();
         })
         .then(function(data) {
+            _leituraInicialConcluida = true;
             if (!data || data.ok === false) return false;
+
+            if (Array.isArray(data.usuarios)) {
+                _qtdUsuariosRemotos = data.usuarios.length;
+            }
 
             var snapshot = JSON.stringify({
                 lojas: data.lojas || null,
@@ -2889,18 +2925,18 @@ window.initControladoriaLojasVonny = function() {
             return true;
         })
         .catch(function(err) {
+            _leituraInicialConcluida = true;
             console.warn('Falha ao ler da nuvem:', err);
             if (exibirAviso) alert('Não foi possível ler os dados compartilhados agora. Verifique a publicação do Apps Script.');
             return false;
         });
     };
 
-    var _setItemOriginal = localStorage.setItem.bind(localStorage);
     var _envioTimer = null;
 
     localStorage.setItem = function(chave, valor) {
         _setItemOriginal(chave, valor);
-        if (_aplicandoRemoto) return;
+        if (_aplicandoRemoto || !_leituraInicialConcluida) return;
         if (chave === KEY_LOJAS || chave === KEY_HIST || chave === KEY_PONTOS || chave === KEY_USUARIOS) {
             clearTimeout(_envioTimer);
             _envioTimer = setTimeout(function() {
@@ -2915,7 +2951,7 @@ window.initControladoriaLojasVonny = function() {
     };
 
     function iniciarSincronizacaoAutomatica() {
-        setTimeout(function() { window.baixarEstadoDaNuvemVonny(false); }, 300);
+        window.baixarEstadoDaNuvemVonny(false);
         setInterval(function() {
             if (!document.hidden) {
                 window.baixarEstadoDaNuvemVonny(false);

@@ -1,408 +1,104 @@
-<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-    <div class="section-title" style="margin-bottom: 0; border-bottom: none; padding-bottom: 0;">
-        <i class="fa-solid fa-shield-halved"></i> Painel Geral de Unidades &amp; Redes
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+    <div class="section-title" style="margin-bottom:0;border-bottom:none;padding-bottom:0;">
+        <i class="fa-solid fa-chart-pie"></i> Painel Geral de Unidades &amp; Redes
     </div>
-    <button type="button" class="btn-voltar" onclick="loadModule('inicio', event)">
-        <i class="fa-solid fa-house"></i> Página Inicial
+    <button type="button" class="btn-voltar" onclick="loadModule('controladoria', event)">
+        <i class="fa-solid fa-arrow-left"></i> Voltar ao Menu
     </button>
 </div>
-<div style="border-bottom: 2px solid var(--pink-light); margin-bottom: 16px;"></div>
+<div style="border-bottom:2px solid var(--pink-light);margin-bottom:16px;"></div>
 
-<style>
-    #tabelaLojasVonny td { padding: 12px 16px; vertical-align: middle; }
-    #tabelaLojasVonny tbody tr { border-bottom: 1px solid var(--border-color); }
-    #tabelaLojasVonny td.cod { font-weight: bold; color: var(--primary); }
-    #tabelaLojasVonny td.nome { font-weight: 500; color: #fff; }
-    #tabelaLojasVonny td.uf { font-weight: 600; color: var(--primary); }
-    #tabelaLojasVonny td.dim { opacity: 0.8; }
-    #tabelaLojasVonny .vb { padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; }
-    #tabelaLojasVonny .vb.ok  { background: rgba(16, 185, 129, 0.15); color: #10B981; }
-    #tabelaLojasVonny .vb.enc { background: rgba(239, 68, 68, 0.15);  color: #EF4444; }
-    #tabelaLojasVonny .vb.ina { background: rgba(245, 158, 11, 0.15); color: #F59E0B; }
-    .vn-campo { padding: 8px 12px; background: var(--bg-main); border: 1px solid var(--border-color); border-radius: 6px; color: inherit; font-size: 13px; }
-    .vn-pergunta { font-size: 11px; opacity: 0.85; display: block; margin-bottom: 4px; font-weight: 500; }
+<div style="display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap;">
+    <button type="button" class="btn-action" style="width:auto;" onclick="window.abrirModalNovaLojaVonny()">
+        <i class="fa-solid fa-plus"></i> Incluir Nova Loja
+    </button>
+    <button type="button" class="btn-voltar" style="margin-bottom:0;" onclick="fixarPontoSalvamentoVonny()">
+        <i class="fa-solid fa-bookmark"></i> Fixar Ponto de Salvamento
+    </button>
+</div>
 
-    .vn-resumo-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-        gap: 12px;
-        margin-bottom: 16px;
-    }
-    .vn-kpi-card {
-        background: var(--bg-card);
-        border: 1px solid var(--border-color);
-        border-radius: 10px;
-        padding: 14px 16px;
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-    }
-    .vn-kpi-label {
-        font-size: 11px;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-        opacity: 0.75;
-        font-weight: 600;
-    }
-    .vn-kpi-valor {
-        font-size: 24px;
-        font-weight: 700;
-        line-height: 1.1;
-    }
-    .vn-kpi-sub {
-        font-size: 11px;
-        opacity: 0.7;
-    }
-
-    .vn-btn-acao-row {
-        padding: 5px 9px;
-        border-radius: 5px;
-        border: 1px solid var(--border-color);
-        background: var(--bg-main);
-        color: inherit;
-        cursor: pointer;
-        font-size: 12px;
-        margin-right: 4px;
-    }
-    .vn-btn-acao-row:hover { border-color: var(--primary); }
-    .vn-btn-excluir-row {
-        padding: 5px 9px;
-        border-radius: 5px;
-        border: 1px solid rgba(239, 68, 68, 0.4);
-        background: rgba(239, 68, 68, 0.12);
-        color: #EF4444;
-        cursor: pointer;
-        font-size: 12px;
-    }
-
-    #vnModalLojaOverlay {
-        position: fixed;
-        inset: 0;
-        background: rgba(0, 0, 0, 0.65);
-        display: none;
-        align-items: center;
-        justify-content: center;
-        z-index: 9999;
-        padding: 16px;
-    }
-    #vnModalLojaBox {
-        background: var(--bg-card);
-        border: 1px solid var(--border-color);
-        border-radius: 12px;
-        padding: 20px;
-        width: 100%;
-        max-width: 560px;
-        max-height: 90vh;
-        overflow-y: auto;
-    }
-    .vn-modal-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-        gap: 12px;
-        margin-top: 12px;
-    }
-</style>
-
-<div id="controladoria-painel-lojas" style="display: flex; flex-direction: column; height: 100%;">
-    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 16px;">
-        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-            <button type="button" class="btn-voltar" onclick="voltarMenuControladoria()">
-                <i class="fa-solid fa-arrow-left"></i> Voltar ao Menu
-            </button>
-            <button type="button" onclick="abrirModalNovaLoja()"
-                    style="padding: 8px 14px; background: #10B981; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600;">
-                <i class="fa-solid fa-plus"></i> Incluir Nova Loja
-            </button>
-            <button type="button" onclick="fixarPontoSalvamentoVonny()"
-                    style="padding: 8px 14px; background: #3B82F6; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600;">
-                <i class="fa-solid fa-bookmark"></i> Fixar Ponto de Salvamento
-            </button>
-        </div>
-        <span style="font-size: 13px; opacity: 0.8; font-weight: 500;">
-            <i class="fa-solid fa-circle-check" style="color: #10B981;"></i> Status: Sincronizado com Padrão Lojas (<span id="vnTotalBase">38</span> Unidades)
-            &nbsp;|&nbsp; Exibindo: <strong id="vnContador">38</strong>
-        </span>
+<div class="grid-cards" style="grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));margin-bottom:20px;">
+    <div class="card" style="padding:16px;">
+        <div style="font-size:11px;font-weight:700;opacity:0.8;text-transform:uppercase;">Quantidade de Loja (Filtro)</div>
+        <div id="vnStatTotal" style="font-size:24px;font-weight:700;color:var(--primary);margin:6px 0;">0</div>
+        <div style="font-size:11px;opacity:0.7;">Base completa de unidades</div>
     </div>
-
-    <!-- PAINEL MAIOR DE QUANTIDADE DE LOJAS NO TOPO -->
-    <div class="vn-resumo-grid">
-        <div class="vn-kpi-card" style="border-left: 4px solid var(--primary);">
-            <span class="vn-kpi-label">Quantidade de Lojas (Filtro)</span>
-            <span class="vn-kpi-valor" id="kpiTotalFiltrado" style="color: var(--primary);">38</span>
-            <span class="vn-kpi-sub" id="kpiTotalSub">Base completa (38 unidades)</span>
-        </div>
-        <div class="vn-kpi-card" style="border-left: 4px solid #10B981;">
-            <span class="vn-kpi-label">Lojas Ativas</span>
-            <span class="vn-kpi-valor" id="kpiAtivas" style="color: #10B981;">30</span>
-            <span class="vn-kpi-sub">No recorte atual</span>
-        </div>
-        <div class="vn-kpi-card" style="border-left: 4px solid #EF4444;">
-            <span class="vn-kpi-label">Lojas Encerradas</span>
-            <span class="vn-kpi-valor" id="kpiEncerradas" style="color: #EF4444;">6</span>
-            <span class="vn-kpi-sub">No recorte atual</span>
-        </div>
-        <div class="vn-kpi-card" style="border-left: 4px solid #F59E0B;">
-            <span class="vn-kpi-label">A Inaugurar</span>
-            <span class="vn-kpi-valor" id="kpiAInaugurar" style="color: #F59E0B;">2</span>
-            <span class="vn-kpi-sub">No recorte atual</span>
-        </div>
+    <div class="card" style="padding:16px;">
+        <div style="font-size:11px;font-weight:700;opacity:0.8;text-transform:uppercase;">Lojas Ativas</div>
+        <div id="vnStatAtivas" style="font-size:24px;font-weight:700;color:#10B981;margin:6px 0;">0</div>
+        <div style="font-size:11px;opacity:0.7;">Em operação</div>
     </div>
-
-    <!-- BARRA DE FILTROS -->
-    <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 10px; padding: 14px; margin-bottom: 16px; display: flex; flex-direction: column; gap: 12px;">
-        <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;">
-            <div style="flex: 1; min-width: 200px;">
-                <span class="vn-pergunta">Busca rápida</span>
-                <input type="text" id="filtroBusca" class="vn-campo" style="width: 100%;"
-                       placeholder="Pesquisar loja, código, UF ou referência..."
-                       oninput="filtrarLojasVonny()">
-            </div>
-            <div>
-                <span class="vn-pergunta">Status</span>
-                <select id="filtroStatus" class="vn-campo" onchange="filtrarLojasVonny()">
-                    <option value="" selected>Todos os Status</option>
-                    <option value="ATIVO">Ativo</option>
-                    <option value="ENCERRADA">Encerrada</option>
-                    <option value="A INAUGURAR">A Inaugurar</option>
-                </select>
-            </div>
-            <div>
-                <span class="vn-pergunta">Região</span>
-                <select id="filtroRegiao" class="vn-campo" onchange="filtrarLojasVonny()">
-                    <option value="" selected>Todas as Regiões</option>
-                    <option value="Sudeste">Sudeste</option>
-                    <option value="Sul">Sul</option>
-                    <option value="Centro-Oeste">Centro-Oeste</option>
-                    <option value="Nordeste">Nordeste</option>
-                </select>
-            </div>
-            <div>
-                <span class="vn-pergunta">Regional</span>
-                <select id="filtroRegional" class="vn-campo" onchange="filtrarLojasVonny()">
-                    <option value="" selected>Todas as Regionais</option>
-                    <option value="Regional 1">Regional 1 (Luciana)</option>
-                    <option value="Regional 2">Regional 2 (Wagner)</option>
-                    <option value="Regional 3">Regional 3 (João)</option>
-                </select>
-            </div>
-            <div>
-                <span class="vn-pergunta">Gerente</span>
-                <select id="filtroGerente" class="vn-campo" onchange="filtrarLojasVonny()">
-                    <option value="" selected>Todos os Gerentes</option>
-                    <option value="Anderson">Anderson</option>
-                    <option value="Clodes">Clodes</option>
-                    <option value="Sem Gerente">Sem Gerente</option>
-                </select>
-            </div>
-            <div>
-                <span class="vn-pergunta">Estado (UF)</span>
-                <select id="filtroEstado" class="vn-campo" onchange="filtrarLojasVonny()">
-                    <option value="" selected>Todos os Estados (UF)</option>
-                    <option value="SP">SP</option>
-                    <option value="SC">SC</option>
-                    <option value="RS">RS</option>
-                    <option value="PR">PR</option>
-                    <option value="GO">GO</option>
-                    <option value="CE">CE</option>
-                    <option value="BA">BA</option>
-                    <option value="PE">PE</option>
-                    <option value="RN">RN</option>
-                </select>
-            </div>
-        </div>
-
-        <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; border-top: 1px solid var(--border-color); padding-top: 12px;">
-            <div>
-                <span class="vn-pergunta">Qual data deseja considerar?</span>
-                <select id="filtroTipoData" class="vn-campo" onchange="filtrarLojasVonny()">
-                    <option value="inauguracao" selected>Data de Inauguração</option>
-                    <option value="encerramento">Data de Encerramento</option>
-                </select>
-            </div>
-            <div>
-                <span class="vn-pergunta">Como deseja filtrar o ano?</span>
-                <select id="filtroModoAno" class="vn-campo" onchange="filtrarLojasVonny()">
-                    <option value="exato" selected>Apenas o ano selecionado</option>
-                    <option value="ate">Até o ano selecionado (acumulado)</option>
-                </select>
-            </div>
-            <div>
-                <span class="vn-pergunta">Ano</span>
-                <select id="filtroAno" class="vn-campo" onchange="filtrarLojasVonny()">
-                    <option value="" selected>Todos os Anos</option>
-                    <option value="2019">2019</option>
-                    <option value="2020">2020</option>
-                    <option value="2021">2021</option>
-                    <option value="2022">2022</option>
-                    <option value="2023">2023</option>
-                    <option value="2024">2024</option>
-                    <option value="2025">2025</option>
-                    <option value="2026">2026</option>
-                    <option value="2030">2030</option>
-                </select>
-            </div>
-            <div>
-                <span class="vn-pergunta">Mês</span>
-                <select id="filtroMes" class="vn-campo" onchange="filtrarLojasVonny()">
-                    <option value="" selected>Todos os Meses</option>
-                    <option value="01">Janeiro (01)</option>
-                    <option value="02">Fevereiro (02)</option>
-                    <option value="03">Março (03)</option>
-                    <option value="04">Abril (04)</option>
-                    <option value="05">Maio (05)</option>
-                    <option value="06">Junho (06)</option>
-                    <option value="07">Julho (07)</option>
-                    <option value="08">Agosto (08)</option>
-                    <option value="09">Setembro (09)</option>
-                    <option value="10">Outubro (10)</option>
-                    <option value="11">Novembro (11)</option>
-                    <option value="12">Dezembro (12)</option>
-                </select>
-            </div>
-            <div style="margin-left: auto; display: flex; align-items: center; gap: 12px;">
-                <span id="vnResumoFiltroData" style="font-size: 12px; opacity: 0.75;">Critério ativo: data de Inauguração (apenas o ano selecionado).</span>
-                <button type="button" id="btnLimparFiltros" onclick="limparFiltrosLojasVonny()"
-                        style="padding: 8px 14px; background: var(--primary); color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 500;">
-                    <i class="fa-solid fa-rotate-right"></i> Limpar Filtros
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- TABELA COM UNIDADES -->
-    <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 10px; overflow-y: auto; max-height: 65vh;">
-        <table id="tabelaLojasVonny" style="width: 100%; border-collapse: collapse; text-align: left; font-size: 13px;">
-            <thead>
-                <tr style="border-bottom: 1px solid var(--border-color); position: sticky; top: 0; background-color: var(--bg-card); z-index: 1;">
-                    <th style="padding: 12px 16px;">Código</th>
-                    <th style="padding: 12px 16px;">Unidade / Loja</th>
-                    <th style="padding: 12px 16px;">Referência</th>
-                    <th style="padding: 12px 16px;">Estado</th>
-                    <th style="padding: 12px 16px;">Região</th>
-                    <th style="padding: 12px 16px;">Regional</th>
-                    <th style="padding: 12px 16px;">Gerente</th>
-                    <th style="padding: 12px 16px;">Status</th>
-                    <th style="padding: 12px 16px;">Data de Inauguração</th>
-                    <th style="padding: 12px 16px;">Data de Encerramento</th>
-                    <th style="padding: 12px 16px;">Ações</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr data-uid="B001_Aricanduva" data-status="ATIVO" data-regiao="Sudeste" data-regional="Regional 2" data-gerente="Clodes" data-estado="SP" data-inaug-ano="2019" data-inaug-mes="10" data-enc-ano="" data-enc-mes=""><td class="cod">B001</td><td class="nome">Aricanduva</td><td class="dim">Vila Califórnia</td><td class="uf">SP</td><td class="dim">Sudeste</td><td class="dim">Regional 2 (Wagner)</td><td class="dim">Clodes</td><td><span class="vb ok">ATIVO</span></td><td class="dim">30/10/2019</td><td class="dim">—</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B001_Aricanduva')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B001_Aricanduva')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B002_SJC" data-status="ATIVO" data-regiao="Sudeste" data-regional="Regional 2" data-gerente="Clodes" data-estado="SP" data-inaug-ano="2020" data-inaug-mes="07" data-enc-ano="" data-enc-mes=""><td class="cod">B002</td><td class="nome">São José dos Campos</td><td class="dim">Palmeiras de São José</td><td class="uf">SP</td><td class="dim">Sudeste</td><td class="dim">Regional 2 (Wagner)</td><td class="dim">Clodes</td><td><span class="vb ok">ATIVO</span></td><td class="dim">30/07/2020</td><td class="dim">—</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B002_SJC')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B002_SJC')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B003_Osasco" data-status="ENCERRADA" data-regiao="Sudeste" data-regional="Regional 2" data-gerente="Clodes" data-estado="SP" data-inaug-ano="2021" data-inaug-mes="09" data-enc-ano="2025" data-enc-mes="03"><td class="cod">B003</td><td class="nome">Osasco</td><td class="dim">Centro</td><td class="uf">SP</td><td class="dim">Sudeste</td><td class="dim">Regional 2 (Wagner)</td><td class="dim">Clodes</td><td><span class="vb enc">ENCERRADA</span></td><td class="dim">01/09/2021</td><td class="dim">01/03/2025</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B003_Osasco')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B003_Osasco')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B004E_SantoAmaro" data-status="ENCERRADA" data-regiao="Sudeste" data-regional="Regional 2" data-gerente="Clodes" data-estado="SP" data-inaug-ano="2021" data-inaug-mes="09" data-enc-ano="2023" data-enc-mes="04"><td class="cod">B004E</td><td class="nome">Santo Amaro</td><td class="dim">Santo Amaro</td><td class="uf">SP</td><td class="dim">Sudeste</td><td class="dim">Regional 2 (Wagner)</td><td class="dim">Clodes</td><td><span class="vb enc">ENCERRADA</span></td><td class="dim">28/09/2021</td><td class="dim">17/04/2023</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B004E_SantoAmaro')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B004E_SantoAmaro')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B004_Ragueb" data-status="ENCERRADA" data-regiao="Sudeste" data-regional="Regional 2" data-gerente="Clodes" data-estado="SP" data-inaug-ano="2023" data-inaug-mes="07" data-enc-ano="2024" data-enc-mes="04"><td class="cod">B004</td><td class="nome">Ragueb Chohfi</td><td class="dim">Parque Boa Esperança</td><td class="uf">SP</td><td class="dim">Sudeste</td><td class="dim">Regional 2 (Wagner)</td><td class="dim">Clodes</td><td><span class="vb enc">ENCERRADA</span></td><td class="dim">12/07/2023</td><td class="dim">30/04/2024</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B004_Ragueb')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B004_Ragueb')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B005E_Guarulhos" data-status="ENCERRADA" data-regiao="Sudeste" data-regional="Regional 2" data-gerente="Clodes" data-estado="SP" data-inaug-ano="2021" data-inaug-mes="10" data-enc-ano="2023" data-enc-mes="08"><td class="cod">B005E</td><td class="nome">Guarulhos</td><td class="dim">Centro</td><td class="uf">SP</td><td class="dim">Sudeste</td><td class="dim">Regional 2 (Wagner)</td><td class="dim">Clodes</td><td><span class="vb enc">ENCERRADA</span></td><td class="dim">20/10/2021</td><td class="dim">05/08/2023</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B005E_Guarulhos')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B005E_Guarulhos')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B006_SBC" data-status="ATIVO" data-regiao="Sudeste" data-regional="Regional 2" data-gerente="Clodes" data-estado="SP" data-inaug-ano="2021" data-inaug-mes="11" data-enc-ano="" data-enc-mes=""><td class="cod">B006</td><td class="nome">São Bernardo do Campo</td><td class="dim">Centro</td><td class="uf">SP</td><td class="dim">Sudeste</td><td class="dim">Regional 2 (Wagner)</td><td class="dim">Clodes</td><td><span class="vb ok">ATIVO</span></td><td class="dim">30/11/2021</td><td class="dim">—</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B006_SBC')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B006_SBC')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B007_Pinheiros" data-status="ATIVO" data-regiao="Sudeste" data-regional="Regional 2" data-gerente="Clodes" data-estado="SP" data-inaug-ano="2022" data-inaug-mes="05" data-enc-ano="" data-enc-mes=""><td class="cod">B007</td><td class="nome">Pinheiros</td><td class="dim">Pinheiros</td><td class="uf">SP</td><td class="dim">Sudeste</td><td class="dim">Regional 2 (Wagner)</td><td class="dim">Clodes</td><td><span class="vb ok">ATIVO</span></td><td class="dim">02/05/2022</td><td class="dim">—</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B007_Pinheiros')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B007_Pinheiros')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B008_Carapicuiba" data-status="ATIVO" data-regiao="Sudeste" data-regional="Regional 2" data-gerente="Clodes" data-estado="SP" data-inaug-ano="2022" data-inaug-mes="02" data-enc-ano="" data-enc-mes=""><td class="cod">B008</td><td class="nome">Carapicuíba</td><td class="dim">Centro</td><td class="uf">SP</td><td class="dim">Sudeste</td><td class="dim">Regional 2 (Wagner)</td><td class="dim">Clodes</td><td><span class="vb ok">ATIVO</span></td><td class="dim">16/02/2022</td><td class="dim">—</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B008_Carapicuiba')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B008_Carapicuiba')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B009_Tatuape" data-status="ATIVO" data-regiao="Sudeste" data-regional="Regional 2" data-gerente="Clodes" data-estado="SP" data-inaug-ano="2022" data-inaug-mes="03" data-enc-ano="" data-enc-mes=""><td class="cod">B009</td><td class="nome">Tatuapé</td><td class="dim">Tatuapé</td><td class="uf">SP</td><td class="dim">Sudeste</td><td class="dim">Regional 2 (Wagner)</td><td class="dim">Clodes</td><td><span class="vb ok">ATIVO</span></td><td class="dim">23/03/2022</td><td class="dim">—</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B009_Tatuape')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B009_Tatuape')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B010_Bras" data-status="ATIVO" data-regiao="Sudeste" data-regional="Regional 2" data-gerente="Clodes" data-estado="SP" data-inaug-ano="2022" data-inaug-mes="10" data-enc-ano="" data-enc-mes=""><td class="cod">B010</td><td class="nome">Brás</td><td class="dim">Bras</td><td class="uf">SP</td><td class="dim">Sudeste</td><td class="dim">Regional 2 (Wagner)</td><td class="dim">Clodes</td><td><span class="vb ok">ATIVO</span></td><td class="dim">25/10/2022</td><td class="dim">—</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B010_Bras')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B010_Bras')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B011_SaoMiguel" data-status="ATIVO" data-regiao="Sudeste" data-regional="Regional 2" data-gerente="Clodes" data-estado="SP" data-inaug-ano="2022" data-inaug-mes="11" data-enc-ano="" data-enc-mes=""><td class="cod">B011</td><td class="nome">São Miguel</td><td class="dim">Sao Miguel Paulista</td><td class="uf">SP</td><td class="dim">Sudeste</td><td class="dim">Regional 2 (Wagner)</td><td class="dim">Clodes</td><td><span class="vb ok">ATIVO</span></td><td class="dim">22/11/2022</td><td class="dim">—</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B011_SaoMiguel')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B011_SaoMiguel')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B012_Bras2" data-status="ATIVO" data-regiao="Sudeste" data-regional="Regional 2" data-gerente="Clodes" data-estado="SP" data-inaug-ano="2023" data-inaug-mes="04" data-enc-ano="" data-enc-mes=""><td class="cod">B012</td><td class="nome">Brás II</td><td class="dim">Bras</td><td class="uf">SP</td><td class="dim">Sudeste</td><td class="dim">Regional 2 (Wagner)</td><td class="dim">Clodes</td><td><span class="vb ok">ATIVO</span></td><td class="dim">25/04/2023</td><td class="dim">—</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B012_Bras2')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B012_Bras2')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B013_Floripa" data-status="ATIVO" data-regiao="Sul" data-regional="Regional 1" data-gerente="Anderson" data-estado="SC" data-inaug-ano="2023" data-inaug-mes="11" data-enc-ano="" data-enc-mes=""><td class="cod">B013</td><td class="nome">Florianópolis</td><td class="dim">Centro</td><td class="uf">SC</td><td class="dim">Sul</td><td class="dim">Regional 1 (Luciana)</td><td class="dim">Anderson</td><td><span class="vb ok">ATIVO</span></td><td class="dim">21/11/2023</td><td class="dim">—</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B013_Floripa')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B013_Floripa')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B014_Blumenau" data-status="ENCERRADA" data-regiao="Sul" data-regional="Regional 1" data-gerente="Anderson" data-estado="SC" data-inaug-ano="2023" data-inaug-mes="11" data-enc-ano="2025" data-enc-mes="03"><td class="cod">B014</td><td class="nome">Blumenau</td><td class="dim">Centro</td><td class="uf">SC</td><td class="dim">Sul</td><td class="dim">Regional 1 (Luciana)</td><td class="dim">Anderson</td><td><span class="vb enc">ENCERRADA</span></td><td class="dim">23/11/2023</td><td class="dim">01/03/2025</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B014_Blumenau')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B014_Blumenau')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B015_POA" data-status="ATIVO" data-regiao="Sul" data-regional="Regional 1" data-gerente="Anderson" data-estado="RS" data-inaug-ano="2023" data-inaug-mes="11" data-enc-ano="" data-enc-mes=""><td class="cod">B015</td><td class="nome">Porto Alegre</td><td class="dim">Centro Historico</td><td class="uf">RS</td><td class="dim">Sul</td><td class="dim">Regional 1 (Luciana)</td><td class="dim">Anderson</td><td><span class="vb ok">ATIVO</span></td><td class="dim">30/11/2023</td><td class="dim">—</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B015_POA')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B015_POA')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B016_BC" data-status="ATIVO" data-regiao="Sul" data-regional="Regional 1" data-gerente="Anderson" data-estado="SC" data-inaug-ano="2024" data-inaug-mes="01" data-enc-ano="" data-enc-mes=""><td class="cod">B016</td><td class="nome">Balneário Camboriú</td><td class="dim">Centro</td><td class="uf">SC</td><td class="dim">Sul</td><td class="dim">Regional 1 (Luciana)</td><td class="dim">Anderson</td><td><span class="vb ok">ATIVO</span></td><td class="dim">03/01/2024</td><td class="dim">—</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B016_BC')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B016_BC')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B017_SaoLeopoldo" data-status="ATIVO" data-regiao="Sul" data-regional="Regional 1" data-gerente="Anderson" data-estado="RS" data-inaug-ano="2024" data-inaug-mes="03" data-enc-ano="" data-enc-mes=""><td class="cod">B017</td><td class="nome">Sao Leopoldo</td><td class="dim">Centro</td><td class="uf">RS</td><td class="dim">Sul</td><td class="dim">Regional 1 (Luciana)</td><td class="dim">Anderson</td><td><span class="vb ok">ATIVO</span></td><td class="dim">12/03/2024</td><td class="dim">—</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B017_SaoLeopoldo')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B017_SaoLeopoldo')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B018_SBC2" data-status="ATIVO" data-regiao="Sudeste" data-regional="Regional 2" data-gerente="Clodes" data-estado="SP" data-inaug-ano="2024" data-inaug-mes="09" data-enc-ano="" data-enc-mes=""><td class="cod">B018</td><td class="nome">São Bernardo do Campo 2</td><td class="dim">Centro</td><td class="uf">SP</td><td class="dim">Sudeste</td><td class="dim">Regional 2 (Wagner)</td><td class="dim">Clodes</td><td><span class="vb ok">ATIVO</span></td><td class="dim">03/09/2024</td><td class="dim">—</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B018_SBC2')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B018_SBC2')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B019_Goiania" data-status="ATIVO" data-regiao="Centro-Oeste" data-regional="Regional 1" data-gerente="Anderson" data-estado="GO" data-inaug-ano="2024" data-inaug-mes="12" data-enc-ano="" data-enc-mes=""><td class="cod">B019</td><td class="nome">Goiania</td><td class="dim">Set Campinas</td><td class="uf">GO</td><td class="dim">Centro-Oeste</td><td class="dim">Regional 1 (Luciana)</td><td class="dim">Anderson</td><td><span class="vb ok">ATIVO</span></td><td class="dim">03/12/2024</td><td class="dim">—</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B019_Goiania')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B019_Goiania')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B020_POA2" data-status="ATIVO" data-regiao="Sul" data-regional="Regional 1" data-gerente="Anderson" data-estado="RS" data-inaug-ano="2024" data-inaug-mes="12" data-enc-ano="" data-enc-mes=""><td class="cod">B020</td><td class="nome">Porto Alegre 2</td><td class="dim">Centro Historico</td><td class="uf">RS</td><td class="dim">Sul</td><td class="dim">Regional 1 (Luciana)</td><td class="dim">Anderson</td><td><span class="vb ok">ATIVO</span></td><td class="dim">03/12/2024</td><td class="dim">—</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B020_POA2')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B020_POA2')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B021_POA3" data-status="ATIVO" data-regiao="Sul" data-regional="Regional 1" data-gerente="Anderson" data-estado="RS" data-inaug-ano="2025" data-inaug-mes="03" data-enc-ano="" data-enc-mes=""><td class="cod">B021</td><td class="nome">Porto Alegre 3</td><td class="dim">Centro Historico</td><td class="uf">RS</td><td class="dim">Sul</td><td class="dim">Regional 1 (Luciana)</td><td class="dim">Anderson</td><td><span class="vb ok">ATIVO</span></td><td class="dim">25/03/2025</td><td class="dim">—</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B021_POA3')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B021_POA3')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B022_Curitiba" data-status="ATIVO" data-regiao="Sul" data-regional="Regional 1" data-gerente="Anderson" data-estado="PR" data-inaug-ano="2025" data-inaug-mes="02" data-enc-ano="" data-enc-mes=""><td class="cod">B022</td><td class="nome">Curitiba</td><td class="dim">Centro</td><td class="uf">PR</td><td class="dim">Sul</td><td class="dim">Regional 1 (Luciana)</td><td class="dim">Anderson</td><td><span class="vb ok">ATIVO</span></td><td class="dim">04/02/2025</td><td class="dim">—</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B022_Curitiba')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B022_Curitiba')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B023_POA4" data-status="ATIVO" data-regiao="Sul" data-regional="Regional 1" data-gerente="Anderson" data-estado="RS" data-inaug-ano="2025" data-inaug-mes="07" data-enc-ano="" data-enc-mes=""><td class="cod">B023</td><td class="nome">Porto Alegre 4</td><td class="dim">Centro Historico</td><td class="uf">RS</td><td class="dim">Sul</td><td class="dim">Regional 1 (Luciana)</td><td class="dim">Anderson</td><td><span class="vb ok">ATIVO</span></td><td class="dim">22/07/2025</td><td class="dim">—</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B023_POA4')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B023_POA4')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B024_Fortaleza" data-status="ATIVO" data-regiao="Nordeste" data-regional="Regional 1" data-gerente="Anderson" data-estado="CE" data-inaug-ano="2025" data-inaug-mes="10" data-enc-ano="" data-enc-mes=""><td class="cod">B024</td><td class="nome">Fortaleza</td><td class="dim">Papicu</td><td class="uf">CE</td><td class="dim">Nordeste</td><td class="dim">Regional 1 (Luciana)</td><td class="dim">Anderson</td><td><span class="vb ok">ATIVO</span></td><td class="dim">08/10/2025</td><td class="dim">—</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B024_Fortaleza')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B024_Fortaleza')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B025_Salvador" data-status="ATIVO" data-regiao="Nordeste" data-regional="Regional 3" data-gerente="Sem Gerente" data-estado="BA" data-inaug-ano="2026" data-inaug-mes="03" data-enc-ano="" data-enc-mes=""><td class="cod">B025</td><td class="nome">Salvador</td><td class="dim">Caminho das Arvores</td><td class="uf">BA</td><td class="dim">Nordeste</td><td class="dim">Regional 3 (João)</td><td class="dim">Sem Gerente</td><td><span class="vb ok">ATIVO</span></td><td class="dim">04/03/2026</td><td class="dim">—</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B025_Salvador')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B025_Salvador')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B026_Salvador2" data-status="ATIVO" data-regiao="Nordeste" data-regional="Regional 3" data-gerente="Sem Gerente" data-estado="BA" data-inaug-ano="2025" data-inaug-mes="12" data-enc-ano="" data-enc-mes=""><td class="cod">B026</td><td class="nome">Salvador 2</td><td class="dim">Cassange</td><td class="uf">BA</td><td class="dim">Nordeste</td><td class="dim">Regional 3 (João)</td><td class="dim">Sem Gerente</td><td><span class="vb ok">ATIVO</span></td><td class="dim">16/12/2025</td><td class="dim">—</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B026_Salvador2')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B026_Salvador2')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B027_Olinda" data-status="ATIVO" data-regiao="Nordeste" data-regional="Regional 1" data-gerente="Anderson" data-estado="PE" data-inaug-ano="2026" data-inaug-mes="04" data-enc-ano="" data-enc-mes=""><td class="cod">B027</td><td class="nome">Olinda</td><td class="dim">Casa Caiada</td><td class="uf">PE</td><td class="dim">Nordeste</td><td class="dim">Regional 1 (Luciana)</td><td class="dim">Anderson</td><td><span class="vb ok">ATIVO</span></td><td class="dim">28/04/2026</td><td class="dim">—</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B027_Olinda')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B027_Olinda')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B028_Maringa" data-status="ATIVO" data-regiao="Sul" data-regional="Regional 1" data-gerente="Anderson" data-estado="PR" data-inaug-ano="2025" data-inaug-mes="10" data-enc-ano="" data-enc-mes=""><td class="cod">B028</td><td class="nome">Maringa</td><td class="dim">Zona 01</td><td class="uf">PR</td><td class="dim">Sul</td><td class="dim">Regional 1 (Luciana)</td><td class="dim">Anderson</td><td><span class="vb ok">ATIVO</span></td><td class="dim">28/10/2025</td><td class="dim">—</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B028_Maringa')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B028_Maringa')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B029_Natal" data-status="ATIVO" data-regiao="Nordeste" data-regional="Regional 1" data-gerente="Anderson" data-estado="RN" data-inaug-ano="2026" data-inaug-mes="05" data-enc-ano="" data-enc-mes=""><td class="cod">B029</td><td class="nome">Natal</td><td class="dim">Tirol</td><td class="uf">RN</td><td class="dim">Nordeste</td><td class="dim">Regional 1 (Luciana)</td><td class="dim">Anderson</td><td><span class="vb ok">ATIVO</span></td><td class="dim">05/05/2026</td><td class="dim">—</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B029_Natal')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B029_Natal')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B030_Paulista" data-status="ATIVO" data-regiao="Sudeste" data-regional="Regional 2" data-gerente="Clodes" data-estado="SP" data-inaug-ano="2026" data-inaug-mes="06" data-enc-ano="" data-enc-mes=""><td class="cod">B030</td><td class="nome">Av Paulista</td><td class="dim">Av. Paulista</td><td class="uf">SP</td><td class="dim">Sudeste</td><td class="dim">Regional 2 (Wagner)</td><td class="dim">Clodes</td><td><span class="vb ok">ATIVO</span></td><td class="dim">18/06/2026</td><td class="dim">—</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B030_Paulista')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B030_Paulista')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B031_Fortaleza2" data-status="ATIVO" data-regiao="Nordeste" data-regional="Regional 1" data-gerente="Anderson" data-estado="CE" data-inaug-ano="2026" data-inaug-mes="06" data-enc-ano="" data-enc-mes=""><td class="cod">B031</td><td class="nome">Fortaleza 2</td><td class="dim">Centro</td><td class="uf">CE</td><td class="dim">Nordeste</td><td class="dim">Regional 1 (Luciana)</td><td class="dim">Anderson</td><td><span class="vb ok">ATIVO</span></td><td class="dim">11/06/2026</td><td class="dim">—</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B031_Fortaleza2')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B031_Fortaleza2')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B032_Salvador3" data-status="ATIVO" data-regiao="Nordeste" data-regional="Regional 3" data-gerente="Sem Gerente" data-estado="BA" data-inaug-ano="2026" data-inaug-mes="09" data-enc-ano="" data-enc-mes=""><td class="cod">B032</td><td class="nome">Salvador 3</td><td class="dim">Shopping Barra</td><td class="uf">BA</td><td class="dim">Nordeste</td><td class="dim">Regional 3 (João)</td><td class="dim">Sem Gerente</td><td><span class="vb ok">ATIVO</span></td><td class="dim">25/09/2026</td><td class="dim">—</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B032_Salvador3')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B032_Salvador3')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B033_Recife" data-status="A INAUGURAR" data-regiao="Nordeste" data-regional="Regional 1" data-gerente="Anderson" data-estado="PE" data-inaug-ano="2030" data-inaug-mes="01" data-enc-ano="" data-enc-mes=""><td class="cod">B033</td><td class="nome">Recife</td><td class="dim">Shopping Tacaruna</td><td class="uf">PE</td><td class="dim">Nordeste</td><td class="dim">Regional 1 (Luciana)</td><td class="dim">Anderson</td><td><span class="vb ina">A INAUGURAR</span></td><td class="dim">01/01/2030</td><td class="dim">—</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B033_Recife')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B033_Recife')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B034_Salvador4" data-status="ATIVO" data-regiao="Nordeste" data-regional="Regional 3" data-gerente="Sem Gerente" data-estado="BA" data-inaug-ano="2026" data-inaug-mes="10" data-enc-ano="" data-enc-mes=""><td class="cod">B034</td><td class="nome">Salvador 4</td><td class="dim">Bonocô</td><td class="uf">BA</td><td class="dim">Nordeste</td><td class="dim">Regional 3 (João)</td><td class="dim">Sem Gerente</td><td><span class="vb ok">ATIVO</span></td><td class="dim">15/10/2026</td><td class="dim">—</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B034_Salvador4')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B034_Salvador4')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B035_Fortaleza3" data-status="ATIVO" data-regiao="Nordeste" data-regional="Regional 1" data-gerente="Anderson" data-estado="CE" data-inaug-ano="2026" data-inaug-mes="10" data-enc-ano="" data-enc-mes=""><td class="cod">B035</td><td class="nome">Fortaleza 3</td><td class="dim">Rio Mar Kennedy</td><td class="uf">CE</td><td class="dim">Nordeste</td><td class="dim">Regional 1 (Luciana)</td><td class="dim">Anderson</td><td><span class="vb ok">ATIVO</span></td><td class="dim">29/10/2026</td><td class="dim">—</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B035_Fortaleza3')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B035_Fortaleza3')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B036_Fortaleza4" data-status="ATIVO" data-regiao="Nordeste" data-regional="Regional 1" data-gerente="Anderson" data-estado="CE" data-inaug-ano="2026" data-inaug-mes="11" data-enc-ano="" data-enc-mes=""><td class="cod">B036</td><td class="nome">Fortaleza 4</td><td class="dim">Centro II</td><td class="uf">CE</td><td class="dim">Nordeste</td><td class="dim">Regional 1 (Luciana)</td><td class="dim">Anderson</td><td><span class="vb ok">ATIVO</span></td><td class="dim">11/11/2026</td><td class="dim">—</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B036_Fortaleza4')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B036_Fortaleza4')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-                <tr data-uid="B037_Fortaleza5" data-status="A INAUGURAR" data-regiao="Nordeste" data-regional="Regional 1" data-gerente="Anderson" data-estado="CE" data-inaug-ano="2030" data-inaug-mes="01" data-enc-ano="" data-enc-mes=""><td class="cod">B037</td><td class="nome">Fortaleza 5</td><td class="dim">Parangaba</td><td class="uf">CE</td><td class="dim">Nordeste</td><td class="dim">Regional 1 (Luciana)</td><td class="dim">Anderson</td><td><span class="vb ina">A INAUGURAR</span></td><td class="dim">01/01/2030</td><td class="dim">—</td><td style="white-space:nowrap;"><button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja('B037_Fortaleza5')"><i class="fa-solid fa-pen"></i> Editar</button><button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny('B037_Fortaleza5')"><i class="fa-solid fa-trash"></i> Excluir</button></td></tr>
-            </tbody>
-        </table>
+    <div class="card" style="padding:16px;">
+        <div style="font-size:11px;font-weight:700;opacity:0.8;text-transform:uppercase;">Lojas Encerradas</div>
+        <div id="vnStatEncerradas" style="font-size:24px;font-weight:700;color:#EF4444;margin:6px 0;">0</div>
+        <div style="font-size:11px;opacity:0.7;">Desativadas</div>
     </div>
 </div>
 
-<!-- MODAL INCLUIR / EDITAR LOJA -->
-<div id="vnModalLojaOverlay">
-    <div id="vnModalLojaBox">
-        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border-color);padding-bottom:10px;">
-            <h3 id="vnModalTitulo" style="margin:0;font-size:16px;">Incluir Nova Loja</h3>
-            <button type="button" onclick="fecharModalLoja()" style="background:none;border:none;color:inherit;font-size:18px;cursor:pointer;">&times;</button>
-        </div>
-        <form onsubmit="salvarLojaModal(event)">
-            <input type="hidden" id="vnEditUid" value="">
-            <div class="vn-modal-grid">
-                <div>
-                    <span class="vn-pergunta">Código</span>
-                    <input type="text" id="vnCampoCodigo" class="vn-campo" style="width:100%;" required placeholder="Ex: B038">
-                </div>
-                <div>
-                    <span class="vn-pergunta">Unidade / Loja</span>
-                    <input type="text" id="vnCampoNome" class="vn-campo" style="width:100%;" required placeholder="Ex: Campinas">
-                </div>
-                <div>
-                    <span class="vn-pergunta">Referência</span>
-                    <input type="text" id="vnCampoRef" class="vn-campo" style="width:100%;" placeholder="Ex: Centro">
-                </div>
-                <div>
-                    <span class="vn-pergunta">Estado (UF)</span>
-                    <input type="text" id="vnCampoEstado" class="vn-campo" style="width:100%;" maxlength="2" placeholder="SP">
-                </div>
-                <div>
-                    <span class="vn-pergunta">Região</span>
-                    <select id="vnCampoRegiao" class="vn-campo" style="width:100%;">
-                        <option value="Sudeste">Sudeste</option>
-                        <option value="Sul">Sul</option>
-                        <option value="Centro-Oeste">Centro-Oeste</option>
-                        <option value="Nordeste">Nordeste</option>
-                    </select>
-                </div>
-                <div>
-                    <span class="vn-pergunta">Regional</span>
-                    <select id="vnCampoRegional" class="vn-campo" style="width:100%;">
-                        <option value="Regional 1 (Luciana)">Regional 1 (Luciana)</option>
-                        <option value="Regional 2 (Wagner)">Regional 2 (Wagner)</option>
-                        <option value="Regional 3 (João)">Regional 3 (João)</option>
-                    </select>
-                </div>
-                <div>
-                    <span class="vn-pergunta">Gerente</span>
-                    <select id="vnCampoGerente" class="vn-campo" style="width:100%;">
-                        <option value="Anderson">Anderson</option>
-                        <option value="Clodes">Clodes</option>
-                        <option value="Sem Gerente">Sem Gerente</option>
-                    </select>
-                </div>
-                <div>
-                    <span class="vn-pergunta">Status</span>
-                    <select id="vnCampoStatus" class="vn-campo" style="width:100%;">
-                        <option value="ATIVO">ATIVO</option>
-                        <option value="ENCERRADA">ENCERRADA</option>
-                        <option value="A INAUGURAR">A INAUGURAR</option>
-                    </select>
-                </div>
-                <div>
-                    <span class="vn-pergunta">Data de Inauguração (DD/MM/AAAA)</span>
-                    <input type="text" id="vnCampoInaug" class="vn-campo" style="width:100%;" placeholder="01/12/2026">
-                </div>
-                <div>
-                    <span class="vn-pergunta">Data de Encerramento (DD/MM/AAAA)</span>
-                    <input type="text" id="vnCampoEnc" class="vn-campo" style="width:100%;" placeholder="Deixe vazio se não encerrada">
-                </div>
-            </div>
-            <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:18px;border-top:1px solid var(--border-color);padding-top:14px;">
-                <button type="button" onclick="fecharModalLoja()" style="padding:8px 14px;background:transparent;border:1px solid var(--border-color);border-radius:6px;color:inherit;cursor:pointer;font-size:13px;">Cancelar</button>
-                <button type="submit" style="padding:8px 16px;background:var(--primary);border:none;border-radius:6px;color:#fff;cursor:pointer;font-size:13px;font-weight:600;">Salvar</button>
-            </div>
-        </form>
-    </div>
+<div style="background-color:var(--bg-card);border:1px solid var(--border-color);border-radius:12px;overflow-x:auto;">
+    <table id="tabelaLojasVonny" style="width:100%;border-collapse:collapse;text-align:left;font-size:13px;white-space:nowrap;">
+        <thead>
+            <tr style="background:rgba(228,40,126,0.1);border-bottom:1px solid var(--border-color);">
+                <th style="padding:10px 12px;">Código</th>
+                <th style="padding:10px 12px;">Unidade / Loja</th>
+                <th style="padding:10px 12px;">Referência</th>
+                <th style="padding:10px 12px;">Estado</th>
+                <th style="padding:10px 12px;">Região</th>
+                <th style="padding:10px 12px;">Regional</th>
+                <th style="padding:10px 12px;">Gerente</th>
+                <th style="padding:10px 12px;">Status</th>
+                <th style="padding:10px 12px;">Data de Inauguração</th>
+                <th style="padding:10px 12px;">Data de Encerramento</th>
+                <th style="padding:10px 12px;">Ações</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr><td colspan="11" style="padding:16px;text-align:center;opacity:0.7;">Carregando unidades...</td></tr>
+        </tbody>
+    </table>
 </div>
+
+<script>
+window.initControladoriaLojasVonny = function() {
+    var tbody = document.querySelector('#tabelaLojasVonny tbody');
+    if (!tbody) return;
+
+    var lojas = window.obterLojasControladoriaVonny();
+    var statTotal = document.getElementById('vnStatTotal');
+    var statAtivas = document.getElementById('vnStatAtivas');
+    var statEncerradas = document.getElementById('vnStatEncerradas');
+
+    if (statTotal) statTotal.textContent = lojas.length;
+    if (statAtivas) statAtivas.textContent = lojas.filter(function(l) { return String(l.status || '').toUpperCase() === 'ATIVO'; }).length;
+    if (statEncerradas) statEncerradas.textContent = lojas.filter(function(l) { return String(l.status || '').toUpperCase() === 'ENCERRADA'; }).length;
+
+    if (!lojas.length) {
+        tbody.innerHTML = '<tr><td colspan="11" style="padding:16px;text-align:center;opacity:0.7;">Nenhuma unidade cadastrada.</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = lojas.map(function(l) {
+        var idArg = JSON.stringify(l.codigo || '').replace(/"/g, '&quot;');
+        var st = String(l.status || 'ATIVO').toUpperCase();
+        var stStyle = st === 'ATIVO' ? 'background:rgba(16,185,129,0.16);color:#10B981;' : 'background:rgba(239,68,68,0.16);color:#EF4444;';
+
+        return '<tr style="border-bottom:1px solid var(--border-color);">' +
+            '<td style="padding:9px 12px;font-weight:700;">' + (l.codigo || '—') + '</td>' +
+            '<td style="padding:9px 12px;font-weight:600;">' + (l.nome || '—') + '</td>' +
+            '<td style="padding:9px 12px;">' + (l.referencia || '—') + '</td>' +
+            '<td style="padding:9px 12px;">' + (l.estado || '—') + '</td>' +
+            '<td style="padding:9px 12px;">' + (l.regiao || '—') + '</td>' +
+            '<td style="padding:9px 12px;">' + (l.regional || '—') + '</td>' +
+            '<td style="padding:9px 12px;">' + (l.gerente || '—') + '</td>' +
+            '<td style="padding:9px 12px;"><span style="padding:3px 8px;border-radius:4px;font-size:11px;font-weight:700;' + stStyle + '">' + st + '</span></td>' +
+            '<td style="padding:9px 12px;">' + (l.dataInauguracao || '—') + '</td>' +
+            '<td style="padding:9px 12px;">' + (l.dataEncerramento || '—') + '</td>' +
+            '<td style="padding:9px 12px;white-space:nowrap;">' +
+                '<button type="button" onclick="window.editarLojaControladoriaVonny(' + idArg + ')" style="padding:4px 9px;background:#3B82F6;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;"><i class="fa-solid fa-pen"></i> Editar</button>' +
+            '</td>' +
+        '</tr>';
+    }).join('');
+};
+
+window.initControladoriaLojasVonny();
+</script>

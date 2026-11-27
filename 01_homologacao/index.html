@@ -3,279 +3,172 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title id="page-title">Intranet Corporativa | Vonný Cosméticos</title>
-    
-    <!-- Favicon Dinâmico injetado via JS -->
-    <link id="dynamic-favicon" rel="icon" type="image/png" href="assets/logo.png">
-    
-    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <title>Vonný Cosméticos - Intranet Corporativa [HOMOLOGAÇÃO]</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    
-    <!-- CSS Externo Modular -->
     <link rel="stylesheet" href="css/style.css">
-
-    <style>
-        #vnLoginOverlay,
-        #vnTrocaSenhaOverlay {
-            position: fixed;
-            inset: 0;
-            background: var(--bg-main);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            z-index: 10000;
-            padding: 20px;
-            overflow-y: auto;
-        }
-        #vnTrocaSenhaOverlay {
-            display: none;
-            z-index: 10001;
-        }
-        .vn-login-card {
-            width: 100%;
-            max-width: 440px;
-            background: var(--bg-card);
-            border: 1px solid var(--border-color);
-            border-radius: 14px;
-            padding: 26px 24px;
-            box-shadow: 0 14px 36px rgba(0, 0, 0, 0.25);
-        }
-        .vn-login-logo {
-            text-align: center;
-            margin-bottom: 16px;
-        }
-        .vn-login-logo img {
-            height: 46px;
-            object-fit: contain;
-            margin: 0 auto 8px auto;
-        }
-        .vn-login-title {
-            margin: 0 0 4px 0;
-            font-size: 18px;
-            color: var(--text-main);
-            text-align: center;
-        }
-        .vn-login-sub {
-            margin: 0 0 16px 0;
-            font-size: 12px;
-            color: var(--text-main);
-            opacity: 0.78;
-            text-align: center;
-            line-height: 1.45;
-        }
-        .vn-login-field {
-            margin-bottom: 12px;
-        }
-        .vn-login-field label {
-            display: block;
-            font-size: 12px;
-            font-weight: 600;
-            margin-bottom: 5px;
-            color: var(--text-main);
-        }
-        .vn-login-field input {
-            width: 100%;
-            padding: 10px 12px;
-            border-radius: 8px;
-            border: 1px solid var(--border-color);
-            background: var(--bg-main);
-            color: var(--text-main);
-            font-size: 14px;
-            box-sizing: border-box;
-        }
-        .vn-regras-senha {
-            list-style: none;
-            padding: 10px 12px;
-            margin: 0 0 12px 0;
-            border-radius: 8px;
-            background: var(--bg-main);
-            border: 1px solid var(--border-color);
-            font-size: 11.5px;
-            line-height: 1.65;
-        }
-        .vn-regras-senha li {
-            color: #9CA3AF;
-        }
-        .vn-regras-senha li.vn-regra-ok {
-            color: #10B981;
-            font-weight: 600;
-        }
-        .vn-login-erro {
-            display: none;
-            background: rgba(239, 68, 68, 0.15);
-            border: 1px solid rgba(239, 68, 68, 0.45);
-            color: #EF4444;
-            padding: 9px 12px;
-            border-radius: 8px;
-            font-size: 12px;
-            margin-bottom: 12px;
-        }
-        .vn-login-btn {
-            width: 100%;
-            padding: 11px 16px;
-            background: var(--primary);
-            color: #fff;
-            border: none;
-            border-radius: 8px;
-            font-size: 14px;
-            font-weight: 700;
-            cursor: pointer;
-        }
-        .vn-btn-sair {
-            padding: 6px 10px;
-            background: rgba(239, 68, 68, 0.14);
-            color: #EF4444;
-            border: 1px solid rgba(239, 68, 68, 0.35);
-            border-radius: 6px;
-            cursor: pointer;
-            font-size: 12px;
-            font-weight: 600;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-        }
-    </style>
 </head>
 <body>
 
-    <!-- Tela de Login -->
-    <div id="vnLoginOverlay">
-        <div class="vn-login-card">
-            <div class="vn-login-logo">
-                <img src="assets/logo.png" alt="Vonný Cosméticos" onerror="this.style.display='none'; document.getElementById('vnLoginFallback').style.display='block';">
-                <div id="vnLoginFallback" style="display:none; font-size:16px; font-weight:700; color:var(--primary);">VONNÝ COSMÉTICOS</div>
+    <div id="vnLoginOverlay" style="position:fixed;inset:0;z-index:99999;background:rgba(12,12,16,0.96);display:flex;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(6px);">
+        <div style="width:100%;max-width:400px;background:var(--bg-card);border:1px solid var(--border-color);border-radius:16px;padding:30px 26px;box-shadow:0 20px 50px rgba(0,0,0,0.45);">
+            <div style="text-align:center;margin-bottom:22px;">
+                <img src="assets/logo.png" alt="Vonný Cosméticos" style="max-width:165px;height:auto;margin-bottom:10px;" onerror="this.style.display='none';">
+                <div style="display:inline-block;background:rgba(245,158,11,0.18);color:#F59E0B;border:1px solid rgba(245,158,11,0.45);padding:3px 10px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:8px;">
+                    <i class="fa-solid fa-flask"></i> Ambiente de Homologação
+                </div>
+                <div style="font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--primary);margin-bottom:4px;">
+                    <i class="fa-solid fa-lock"></i> Acesso Restrito
+                </div>
+                <h2 style="font-size:20px;margin:0;color:var(--text-main);">Intranet Vonný Cosméticos</h2>
+                <p style="font-size:12px;opacity:0.75;margin:6px 0 0;">Informe seu usuário e senha para acessar o ambiente de testes.</p>
             </div>
-            <h2 class="vn-login-title">Acesso à Intranet</h2>
-            <p class="vn-login-sub">Informe seu usuário e senha para continuar</p>
 
-            <form id="vnLoginForm" onsubmit="window.realizarLoginVonny(event)">
-                <div class="vn-login-field">
-                    <label for="vnLoginUsuario">Usuário</label>
-                    <input type="text" id="vnLoginUsuario" autocomplete="username" required placeholder="Digite seu usuário">
+            <form onsubmit="window.realizarLoginVonny(event)">
+                <div style="margin-bottom:14px;">
+                    <label for="vnLoginUsuario" style="display:block;font-size:12px;font-weight:600;margin-bottom:6px;color:var(--text-main);">Usuário</label>
+                    <input type="text" id="vnLoginUsuario" required autocomplete="username" placeholder="Digite seu usuário" style="width:100%;box-sizing:border-box;padding:10px 12px;background:var(--bg-main);border:1px solid var(--border-color);border-radius:8px;color:var(--text-main);font-size:14px;">
                 </div>
-                <div class="vn-login-field">
-                    <label for="vnLoginSenha">Senha</label>
-                    <input type="password" id="vnLoginSenha" autocomplete="current-password" required placeholder="Digite sua senha">
+
+                <div style="margin-bottom:14px;">
+                    <label for="vnLoginSenha" style="display:block;font-size:12px;font-weight:600;margin-bottom:6px;color:var(--text-main);">Senha</label>
+                    <input type="password" id="vnLoginSenha" required autocomplete="current-password" placeholder="Digite sua senha" style="width:100%;box-sizing:border-box;padding:10px 12px;background:var(--bg-main);border:1px solid var(--border-color);border-radius:8px;color:var(--text-main);font-size:14px;">
                 </div>
-                <div id="vnLoginErro" class="vn-login-erro"></div>
-                <button type="submit" class="vn-login-btn">
-                    <i class="fa-solid fa-right-to-bracket"></i> Entrar
+
+                <div id="vnLoginErro" style="display:none;margin-bottom:14px;padding:9px 12px;border-radius:8px;background:rgba(239,68,68,0.16);border:1px solid rgba(239,68,68,0.45);color:#EF4444;font-size:12px;font-weight:600;"></div>
+
+                <button type="submit" style="width:100%;padding:11px 16px;background:var(--primary);color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;">
+                    <i class="fa-solid fa-right-to-bracket"></i> Entrar na Homologação
                 </button>
             </form>
         </div>
     </div>
 
-    <!-- Tela de Troca Obrigatória de Senha (1º acesso / senha resetada) -->
-    <div id="vnTrocaSenhaOverlay">
-        <div class="vn-login-card">
-            <div class="vn-login-logo">
-                <img src="assets/logo.png" alt="Vonný Cosméticos" onerror="this.style.display='none';">
+    <div id="vnTrocaSenhaOverlay" style="position:fixed;inset:0;z-index:100000;background:rgba(12,12,16,0.97);display:none;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(6px);overflow-y:auto;">
+        <div style="width:100%;max-width:460px;background:var(--bg-card);border:1px solid var(--border-color);border-radius:16px;padding:28px 26px;box-shadow:0 20px 50px rgba(0,0,0,0.5);">
+            <div style="text-align:center;margin-bottom:18px;">
+                <div style="display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;border-radius:12px;background:rgba(245,158,11,0.16);color:#F59E0B;font-size:20px;margin-bottom:10px;">
+                    <i class="fa-solid fa-key"></i>
+                </div>
+                <h2 style="font-size:19px;margin:0;color:var(--text-main);">Troca Obrigatória de Senha</h2>
+                <p id="vnTrocaSenhaSubtitulo" style="font-size:12px;opacity:0.8;margin:6px 0 0;line-height:1.5;">
+                    Para sua segurança, crie uma nova senha forte antes de continuar.
+                </p>
             </div>
-            <h2 class="vn-login-title"><i class="fa-solid fa-shield-halved" style="color:var(--primary);"></i> Alteração de Senha Obrigatória</h2>
-            <p id="vnTrocaSenhaSubtitulo" class="vn-login-sub">Informe o código enviado por e-mail, conclua a verificação anti-robô e defina uma nova senha segura.</p>
 
-            <form id="vnTrocaSenhaForm" onsubmit="window.confirmarTrocaSenhaObrigatoriaVonny(event)">
-                <div class="vn-login-field">
-                    <label for="vnNovaSenhaInput">Nova senha</label>
-                    <input type="password" id="vnNovaSenhaInput" autocomplete="new-password" required placeholder="Mínimo 12 caracteres" oninput="window.validarIndicadoresSenhaVonny()">
+            <form onsubmit="window.confirmarTrocaSenhaObrigatoriaVonny(event)">
+                <div style="margin-bottom:12px;">
+                    <label for="vnNovaSenhaInput" style="display:block;font-size:12px;font-weight:600;margin-bottom:5px;color:var(--text-main);">Nova senha</label>
+                    <input type="password" id="vnNovaSenhaInput" required autocomplete="new-password" oninput="window.validarIndicadoresSenhaVonny()" placeholder="Digite a nova senha" style="width:100%;box-sizing:border-box;padding:10px 12px;background:var(--bg-main);border:1px solid var(--border-color);border-radius:8px;color:var(--text-main);font-size:14px;">
                 </div>
-                <div class="vn-login-field">
-                    <label for="vnConfirmarSenhaInput">Confirmar nova senha</label>
-                    <input type="password" id="vnConfirmarSenhaInput" autocomplete="new-password" required placeholder="Repita a nova senha">
+
+                <div style="margin-bottom:12px;">
+                    <label for="vnConfirmarSenhaInput" style="display:block;font-size:12px;font-weight:600;margin-bottom:5px;color:var(--text-main);">Confirmar nova senha</label>
+                    <input type="password" id="vnConfirmarSenhaInput" required autocomplete="new-password" placeholder="Repita a nova senha" style="width:100%;box-sizing:border-box;padding:10px 12px;background:var(--bg-main);border:1px solid var(--border-color);border-radius:8px;color:var(--text-main);font-size:14px;">
                 </div>
-                <ul class="vn-regras-senha">
-                    <li id="vnRegraTam"><i class="fa-regular fa-circle"></i> Mínimo de 12 caracteres</li>
-                    <li id="vnRegraMaiusc"><i class="fa-regular fa-circle"></i> Pelo menos 1 letra maiúscula (A–Z)</li>
-                    <li id="vnRegraMinusc"><i class="fa-regular fa-circle"></i> Pelo menos 1 letra minúscula (a–z)</li>
-                    <li id="vnRegraNumero"><i class="fa-regular fa-circle"></i> Pelo menos 1 número (0–9)</li>
-                    <li id="vnRegraEspecial"><i class="fa-regular fa-circle"></i> Pelo menos 1 caractere especial (!@#$%&*...)</li>
-                    <li id="vnRegraDiferente"><i class="fa-regular fa-circle"></i> Diferente das últimas 3 senhas utilizadas</li>
-                </ul>
-                <div id="vnTrocaSenhaErro" class="vn-login-erro"></div>
-                <button type="submit" class="vn-login-btn">
-                    <i class="fa-solid fa-check"></i> Salvar Nova Senha e Entrar
-                </button>
-                <button type="button" onclick="window.sairLoginVonny()" style="margin-top:8px;width:100%;padding:8px 12px;background:transparent;color:inherit;border:1px solid var(--border-color);border-radius:8px;cursor:pointer;font-size:12px;">
-                    Voltar ao Login
-                </button>
+
+                <div style="background:var(--bg-main);border:1px solid var(--border-color);border-radius:10px;padding:12px 14px;margin-bottom:14px;font-size:12px;">
+                    <div style="font-weight:700;margin-bottom:6px;color:var(--text-main);">Requisitos obrigatórios da nova senha:</div>
+                    <div id="vnRegraTam" style="margin-bottom:4px;opacity:0.85;"><i class="fa-regular fa-circle"></i> Mínimo de 12 caracteres</div>
+                    <div id="vnRegraMaiusc" style="margin-bottom:4px;opacity:0.85;"><i class="fa-regular fa-circle"></i> Pelo menos 1 letra maiúscula (A–Z)</div>
+                    <div id="vnRegraMinusc" style="margin-bottom:4px;opacity:0.85;"><i class="fa-regular fa-circle"></i> Pelo menos 1 letra minúscula (a–z)</div>
+                    <div id="vnRegraNumero" style="margin-bottom:4px;opacity:0.85;"><i class="fa-regular fa-circle"></i> Pelo menos 1 número (0–9)</div>
+                    <div id="vnRegraEspecial" style="margin-bottom:4px;opacity:0.85;"><i class="fa-regular fa-circle"></i> Pelo menos 1 caractere especial (!@#$%&amp;*...)</div>
+                    <div id="vnRegraDiferente" style="opacity:0.85;"><i class="fa-regular fa-circle"></i> Diferente das últimas 3 senhas utilizadas</div>
+                </div>
+
+                <div id="vnTrocaSenhaErro" style="display:none;margin-bottom:12px;padding:9px 12px;border-radius:8px;background:rgba(239,68,68,0.16);border:1px solid rgba(239,68,68,0.45);color:#EF4444;font-size:12px;font-weight:600;"></div>
+
+                <div style="display:flex;gap:10px;">
+                    <button type="button" onclick="window.sairLoginVonny()" style="padding:10px 14px;background:transparent;border:1px solid var(--border-color);color:var(--text-main);border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;">
+                        Cancelar
+                    </button>
+                    <button type="submit" style="flex:1;padding:11px 16px;background:var(--primary);color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;">
+                        <i class="fa-solid fa-check"></i> Salvar Nova Senha e Entrar
+                    </button>
+                </div>
             </form>
         </div>
     </div>
 
-    <!-- Menu Lateral -->
-    <aside>
-        <div>
-            <div class="logo-area" style="display: flex; align-items: center; justify-content: center; padding: 10px 0;">
-                <img src="assets/logo.png" alt="Vonný Cosméticos" style="height: 42px; object-fit: contain;" onerror="this.style.display='none'; document.getElementById('fallback-title').style.display='block';">
-                <h2 id="fallback-title" style="font-size: 15px; margin: 0; display: none; color: var(--primary);">VONNÝ COSMÉTICOS</h2>
+    <aside class="sidebar">
+        <div class="logo-area">
+            <img src="assets/logo.png" alt="Vonný Cosméticos" onerror="this.style.display='none';">
+            <div style="margin-top:6px;text-align:center;">
+                <span style="display:inline-block;background:rgba(245,158,11,0.18);color:#F59E0B;border:1px solid rgba(245,158,11,0.45);padding:2px 8px;border-radius:999px;font-size:9px;font-weight:800;letter-spacing:1px;text-transform:uppercase;">
+                    HOMOLOGAÇÃO
+                </span>
             </div>
-
-            <ul class="nav-links">
-                <li><a href="#" onclick="loadModule('inicio', event)" class="nav-item active" id="nav-inicio"><i class="fa-solid fa-house"></i> Início & Boas-Vindas</a></li>
-                <li><a href="#" onclick="loadModule('controladoria', event)" class="nav-item" id="nav-controladoria"><i class="fa-solid fa-shield-halved"></i> Controladoria / Prevenção</a></li>
-                <li><a href="#" onclick="loadModule('recebimento', event)" class="nav-item" id="nav-recebimento"><i class="fa-solid fa-boxes-packing"></i> Setor de Recebimento</a></li>
-                <li><a href="#" onclick="loadModule('financeiro', event)" class="nav-item" id="nav-financeiro"><i class="fa-solid fa-wallet"></i> Planilhas Financeiras</a></li>
-                <li><a href="#" onclick="loadModule('historico', event)" class="nav-item" id="nav-historico"><i class="fa-solid fa-clock-rotate-left"></i> Histórico de Acessos</a></li>
-                <li><a href="#" onclick="loadModule('administrativo', event)" class="nav-item" id="nav-administrativo"><i class="fa-solid fa-database"></i> Administrativo</a></li>
-            </ul>
         </div>
-        
-        <!-- Rodapé injetado dinamicamente -->
-        <div class="sidebar-footer" id="sidebar-footer-container"></div>
+
+        <ul class="nav-menu">
+            <li>
+                <a class="nav-item active" id="nav-inicio" onclick="loadModule('inicio', event)">
+                    <i class="fa-solid fa-house"></i> Início
+                </a>
+            </li>
+            <li>
+                <a class="nav-item" id="nav-controladoria" onclick="loadModule('controladoria', event)">
+                    <i class="fa-solid fa-shield-halved"></i> Controladoria
+                </a>
+            </li>
+            <li>
+                <a class="nav-item" id="nav-recebimento" onclick="loadModule('recebimento', event)">
+                    <i class="fa-solid fa-boxes-packing"></i> Recebimento
+                </a>
+            </li>
+            <li>
+                <a class="nav-item" id="nav-financeiro" onclick="loadModule('financeiro', event)">
+                    <i class="fa-solid fa-wallet"></i> Financeiro
+                </a>
+            </li>
+            <li>
+                <a class="nav-item" id="nav-historico" onclick="loadModule('historico', event)">
+                    <i class="fa-solid fa-clock-rotate-left"></i> Histórico
+                </a>
+            </li>
+            <li>
+                <a class="nav-item" id="nav-administrativo" onclick="loadModule('administrativo', event)">
+                    <i class="fa-solid fa-sliders"></i> Administrativo
+                </a>
+            </li>
+        </ul>
+
+        <div class="sidebar-footer">
+            <button class="theme-toggle" id="themeBtn" onclick="toggleTheme()">
+                <i class="fa-solid fa-sun" id="themeIcon"></i>
+                <span id="themeText">Modo Claro</span>
+            </button>
+            <button class="theme-toggle" id="btnSairVonny" onclick="window.sairLoginVonny()" style="margin-top:8px;border-color:rgba(239,68,68,0.45);color:#EF4444;">
+                <i class="fa-solid fa-right-from-bracket"></i>
+                <span>Sair</span>
+            </button>
+        </div>
     </aside>
 
-    <!-- Conteúdo Principal -->
-    <main>
-        <header>
+    <main class="main-content">
+        <header class="topbar">
             <h1 id="header-title">Intranet Corporativa & Hub de Ferramentas</h1>
-            <div class="header-right">
-                <button class="theme-toggle" id="themeToggleBtn" onclick="toggleTheme()">
-                    <i class="fa-solid fa-sun" id="themeIcon"></i> <span id="themeText">Modo Claro</span>
-                </button>
-                <div class="user-profile">
-                    <i class="fa-solid fa-circle-user" style="font-size: 18px;"></i>
-                    <span id="vnUsuarioLogadoNome">Equipe Vonný</span>
+            <div style="display:flex;align-items:center;gap:10px;">
+                <span style="background:rgba(245,158,11,0.18);color:#F59E0B;border:1px solid rgba(245,158,11,0.45);padding:4px 10px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:0.8px;text-transform:uppercase;">
+                    <i class="fa-solid fa-flask"></i> Homologação
+                </span>
+                <div class="user-badge">
+                    <i class="fa-solid fa-circle-user"></i>
+                    <span id="vnUsuarioLogadoNome">Equipe Vonný [HOMOLOG]</span>
                 </div>
-                <button type="button" class="vn-btn-sair" onclick="window.sairLoginVonny()" title="Encerrar sessão">
-                    <i class="fa-solid fa-right-from-bracket"></i> Sair
-                </button>
             </div>
         </header>
 
-        <div class="content-body" id="app-container"></div>
+        <section class="content-body" id="app-container">
+            <div class="welcome-box">
+                <span class="welcome-badge">Ambiente de Homologação</span>
+                <h2>Olá! É um prazer ter você aqui. ✨</h2>
+                <p>Bem-vindo ao ambiente de testes e validação da <strong>Vonný Cosméticos</strong>. Utilize o menu lateral para acessar os módulos do seu departamento.</p>
+            </div>
+        </section>
     </main>
 
-    <!-- JavaScript Modular -->
+    <script src="js/config.js"></script>
     <script src="js/main.js"></script>
-    <!-- Script exclusivo de homologação (remover em produção) -->
-    <script src="js/homologacao-admin.js"></script>
-    <script>
-        // Identifica automaticamente se estamos em homologação ou produção pelo caminho da URL
-        const isHomologacao = window.location.pathname.includes('01_homologacao');
-
-        if (isHomologacao) {
-            document.getElementById('page-title').innerText = "[HOMOLOGAÇÃO] Intranet Corporativa | Vonný Cosméticos";
-            
-            const svgFavicon = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%23E4287E'/><text x='50%' y='58%' dominant-baseline='middle' text-anchor='middle' font-family='Arial, sans-serif' font-weight='bold' font-size='65' fill='%23FFFFFF'>H</text></svg>";
-            document.getElementById('dynamic-favicon').setAttribute('href', svgFavicon);
-
-            document.getElementById('sidebar-footer-container').innerHTML = `
-                <div style="background: rgba(228, 40, 126, 0.15); border: 1px dashed var(--primary); padding: 10px; border-radius: 8px; text-align: center;">
-                    <span style="font-weight: bold; color: var(--primary); font-size: 13px; letter-spacing: 1px;">
-                        <i class="fa-solid fa-flask"></i> [ H ] HOMOLOGAÇÃO
-                    </span>
-                </div>
-            `;
-        } else {
-            document.getElementById('page-title').innerText = "Intranet Corporativa | Vonný Cosméticos";
-            document.getElementById('dynamic-favicon').setAttribute('href', 'assets/logo.png');
-
-            document.getElementById('sidebar-footer-container').innerHTML = `
-                <div style="text-align: center; font-size: 12px; opacity: 0.7; letter-spacing: 0.5px; padding: 10px 0;">
-                    Produção - Modo Modular
-                </div>
-            `;
-        }
-    </script>
 </body>
 </html>

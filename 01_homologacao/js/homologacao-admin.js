@@ -1,88 +1,60 @@
-/* ============================================================================
-   ARQUIVO EXCLUSIVO DE HOMOLOGACAO: js/homologacao-admin.js
-   NAO INCLUIR ESTE SCRIPT NO AMBIENTE DE PRODUCAO.
-   ============================================================================ */
+// =========================================================================
+// ACESSO RÁPIDO ADMINISTRATIVO - EXCLUSIVO AMBIENTE DE HOMOLOGAÇÃO
+// =========================================================================
 (function() {
-    window.entrarAdminRapidoVonny = function() {
-        if (typeof window.obterUsuariosVonny !== 'function' || typeof window.realizarLoginVonny !== 'function') {
-            alert('O script principal (js/main.js) ainda não foi carregado.');
+    function eHomologacao() {
+        var cfg = window._VN_ENV || {};
+        return cfg.ambiente === 'HOMOLOGACAO' || window.location.pathname.indexOf('01_homologacao') !== -1;
+    }
+
+    function executarAutoLoginAdmin() {
+        if (!eHomologacao()) return;
+
+        if (typeof window.entrarAutomaticoAdminHomologVonny === 'function') {
+            window.entrarAutomaticoAdminHomologVonny();
             return;
         }
 
-        var usrPadrao = (window._VN_CREDENCIAIS && window._VN_CREDENCIAIS.usuario) || 'admin';
-        var senPadrao = (window._VN_CREDENCIAIS && window._VN_CREDENCIAIS.senha) || '123';
-        var todasVisoes = Array.isArray(window._VN_TODAS_VISOES)
-            ? window._VN_TODAS_VISOES.slice()
-            : ['inicio', 'controladoria', 'recebimento', 'financeiro', 'historico', 'administrativo'];
-
-        var usuarios = window.obterUsuariosVonny();
-        var idx = usuarios.findIndex(function(u) {
-            return String(u.usuario || '').toLowerCase() === String(usrPadrao).toLowerCase();
-        });
-
-        var contaAdmin = {
-            id: (idx !== -1 && usuarios[idx].id) ? usuarios[idx].id : 'usr_admin_padrao',
-            nome: (window._VN_CREDENCIAIS && window._VN_CREDENCIAIS.nomeExibicao) || 'Administrador Vonný',
-            email: (window._VN_CREDENCIAIS && window._VN_CREDENCIAIS.email) || 'admin@vonny.com.br',
-            cargo: (window._VN_CREDENCIAIS && window._VN_CREDENCIAIS.cargo) || 'Administrador',
-            departamento: (window._VN_CREDENCIAIS && window._VN_CREDENCIAIS.departamento) || 'Controladoria / Prevenção',
-            usuario: usrPadrao,
-            senha: senPadrao,
-            historicoSenhas: [senPadrao],
-            status: 'ATIVO',
-            exigirTrocaSenha: false,
-            visoes: todasVisoes
+        var usuarios = typeof window.obterUsuariosVonny === 'function' ? window.obterUsuariosVonny() : [];
+        var admin = usuarios.find(function(u) {
+            return String(u.usuario || '').trim().toLowerCase() === 'admin' && String(u.status || 'ATIVO').toUpperCase() === 'ATIVO';
+        }) || {
+            id: 'usr_admin_padrao',
+            usuario: 'admin',
+            nome: 'Administrador Geral',
+            senha: '123'
         };
-
-        if (typeof window.normalizarContaUsuarioVonny === 'function') {
-            contaAdmin = window.normalizarContaUsuarioVonny(contaAdmin);
-        }
-
-        if (idx !== -1) {
-            usuarios[idx] = contaAdmin;
-        } else {
-            usuarios.unshift(contaAdmin);
-        }
-
-        if (typeof window.salvarUsuariosVonny === 'function') {
-            window.salvarUsuariosVonny(usuarios);
-        }
 
         var campoUsuario = document.getElementById('vnLoginUsuario');
         var campoSenha = document.getElementById('vnLoginSenha');
-        if (campoUsuario) campoUsuario.value = usrPadrao;
-        if (campoSenha) campoSenha.value = senPadrao;
+        if (campoUsuario) campoUsuario.value = admin.usuario;
+        if (campoSenha) campoSenha.value = admin.senha;
 
-        window.realizarLoginVonny();
-    };
+        if (typeof window.realizarLoginVonny === 'function') {
+            window.realizarLoginVonny();
+        }
+    }
 
-    window.injetarBotaoHomologacaoAdminVonny = function() {
-        var overlay = document.getElementById('vnLoginOverlay');
-        if (!overlay || document.getElementById('vnBtnAcessoRapidoAdmin')) return;
+    function criarBotaoAutoLogin() {
+        if (!eHomologacao()) return;
+        if (document.getElementById('vnBtnAutoLoginHomolog')) return;
 
-        var form = overlay.querySelector('form') || overlay;
-        var btn = document.createElement('button');
-        btn.type = 'button';
-        btn.id = 'vnBtnAcessoRapidoAdmin';
-        btn.innerHTML = '<i class="fa-solid fa-bolt"></i> Acesso Rápido Homologação (admin / 123)';
-        btn.style.cssText = 'margin-top:10px;width:100%;padding:10px 14px;background:transparent;color:inherit;border:1px dashed var(--border-color);border-radius:8px;cursor:pointer;font-size:12px;opacity:0.85;';
-        btn.onclick = window.entrarAdminRapidoVonny;
-        form.appendChild(btn);
-    };
+        var formLogin = document.querySelector('#vnLoginOverlay form');
+        if (!formLogin) return;
 
-    function iniciarObservadorHomologacao() {
-        window.injetarBotaoHomologacaoAdminVonny();
-        if (!document.body || typeof MutationObserver === 'undefined') return;
-        var obs = new MutationObserver(function() {
-            window.injetarBotaoHomologacaoAdminVonny();
-        });
-        obs.observe(document.body, { childList: true, subtree: true });
+        var btnAuto = document.createElement('button');
+        btnAuto.type = 'button';
+        btnAuto.id = 'vnBtnAutoLoginHomolog';
+        btnAuto.style.cssText = 'display:flex;width:100%;margin-top:10px;padding:10px 16px;background:rgba(245,158,11,0.18);color:#F59E0B;border:1px solid rgba(245,158,11,0.55);border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;align-items:center;justify-content:center;gap:8px;';
+        btnAuto.innerHTML = '<i class="fa-solid fa-bolt"></i> Entrar Automaticamente como Admin';
+        btnAuto.onclick = executarAutoLoginAdmin;
+
+        formLogin.appendChild(btnAuto);
     }
 
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', iniciarObservadorHomologacao);
+        document.addEventListener('DOMContentLoaded', criarBotaoAutoLogin);
     } else {
-        iniciarObservadorHomologacao();
+        criarBotaoAutoLogin();
     }
-    window.addEventListener('load', window.injetarBotaoHomologacaoAdminVonny);
 })();

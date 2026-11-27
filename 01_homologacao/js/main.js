@@ -13,12 +13,12 @@ window._VN_USUARIOS_KEY = 'vonny_controladoria_usuarios' + _VN_CFG.sufixoChave +
 window._VN_SESSAO_KEY = 'vonny_controladoria_sessao_atual' + _VN_CFG.sufixoChave + '_v1';
 
 const modulePaths = {
-    'controladoria': ['modules/controladoria.html', 'modules/Controladoria/controladoria.html'],
-    'controladoria-agenda': ['modules/Controladoria/agenda-inventarios.html', 'modules/agenda-inventarios.html'],
-    'controladoria-unidades': ['modules/Controladoria/painel-lojas.html', 'modules/painel-lojas.html'],
+    'controladoria': ['modules/Controladoria/controladoria.html', 'modules/controladoria.html'],
+    'controladoria-agenda': ['modules/Controladoria/controladoria-agenda.html', 'modules/controladoria-agenda.html'],
+    'controladoria-unidades': ['modules/Controladoria/controladoria-unidades.html', 'modules/controladoria-unidades.html'],
     'recebimento': ['modules/Recebimento/recebimento.html', 'modules/recebimento.html'],
-    'financeiro': ['modules/financeiro.html'],
-    'administrativo': ['modules/administrativo.html']
+    'financeiro': ['modules/Financeiro/financeiro.html', 'modules/financeiro.html'],
+    'administrativo': ['modules/Administrativo/administrativo.html', 'modules/administrativo.html']
 };
 
 const titles = {
@@ -76,7 +76,6 @@ function toggleTheme() {
     }
 }
 // #endregion
-
 // #region 2. ENVIO DE E-MAILS (BOAS-VINDAS E CÓDIGO DE VERIFICAÇÃO)
 function enviarEmailViaWebhookVonny(payload) {
     var url = (_VN_CFG.webhookUrl || '').trim();

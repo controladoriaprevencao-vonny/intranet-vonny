@@ -2502,7 +2502,7 @@ window.fecharModalRecebimento = function() {
 window.initControladoriaLojasVonny = function() {
     var W = window;
     var $ = function(id) { return document.getElementById(id); };
-    var STORAGE_LOJAS = window._VN_LOJAS_CUSTOM_KEY || 'vonny_controladoria_lojas_v6';
+    var STORAGE_LOJAS = window._VN_LOJAS_CUSTOM_KEY || 'vonny_controladoria_lojas_v7';
 
     function salvarLojas(lista) {
         try {
@@ -2998,23 +2998,23 @@ window.initControladoriaLojasVonny = function() {
         var theadTr = document.querySelector('#tabelaLojasVonny thead tr');
         
         if (theadTr) {
-            // Remove qualquer th residual 'Estado2' se houver
-            var thEstado2 = theadTr.querySelector('.th-estado2');
-            if (thEstado2) thEstado2.remove();
-
-            var thExistente = theadTr.querySelector('.th-gerente-produto');
-            if (!thExistente) {
-                var thNovo = document.createElement('th');
-                thNovo.className = 'th-gerente-produto';
-                thNovo.style.padding = '10px';
-                thNovo.textContent = 'Gerente Produto';
-                var refTh = theadTr.querySelector('.uf') || theadTr.querySelector('th:nth-child(10)');
-                if (refTh) {
-                    theadTr.insertBefore(thNovo, refTh);
-                } else {
-                    theadTr.appendChild(thNovo);
-                }
-            }
+            // Limpa o cabeçalho antigo para recriar na ordem correta exata
+            theadTr.innerHTML = 
+                '<th>No LOJA</th>' +
+                '<th>LOCAL</th>' +
+                '<th>Número</th>' +
+                '<th>Inauguração</th>' +
+                '<th>Reinauguração</th>' +
+                '<th>Data Encerramento</th>' +
+                '<th>LOJA</th>' +
+                '<th>STATUS</th>' +
+                '<th>N REGIONAL</th>' +
+                '<th class="th-gerente-produto">Gerente Produto</th>' +
+                '<th class="uf">ESTADO</th>' +
+                '<th>CEP</th>' +
+                '<th>Região</th>' +
+                '<th>Referência</th>' +
+                '<th>Ações</th>';
         }
 
         if (!tbody) return;

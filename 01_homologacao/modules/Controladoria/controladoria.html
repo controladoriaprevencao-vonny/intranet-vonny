@@ -1,6 +1,6 @@
 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
     <div class="section-title" style="margin-bottom: 0; border-bottom: none; padding-bottom: 0;">
-        <i class="fa-solid fa-shield-halved"></i> Painel Geral de Unidades &amp; Redes
+        <i class="fa-solid fa-shield-halved"></i> Controladoria / Prevenção de Perdas / Inventários
     </div>
     <button type="button" class="btn-voltar" onclick="loadModule('inicio', event)">
         <i class="fa-solid fa-house"></i> Página Inicial
@@ -8,309 +8,47 @@
 </div>
 <div style="border-bottom: 2px solid var(--pink-light); margin-bottom: 16px;"></div>
 
-<style>
-    #tabelaLojasVonny td { padding: 10px 14px; vertical-align: middle; white-space: nowrap; color: var(--text-main); }
-    #tabelaLojasVonny tbody tr { border-bottom: 1px solid var(--border-color); }
-    #tabelaLojasVonny td.cod { font-weight: bold; color: var(--primary); }
-    #tabelaLojasVonny td.nome { font-weight: 500; color: var(--text-main); }
-    #tabelaLojasVonny td.uf { font-weight: 600; color: var(--primary); }
-    #tabelaLojasVonny td.dim { opacity: 0.9; }
-    #tabelaLojasVonny .vb { padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; display: inline-block; }
-    #tabelaLojasVonny .vb.ok  { background: #10B981; color: #fff; }
-    #tabelaLojasVonny .vb.enc { background: #EF4444; color: #fff; }
-    #tabelaLojasVonny .vb.ina { background: #F59E0B; color: #fff; }
-    .vn-campo { padding: 8px 12px; background: var(--bg-main); border: 1px solid var(--border-color); border-radius: 6px; color: inherit; font-size: 13px; }
-    .vn-pergunta { font-size: 11px; opacity: 0.85; display: block; margin-bottom: 4px; font-weight: 500; }
-
-    .vn-resumo-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-        gap: 12px;
-        margin-bottom: 16px;
-    }
-    .vn-kpi-card {
-        background: var(--bg-card);
-        border: 1px solid var(--border-color);
-        border-radius: 10px;
-        padding: 14px 16px;
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-    }
-    .vn-kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.75; font-weight: 600; }
-    .vn-kpi-valor { font-size: 24px; font-weight: 700; line-height: 1.1; }
-    .vn-kpi-sub { font-size: 11px; opacity: 0.7; }
-</style>
-
-<div id="controladoria-painel-lojas" style="display: flex; flex-direction: column; height: 100%;">
-    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 16px;">
-        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-            <button type="button" class="btn-voltar" onclick="loadModule('controladoria', event)">
-                <i class="fa-solid fa-arrow-left"></i> Voltar ao Menu
-            </button>
-            <button type="button" onclick="fixarPontoSalvamentoVonny()"
-                    style="padding: 8px 14px; background: #3B82F6; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600;">
-                <i class="fa-solid fa-bookmark"></i> Fixar Ponto de Salvamento
-            </button>
-        </div>
-        <span style="font-size: 13px; opacity: 0.8; font-weight: 500;">
-            <i class="fa-solid fa-circle-check" style="color: #10B981;"></i> Status: Sincronizado com Planilha Oficial (<span id="vnTotalBase">37</span> Unidades)
-            &nbsp;|&nbsp; Exibindo: <strong id="vnContador">37</strong>
-        </span>
-    </div>
-
-    <!-- CARDS DE KPI -->
-    <div class="vn-resumo-grid">
-        <div class="vn-kpi-card" style="border-left: 4px solid var(--primary);">
-            <span class="vn-kpi-label">Quantidade de Lojas (Filtro)</span>
-            <span class="vn-kpi-valor" id="kpiTotalFiltrado" style="color: var(--primary);">37</span>
-            <span class="vn-kpi-sub" id="kpiTotalSub">Base completa (37 unidades)</span>
-        </div>
-        <div class="vn-kpi-card" style="border-left: 4px solid #10B981;">
-            <span class="vn-kpi-label">Lojas Ativas</span>
-            <span class="vn-kpi-valor" id="kpiAtivas" style="color: #10B981;">29</span>
-            <span class="vn-kpi-sub">Em operação</span>
-        </div>
-        <div class="vn-kpi-card" style="border-left: 4px solid #EF4444;">
-            <span class="vn-kpi-label">Lojas Encerradas</span>
-            <span class="vn-kpi-valor" id="kpiEncerradas" style="color: #EF4444;">6</span>
-            <span class="vn-kpi-sub">Desativadas</span>
-        </div>
-        <div class="vn-kpi-card" style="border-left: 4px solid #F59E0B;">
-            <span class="vn-kpi-label">A Inaugurar</span>
-            <span class="vn-kpi-valor" id="kpiAInaugurar" style="color: #F59E0B;">2</span>
-            <span class="vn-kpi-sub">Próximas aberturas</span>
-        </div>
-    </div>
-
-    <!-- BARRA DE FILTROS COMPLETA -->
-    <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 10px; padding: 14px; margin-bottom: 16px; display: flex; flex-direction: column; gap: 12px;">
-        <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;">
-            <div style="flex: 1; min-width: 200px;">
-                <span class="vn-pergunta">Busca rápida</span>
-                <input type="text" id="filtroBusca" class="vn-campo" style="width: 100%;"
-                       placeholder="Pesquisar loja, código, UF, CEP ou referência..."
-                       oninput="filtrarLojasVonnyCustom()">
-            </div>
-            <div>
-                <span class="vn-pergunta">Status</span>
-                <select id="filtroStatus" class="vn-campo" onchange="filtrarLojasVonnyCustom()">
-                    <option value="" selected>Todos os Status</option>
-                    <option value="ATIVO">Ativo</option>
-                    <option value="ENCERRADA">Encerrada</option>
-                    <option value="A INAUGURAR">A Inaugurar</option>
-                </select>
-            </div>
-            <div>
-                <span class="vn-pergunta">Regional</span>
-                <select id="filtroRegional" class="vn-campo" onchange="filtrarLojasVonnyCustom()">
-                    <option value="" selected>Todas as Regionais</option>
-                    <option value="1">Regional 1</option>
-                    <option value="2">Regional 2</option>
-                </select>
-            </div>
-            <div>
-                <span class="vn-pergunta">Estado (UF)</span>
-                <select id="filtroEstado" class="vn-campo" onchange="filtrarLojasVonnyCustom()">
-                    <option value="" selected>Todos os Estados</option>
-                    <option value="SÃO PAULO">São Paulo (SP)</option>
-                    <option value="SANTA CATARINA">Santa Catarina (SC)</option>
-                    <option value="RIO GRANDE DO SUL">Rio Grande do Sul (RS)</option>
-                    <option value="GOIAS">Goiás (GO)</option>
-                    <option value="PARANÁ">Paraná (PR)</option>
-                    <option value="CEARÁ">Ceará (CE)</option>
-                    <option value="BAHIA">Bahia (BA)</option>
-                    <option value="PERNAMBUCO">Pernambuco (PE)</option>
-                    <option value="RIO GRANDE DO NORTE">Rio Grande do Norte (RN)</option>
-                </select>
-            </div>
-            <div>
-                <span class="vn-pergunta">Região</span>
-                <select id="filtroRegiao" class="vn-campo" onchange="filtrarLojasVonnyCustom()">
-                    <option value="" selected>Todas as Regiões</option>
-                    <option value="SUDESTE">Sudeste</option>
-                    <option value="SUL">Sul</option>
-                    <option value="CENTRO-OESTE">Centro-Oeste</option>
-                    <option value="NORDESTE">Nordeste</option>
-                </select>
-            </div>
-            <div>
-                <button type="button" onclick="limparFiltrosLojasVonnyCustom()"
-                        style="padding: 8px 14px; background: var(--primary); color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 500;">
-                    <i class="fa-solid fa-rotate-right"></i> Limpar Filtros
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- TABELA OFICIAL COM TODAS AS COLUNAS -->
-    <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 10px; overflow-y: auto; max-height: 60vh;">
-        <table id="tabelaLojasVonny" style="width: 100%; border-collapse: collapse; text-align: left; font-size: 13px;">
-            <thead>
-                <tr style="border-bottom: 2px solid var(--pink-light); position: sticky; top: 0; background-color: var(--bg-card); z-index: 5;">
-                    <th style="padding: 12px 14px; color: var(--primary);">Nº Loja</th>
-                    <th style="padding: 12px 14px; color: var(--text-main);">Local</th>
-                    <th style="padding: 12px 14px; color: var(--text-main);">Número</th>
-                    <th style="padding: 12px 14px; color: var(--text-main);">Inauguração</th>
-                    <th style="padding: 12px 14px; color: var(--text-main);">Reinauguração</th>
-                    <th style="padding: 12px 14px; color: var(--text-main);">Data Encerramento</th>
-                    <th style="padding: 12px 14px; color: var(--text-main);">Loja</th>
-                    <th style="padding: 12px 14px; color: var(--text-main);">Status</th>
-                    <th style="padding: 12px 14px; color: var(--text-main);">N Regional</th>
-                    <th style="padding: 12px 14px; color: var(--text-main);">Estado</th>
-                    <th style="padding: 12px 14px; color: var(--primary);">Estado2</th>
-                    <th style="padding: 12px 14px; color: var(--text-main);">CEP</th>
-                    <th style="padding: 12px 14px; color: var(--text-main);">Região</th>
-                    <th style="padding: 12px 14px; color: var(--text-main);">Referência</th>
-                </tr>
-            </thead>
-            <tbody id="vnCorpoTabelaOficial">
-                <!-- Preenchido via script abaixo -->
-            </tbody>
-        </table>
-    </div>
+<div class="breadcrumb">
+    <i class="fa-solid fa-folder-tree"></i> Caminho: <span>Controladoria</span>
 </div>
 
-<script>
-(function() {
-    window.dadosOficiaisPlanilha = [
-        { nLoja: "B001", local: "ARICANDUVA", numero: "01", inauguracao: "30/10/2019", reinauguracao: "", dataEncerramento: "", loja: "B001-ARICANDUVA", status: "ATIVO", nRegional: "2", estado: "SÃO PAULO", estado2: "SP", cep: "03490-000", regiao: "SUDESTE", referencia: "VILA CALIFÓRNIA" },
-        { nLoja: "B002", local: "SÃO JOSÉ DOS CAMPOS", numero: "02", inauguracao: "30/07/2020", reinauguracao: "", dataEncerramento: "", loja: "B002-SÃO JOSÉ DOS CAMPOS", status: "ATIVO", nRegional: "2", estado: "SÃO PAULO", estado2: "SP", cep: "12237-823", regiao: "SUDESTE", referencia: "PALMEIRAS DE SÃO JOSÉ" },
-        { nLoja: "B003", local: "OSASCO", numero: "03", inauguracao: "01/09/2021", reinauguracao: "", dataEncerramento: "01/03/2025", loja: "B003-OSASCO", status: "ENCERRADA", nRegional: "2", estado: "SÃO PAULO", estado2: "SP", cep: "06013-003", regiao: "SUDESTE", referencia: "CENTRO" },
-        { nLoja: "B004E", local: "SANTO AMARO", numero: "4E", inauguracao: "28/09/2021", reinauguracao: "", dataEncerramento: "17/04/2023", loja: "B004E-SANTO AMARO", status: "ENCERRADA", nRegional: "2", estado: "SÃO PAULO", estado2: "SP", cep: "", regiao: "SUDESTE", referencia: "SANTO AMARO" },
-        { nLoja: "B004", local: "RAGUEB CHOHFI", numero: "04", inauguracao: "12/07/2023", reinauguracao: "", dataEncerramento: "30/04/2024", loja: "B004-RAGUEB CHOHFI", status: "ENCERRADA", nRegional: "2", estado: "SÃO PAULO", estado2: "SP", cep: "", regiao: "SUDESTE", referencia: "PARQUE BOA ESPERANÇA" },
-        { nLoja: "B005E", local: "GUARULHOS", numero: "5E", inauguracao: "20/10/2021", reinauguracao: "02/05/2023", dataEncerramento: "05/08/2023", loja: "B005E-GUARULHOS", status: "ENCERRADA", nRegional: "2", estado: "SÃO PAULO", estado2: "SP", cep: "", regiao: "SUDESTE", referencia: "CENTRO" },
-        { nLoja: "B006", local: "SÃO BERNARDO DO CAMPO", numero: "06", inauguracao: "30/11/2021", reinauguracao: "", dataEncerramento: "", loja: "B006-SÃO BERNARDO DO CAMPO", status: "ATIVO", nRegional: "2", estado: "SÃO PAULO", estado2: "SP", cep: "09710-000", regiao: "SUDESTE", referencia: "CENTRO" },
-        { nLoja: "B007", local: "PINHEIROS", numero: "07", inauguracao: "02/05/2022", reinauguracao: "", dataEncerramento: "", loja: "B007-PINHEIROS", status: "ATIVO", nRegional: "2", estado: "SÃO PAULO", estado2: "SP", cep: "05405-250", regiao: "SUDESTE", referencia: "PINHEIROS" },
-        { nLoja: "B008", local: "CARAPICUÍBA", numero: "08", inauguracao: "16/02/2022", reinauguracao: "", dataEncerramento: "", loja: "B008-CARAPICUÍBA", status: "ATIVO", nRegional: "2", estado: "SÃO PAULO", estado2: "SP", cep: "06311-000", regiao: "SUDESTE", referencia: "CENTRO" },
-        { nLoja: "B009", local: "TATUAPÉ", numero: "09", inauguracao: "23/03/2022", reinauguracao: "", dataEncerramento: "", loja: "B009-TATUAPÉ", status: "ATIVO", nRegional: "2", estado: "SÃO PAULO", estado2: "SP", cep: "03307-005", regiao: "SUDESTE", referencia: "TATUAPÉ" },
-        { nLoja: "B010", local: "BRÁS", numero: "10", inauguracao: "25/10/2022", reinauguracao: "", dataEncerramento: "", loja: "B010-BRÁS", status: "ATIVO", nRegional: "2", estado: "SÃO PAULO", estado2: "SP", cep: "03001-000", regiao: "SUDESTE", referencia: "BRAS" },
-        { nLoja: "B011", local: "SÃO MIGUEL", numero: "11", inauguracao: "22/11/2022", reinauguracao: "", dataEncerramento: "", loja: "B011-SÃO MIGUEL", status: "ATIVO", nRegional: "2", estado: "SÃO PAULO", estado2: "SP", cep: "08010-090", regiao: "SUDESTE", referencia: "SAO MIGUEL PAULISTA" },
-        { nLoja: "B012", local: "BRÁS II", numero: "12", inauguracao: "25/04/2023", reinauguracao: "", dataEncerramento: "", loja: "B012-BRÁS II", status: "ATIVO", nRegional: "2", estado: "SÃO PAULO", estado2: "SP", cep: "03012-020", regiao: "SUDESTE", referencia: "BRAS" },
-        { nLoja: "B013", local: "FLORIANOPOLIS", numero: "13", inauguracao: "21/11/2023", reinauguracao: "", dataEncerramento: "", loja: "B013-FLORIANOPOLIS", status: "ATIVO", nRegional: "1", estado: "SANTA CATARINA", estado2: "SC", cep: "88010-010", regiao: "SUL", referencia: "CENTRO" },
-        { nLoja: "B014", local: "BLUMENAU", numero: "14", inauguracao: "23/11/2023", reinauguracao: "", dataEncerramento: "01/03/2025", loja: "B014-BLUMENAU", status: "ENCERRADA", nRegional: "1", estado: "SANTA CATARINA", estado2: "SC", cep: "89010-003", regiao: "SUL", referencia: "CENTRO" },
-        { nLoja: "B015", local: "PORTO ALEGRE", numero: "15", inauguracao: "30/11/2023", reinauguracao: "", dataEncerramento: "", loja: "B015-PORTO ALEGRE", status: "ATIVO", nRegional: "1", estado: "RIO GRANDE DO SUL", estado2: "RS", cep: "90020-011", regiao: "SUL", referencia: "CENTRO HISTORICO" },
-        { nLoja: "B016", local: "BALNEÁRIO CAMBORIÚ", numero: "16", inauguracao: "03/01/2024", reinauguracao: "", dataEncerramento: "", loja: "B016-BALNEÁRIO CAMBORIÚ", status: "ATIVO", nRegional: "1", estado: "SANTA CATARINA", estado2: "SC", cep: "88330-053", regiao: "SUL", referencia: "CENTRO" },
-        { nLoja: "B017", local: "SAO LEOPOLDO", numero: "17", inauguracao: "12/03/2024", reinauguracao: "", dataEncerramento: "", loja: "B017-SAO LEOPOLDO", status: "ATIVO", nRegional: "1", estado: "RIO GRANDE DO SUL", estado2: "RS", cep: "93020-190", regiao: "SUL", referencia: "CENTRO" },
-        { nLoja: "B018", local: "SÃO BERNARDO DO CAMPO 2", numero: "18", inauguracao: "03/09/2024", reinauguracao: "", dataEncerramento: "", loja: "B018-SÃO BERNARDO DO CAMPO 2", status: "ATIVO", nRegional: "2", estado: "SÃO PAULO", estado2: "SP", cep: "09710-012", regiao: "SUDESTE", referencia: "CENTRO" },
-        { nLoja: "B019", local: "GOIANIA", numero: "19", inauguracao: "03/12/2024", reinauguracao: "", dataEncerramento: "", loja: "B019-GOIANIA", status: "ATIVO", nRegional: "1", estado: "GOIAS", estado2: "GO", cep: "74505-010", regiao: "CENTRO-OESTE", referencia: "SET CAMPINAS" },
-        { nLoja: "B020", local: "PORTO ALEGRE 2", numero: "20", inauguracao: "03/12/2024", reinauguracao: "", dataEncerramento: "", loja: "B020-PORTO ALEGRE 2", status: "ATIVO", nRegional: "1", estado: "RIO GRANDE DO SUL", estado2: "RS", cep: "90030-002", regiao: "SUL", referencia: "CENTRO HISTORICO" },
-        { nLoja: "B021", local: "PORTO ALEGRE 3", numero: "21", inauguracao: "25/03/2025", reinauguracao: "", dataEncerramento: "", loja: "B021-PORTO ALEGRE 3", status: "ATIVO", nRegional: "1", estado: "RIO GRANDE DO SUL", estado2: "RS", cep: "90020-015", regiao: "SUL", referencia: "CENTRO HISTORICO" },
-        { nLoja: "B022", local: "CURITIBA", numero: "22", inauguracao: "04/02/2025", reinauguracao: "", dataEncerramento: "", loja: "B022-CURITIBA", status: "ATIVO", nRegional: "1", estado: "PARANÁ", estado2: "PR", cep: "80020-080", regiao: "SUL", referencia: "CENTRO" },
-        { nLoja: "B023", local: "PORTO ALEGRE 4", numero: "23", inauguracao: "22/07/2025", reinauguracao: "", dataEncerramento: "", loja: "B023-PORTO ALEGRE 4", status: "ATIVO", nRegional: "1", estado: "RIO GRANDE DO SUL", estado2: "RS", cep: "90030-001", regiao: "SUL", referencia: "CENTRO HISTORICO" },
-        { nLoja: "B024", local: "FORTALEZA", numero: "24", inauguracao: "08/10/2025", reinauguracao: "", dataEncerramento: "", loja: "B024-FORTALEZA", status: "ATIVO", nRegional: "1", estado: "CEARÁ", estado2: "CE", cep: "60176-065", regiao: "NORDESTE", referencia: "PAPICU" },
-        { nLoja: "B025", local: "SALVADOR", numero: "25", inauguracao: "04/03/2026", reinauguracao: "", dataEncerramento: "", loja: "B025-SALVADOR", status: "ATIVO", nRegional: "1", estado: "BAHIA", estado2: "BA", cep: "41820-021", regiao: "NORDESTE", referencia: "CAMINHO DAS ARVORES" },
-        { nLoja: "B026", local: "SALVADOR 2", numero: "26", inauguracao: "16/12/2025", reinauguracao: "", dataEncerramento: "", loja: "B026-SALVADOR 2", status: "ATIVO", nRegional: "1", estado: "BAHIA", estado2: "BA", cep: "41505-220", regiao: "NORDESTE", referencia: "CASSANGE" },
-        { nLoja: "B027", local: "OLINDA", numero: "27", inauguracao: "28/04/2026", reinauguracao: "", dataEncerramento: "", loja: "B027-OLINDA", status: "ATIVO", nRegional: "1", estado: "PERNAMBUCO", estado2: "PE", cep: "53130-645", regiao: "NORDESTE", referencia: "CASA CAIADA" },
-        { nLoja: "B028", local: "MARINGA", numero: "28", inauguracao: "28/10/2025", reinauguracao: "", dataEncerramento: "", loja: "B028-MARINGA", status: "ATIVO", nRegional: "1", estado: "PARANÁ", estado2: "PR", cep: "87013-120", regiao: "SUL", referencia: "ZONA 01" },
-        { nLoja: "B029", local: "NATAL", numero: "29", inauguracao: "05/05/2026", reinauguracao: "", dataEncerramento: "", loja: "B029-NATAL", status: "ATIVO", nRegional: "1", estado: "RIO GRANDE DO NORTE", estado2: "RN", cep: "59015-900", regiao: "NORDESTE", referencia: "TIROL" },
-        { nLoja: "B030", local: "AV PAULISTA", numero: "30", inauguracao: "18/06/2026", reinauguracao: "", dataEncerramento: "", loja: "B030-AV PAULISTA", status: "ATIVO", nRegional: "2", estado: "SÃO PAULO", estado2: "SP", cep: "01311-200", regiao: "SUDESTE", referencia: "AV. PAULISTA" },
-        { nLoja: "B031", local: "FORTALEZA 2", numero: "31", inauguracao: "11/06/2026", reinauguracao: "", dataEncerramento: "", loja: "B031-FORTALEZA 2", status: "ATIVO", nRegional: "1", estado: "CEARÁ", estado2: "CE", cep: "60025-100", regiao: "NORDESTE", referencia: "CENTRO" },
-        { nLoja: "B032", local: "SALVADOR 3", numero: "32", inauguracao: "25/09/2026", reinauguracao: "", dataEncerramento: "", loja: "B032-SALVADOR 3", status: "ATIVO", nRegional: "1", estado: "BAHIA", estado2: "BA", cep: "40140-400", regiao: "NORDESTE", referencia: "SHOPPING BARRA" },
-        { nLoja: "B033", local: "RECIFE", numero: "33", inauguracao: "01/01/2030", reinauguracao: "", dataEncerramento: "", loja: "B033-RECIFE", status: "A INAUGURAR", nRegional: "1", estado: "RECIFE", estado2: "PE", cep: "50110-000", regiao: "NORDESTE", referencia: "SHOPPING TACARUNA" },
-        { nLoja: "B034", local: "SALVADOR 4", numero: "34", inauguracao: "15/10/2026", reinauguracao: "", dataEncerramento: "", loja: "B034-SALVADOR 4", status: "ATIVO", nRegional: "1", estado: "BAHIA", estado2: "BA", cep: "40285-600", regiao: "NORDESTE", referencia: "BONOCÔ" },
-        { nLoja: "B035", local: "FORTALEZA 3", numero: "35", inauguracao: "29/10/2026", reinauguracao: "", dataEncerramento: "", loja: "B035-FORTALEZA 3", status: "ATIVO", nRegional: "1", estado: "CEARÁ", estado2: "CE", cep: "60355-512", regiao: "NORDESTE", referencia: "RIO MAR KENNEDY" },
-        { nLoja: "B036", local: "FORTALEZA 4", numero: "36", inauguracao: "11/11/2026", reinauguracao: "", dataEncerramento: "", loja: "B036-FORTALEZA 4", status: "ATIVO", nRegional: "1", estado: "CEARÁ", estado2: "CE", cep: "60020-030", regiao: "NORDESTE", referencia: "CENTRO II" },
-        { nLoja: "B037", local: "FORTALEZA 5", numero: "37", inauguracao: "01/01/2030", reinauguracao: "", dataEncerramento: "", loja: "B037-FORTALEZA 5", status: "A INAUGURAR", nRegional: "1", estado: "CEARÁ", estado2: "CE", cep: "60740-020", regiao: "NORDESTE", referencia: "PARANGABA" }
-    ];
+<p style="margin-bottom: 20px; font-size: 14px; opacity: 0.9;">
+    Selecione a ferramenta ou painel que deseja acessar neste departamento:
+</p>
 
-    window.renderizarTabelaOficial = function(lista) {
-        var tbody = document.getElementById('vnCorpoTabelaOficial');
-        var contador = document.getElementById('vnContador');
-        var kpiFiltrado = document.getElementById('kpiTotalFiltrado');
-        var kpiAtivas = document.getElementById('kpiAtivas');
-        var kpiEncerradas = document.getElementById('kpiEncerradas');
-        var kpiAInaugurar = document.getElementById('kpiAInaugurar');
+<!-- Grid de Cards de Acesso -->
+<div class="grid-cards">
+    
+    <!-- CARD 1: AGENDA -->
+    <div class="card" style="cursor: pointer;" onclick="loadModule('controladoria-agenda', event)">
+        <div>
+            <div class="card-header">
+                <span class="card-title">Agenda Controladoria - Prevenção</span>
+                <span class="card-badge">Cronograma</span>
+            </div>
+            <p class="card-desc">Acompanhe a agenda unificada de inventários, visitas e ações preventivas nas unidades.</p>
+        </div>
+        <div style="margin-top: 16px;">
+            <button type="button" class="btn-action">
+                <i class="fa-solid fa-calendar-check"></i> Abrir Agenda
+            </button>
+        </div>
+    </div>
 
-        if (!tbody) return;
+    <!-- CARD 2: PAINEL GERAL DE UNIDADES -->
+    <div class="card" style="cursor: pointer;" onclick="loadModule('controladoria-unidades', event)">
+        <div>
+            <div class="card-header">
+                <span class="card-title">Painel Geral de Unidades &amp; Redes</span>
+                <span class="card-badge">37 Unidades</span>
+            </div>
+            <p class="card-desc">Visualize o painel completo com o status, dados oficiais, filtros dinâmicos e histórico das lojas.</p>
+        </div>
+        <div style="margin-top: 16px;">
+            <button type="button" class="btn-action">
+                <i class="fa-solid fa-building-user"></i> Abrir Painel de Unidades
+            </button>
+        </div>
+    </div>
 
-        if (contador) contador.textContent = lista.length;
-        if (kpiFiltrado) kpiFiltrado.textContent = lista.length;
-
-        var ativas = 0, encerradas = 0, aInaugurar = 0;
-        lista.forEach(function(l) {
-            var st = String(l.status || '').toUpperCase();
-            if (st === 'ATIVO') ativas++;
-            else if (st === 'ENCERRADA') encerradas++;
-            else if (st === 'A INAUGURAR') aInaugurar++;
-        });
-
-        if (kpiAtivas) kpiAtivas.textContent = ativas;
-        if (kpiEncerradas) kpiEncerradas.textContent = encerradas;
-        if (kpiAInaugurar) kpiAInaugurar.textContent = aInaugurar;
-
-        if (!lista.length) {
-            tbody.innerHTML = '<tr><td colspan="14" style="padding:16px;text-align:center;opacity:0.7;">Nenhuma unidade encontrada nos filtros.</td></tr>';
-            return;
-        }
-
-        tbody.innerHTML = lista.map(function(l) {
-            var st = String(l.status || '').toUpperCase();
-            var stCls = st === 'ATIVO' ? 'ok' : (st === 'ENCERRADA' ? 'enc' : 'ina');
-            
-            var reInaugHtml = l.reinauguracao ? '<span class="vb ok" style="padding:2px 6px;">' + l.reinauguracao + '</span>' : '—';
-            var encHtml = l.dataEncerramento ? '<span class="vb enc" style="padding:2px 6px;">' + l.dataEncerramento + '</span>' : '—';
-            var inaHtml = l.inauguracao === '01/01/2030' ? '<span class="vb ina" style="padding:2px 6px;">' + l.inauguracao + '</span>' : l.inauguracao;
-
-            return '<tr>' +
-                '<td class="cod">' + (l.nLoja || '') + '</td>' +
-                '<td class="nome">' + (l.local || '') + '</td>' +
-                '<td class="dim">' + (l.numero || '') + '</td>' +
-                '<td class="dim">' + inaHtml + '</td>' +
-                '<td class="dim">' + reInaugHtml + '</td>' +
-                '<td class="dim">' + encHtml + '</td>' +
-                '<td style="font-weight:500;">' + (l.loja || '') + '</td>' +
-                '<td><span class="vb ' + stCls + '">' + (l.status || '') + '</span></td>' +
-                '<td class="dim" style="text-align:center;">' + (l.nRegional || '') + '</td>' +
-                '<td class="dim">' + (l.estado || '') + '</td>' +
-                '<td class="uf">' + (l.estado2 || '') + '</td>' +
-                '<td class="dim">' + (l.cep || '—') + '</td>' +
-                '<td class="dim">' + (l.regiao || '') + '</td>' +
-                '<td class="dim">' + (l.referencia || '') + '</td>' +
-            '</tr>';
-        }).join('');
-    };
-
-    window.filtrarLojasVonnyCustom = function() {
-        var busca = (document.getElementById('filtroBusca').value || '').toLowerCase();
-        var status = document.getElementById('filtroStatus').value;
-        var regional = document.getElementById('filtroRegional').value;
-        var estado = document.getElementById('filtroEstado').value;
-        var regiao = document.getElementById('filtroRegiao').value;
-
-        var filtradas = window.dadosOficiaisPlanilha.filter(function(l) {
-            var matchBusca = !busca || 
-                (l.nLoja && l.nLoja.toLowerCase().indexOf(busca) !== -1) ||
-                (l.local && l.local.toLowerCase().indexOf(busca) !== -1) ||
-                (l.loja && l.loja.toLowerCase().indexOf(busca) !== -1) ||
-                (l.cep && l.cep.toLowerCase().indexOf(busca) !== -1) ||
-                (l.referencia && l.referencia.toLowerCase().indexOf(busca) !== -1);
-
-            var matchStatus = !status || l.status === status;
-            var matchRegional = !regional || l.nRegional === regional;
-            var matchEstado = !estado || l.estado === estado;
-            var matchRegiao = !regiao || l.regiao === regiao;
-
-            return matchBusca && matchStatus && matchRegional && matchEstado && matchRegiao;
-        });
-
-        window.renderizarTabelaOficial(filtradas);
-    };
-
-    window.limparFiltrosLojasVonnyCustom = function() {
-        document.getElementById('filtroBusca').value = '';
-        document.getElementById('filtroStatus').value = '';
-        document.getElementById('filtroRegional').value = '';
-        document.getElementById('filtroEstado').value = '';
-        document.getElementById('filtroRegiao').value = '';
-        window.renderizarTabelaOficial(window.dadosOficiaisPlanilha);
-    };
-
-    setTimeout(function() {
-        window.renderizarTabelaOficial(window.dadosOficiaisPlanilha);
-    }, 10);
-    setTimeout(function() {
-        window.renderizarTabelaOficial(window.dadosOficiaisPlanilha);
-    }, 150);
-})();
-</script>
+</div>

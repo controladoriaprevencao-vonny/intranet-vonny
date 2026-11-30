@@ -2531,11 +2531,10 @@ window.initControladoriaLojasVonny = function() {
         return 'Luciana';
     }
 
-    // Regra solicitada para Gerente de Produto baseada na Regional
     function obterGerenteProduto(regCompleta) {
         if (regCompleta.indexOf('Regional 1') !== -1) return 'Anderson';
         if (regCompleta.indexOf('Regional 2') !== -1) return 'Clodes';
-        return '—'; // Regional 3 não tem gerente de produto ainda
+        return '—';
     }
 
     function parseDataBR(str) {
@@ -2625,7 +2624,6 @@ window.initControladoriaLojasVonny = function() {
             selRegional.value = valorAtual;
         }
 
-        // Injeta ou atualiza o filtro de Gerente de Produto na interface se houver um container de filtros
         var containerFiltros = selRegional ? selRegional.closest('div') : null;
         if (containerFiltros && !$('filtroGerenteProduto')) {
             var divGp = document.createElement('div');
@@ -2714,14 +2712,22 @@ window.initControladoriaLojasVonny = function() {
         var tbody = document.querySelector('#tabelaLojasVonny tbody');
         var theadTr = document.querySelector('#tabelaLojasVonny thead tr');
         
-        if (theadTr && !theadTr.querySelector('.th-gerente-produto')) {
-            var thNovo = document.createElement('th');
-            thNovo.className = 'th-gerente-produto';
-            thNovo.style.padding = '10px';
-            thNovo.textContent = 'Gerente Produto';
-            // Insere antes da coluna de Estado/UF ou ações
-            var refTh = theadTr.querySelector('.uf') || theadTr.lastElementChild;
-            theadTr.insertBefore(thNovo, refTh);
+        if (theadTr) {
+            var thExistente = theadTr.querySelector('.th-gerente-produto');
+            if (!thExistente) {
+                var thNovo = document.createElement('th');
+                thNovo.className = 'th-gerente-produto';
+                thNovo.style.padding = '10px';
+                thNovo.textContent = 'Gerente Produto';
+                
+                // Insere especificamente antes da coluna de Estado/UF para ficar organizado
+                var refTh = theadTr.querySelector('.uf') || theadTr.querySelector('th:nth-child(10)');
+                if (refTh) {
+                    theadTr.insertBefore(thNovo, refTh);
+                } else {
+                    theadTr.appendChild(thNovo);
+                }
+            }
         }
 
         if (!tbody) return;

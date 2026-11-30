@@ -653,6 +653,7 @@ window.sairLoginVonny = function() {
     if (campoUsuario) campoUsuario.focus();
 };
 // #endregion
+
 // #region 4. GESTÃO DE USUÁRIOS E SENHAS TEMPORÁRIAS
 function criarSenhaTemporariaAleatoria() {
     var maiusc = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -1368,6 +1369,7 @@ function loadModule(moduleName, event) {
     tentarCarregar(0);
 }
 // #endregion
+
 // #region 7. PONTOS DE SALVAMENTO E SNAPSHOTS DE DADOS
 window.obterPontosSalvamentoVonny = function() {
     try {

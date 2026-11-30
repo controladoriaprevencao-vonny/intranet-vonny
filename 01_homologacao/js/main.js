@@ -1,3 +1,7 @@
+/* ==========================================================================
+   #region 1. CONFIGURAÇÕES GLOBAIS E CONSTANTES
+   ========================================================================== */
+
 const titles = {
     'inicio': 'Intranet Corporativa & Hub de Ferramentas',
     'controladoria': 'Controladoria / Prevenção de Perdas / Inventários',
@@ -64,6 +68,12 @@ window._VN_CREDENCIAIS = {
     departamento: 'Controladoria / Prevenção'
 };
 
+/* #endregion */
+
+/* ==========================================================================
+   #region 2. UTILITÁRIOS DE SEGURANÇA E ESCAPE
+   ========================================================================== */
+
 function escaparHtmlEmail(s) {
     return String(s == null ? '' : s)
         .replace(/&/g, '&amp;')
@@ -80,6 +90,12 @@ function obterSrcAvatarSerafimEmail() {
     var logoUrl = String(window._VN_SERAFIM_LOGO_URL || '').trim();
     return /^https?:\/\//i.test(logoUrl) ? logoUrl : '';
 }
+
+/* #endregion */
+
+/* ==========================================================================
+   #region 3. E-MAIL DE BOAS-VINDAS (SERAFIM)
+   ========================================================================== */
 
 window.montarEmailBoasVindasSerafimVonny = function(dadosUsuario) {
     var u = dadosUsuario || {};
@@ -294,6 +310,12 @@ window.reenviarEmailUsuarioVonny = function(idUsuario) {
     alert('E-mail de boas-vindas reenviado para ' + emailDestino + '!');
 };
 
+/* #endregion */
+
+/* ==========================================================================
+   #region 4. CONTAS, SESSÃO, PERMISSÕES E FORÇA DE SENHA
+   ========================================================================== */
+
 window.normalizarContaUsuarioVonny = function(u) {
     var copia = Object.assign({}, u || {});
     copia.email = String(copia.email || '').trim();
@@ -464,6 +486,12 @@ window.validarIndicadoresSenhaVonny = function() {
     setRegra('vnRegraDiferente', res.diferente, 'Diferente das últimas 3 senhas utilizadas');
     return res;
 };
+
+/* #endregion */
+
+/* ==========================================================================
+   #region 5. CAPTCHA ANTI-ROBÔ E CÓDIGO DE VERIFICAÇÃO POR E-MAIL
+   ========================================================================== */
 
 function desenharCaptchaTextoCanvas(texto) {
     var canvas = document.getElementById('vnCaptchaTextoCanvas');
@@ -813,6 +841,12 @@ window.enviarCodigoVerificacaoEmailVonny = function() {
     );
 };
 
+/* #endregion */
+
+/* ==========================================================================
+   #region 6. AUTENTICAÇÃO, LOGIN, LOGOUT E TROCA OBRIGATÓRIA DE SENHA
+   ========================================================================== */
+
 window.atualizarInterfaceSessaoVonny = function() {
     var loginOverlay = document.getElementById('vnLoginOverlay');
     var trocaOverlay = document.getElementById('vnTrocaSenhaOverlay');
@@ -1063,6 +1097,12 @@ window.sairLoginVonny = function() {
     if (campoSenha) campoSenha.value = '';
     if (campoUsuario) campoUsuario.focus();
 };
+
+/* #endregion */
+
+/* ==========================================================================
+   #region 7. GERENCIAMENTO DE USUÁRIOS (ADMINISTRATIVO)
+   ========================================================================== */
 
 function criarSenhaTemporariaAleatoria() {
     var maiusc = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -1594,6 +1634,12 @@ window.renderizarUsuariosVonny = function() {
     }).join('');
 };
 
+/* #endregion */
+
+/* ==========================================================================
+   #region 8. HISTÓRICO DE ACESSOS E AÇÕES
+   ========================================================================== */
+
 window.registrarHistoricoVonny = function(tipo, detalhe, lojaRef) {
     try {
         var lista = JSON.parse(localStorage.getItem(window._VN_HISTORICO_KEY) || '[]');
@@ -1662,6 +1708,12 @@ window.limparHistoricoVonny = function() {
     localStorage.removeItem(window._VN_HISTORICO_KEY);
     window.registrarHistoricoVonny('EXCLUIR', 'Histórico de registros limpo manualmente.', 'Sistema');
 };
+
+/* #endregion */
+
+/* ==========================================================================
+   #region 9. BACKUP E PONTOS DE SALVAMENTO (SNAPSHOTS)
+   ========================================================================== */
 
 window.obterPontosSalvamentoVonny = function() {
     try {
@@ -1998,6 +2050,12 @@ window.renderizarPontosSalvamentoVonny = function() {
     }).join('');
 };
 
+/* #endregion */
+
+/* ==========================================================================
+   #region 10. NAVEGAÇÃO PRINCIPAL, CARREGAMENTO DE MÓDULOS E TEMA
+   ========================================================================== */
+
 function buscarHtmlComFallback(caminhos, idx) {
     idx = idx || 0;
     if (idx >= caminhos.length) {
@@ -2249,13 +2307,21 @@ window.onload = () => {
     }
 };
 
-/* ==================== MÓDULO RECEBIMENTO ==================== */
+/* #endregion */
+
+/* ==========================================================================
+   #region 11. MÓDULO RECEBIMENTO & VISUALIZADOR DE PLANILHAS
+   ========================================================================== */
 
 window.irParaLojasRecebimento = function() {
     var menu = document.getElementById('recebimento-menu');
     var lojas = document.getElementById('recebimento-lojas');
+    var vis = document.getElementById('recebimento-visualizar');
+    var avarias = document.getElementById('recebimento-avarias');
     var breadcrumb = document.getElementById('recebimentoBreadcrumb');
     if (menu) menu.style.display = 'none';
+    if (vis) vis.style.display = 'none';
+    if (avarias) avarias.style.display = 'none';
     if (lojas) lojas.style.display = 'flex';
     if (breadcrumb) breadcrumb.innerHTML = '<i class="fa-solid fa-folder-tree"></i> Caminho: <span>Lojas</span> &gt; <span>Recebimento</span> &gt; <span>Recebimento de Mercadorias</span>';
 };
@@ -2264,11 +2330,22 @@ window.voltarParaMenuRecebimento = function() {
     var menu = document.getElementById('recebimento-menu');
     var lojas = document.getElementById('recebimento-lojas');
     var avarias = document.getElementById('recebimento-avarias');
+    var vis = document.getElementById('recebimento-visualizar');
     if (lojas) lojas.style.display = 'none';
     if (avarias) avarias.style.display = 'none';
+    if (vis) vis.style.display = 'none';
     if (menu) menu.style.display = 'block';
     var breadcrumb = document.getElementById('recebimentoBreadcrumb');
     if (breadcrumb) breadcrumb.innerHTML = '<i class="fa-solid fa-folder-tree"></i> Caminho: <span>Lojas</span> &gt; <span>Recebimento</span>';
+};
+
+window.voltarParaLojasRecebimento = function() {
+    if (window._recVisTimer) clearTimeout(window._recVisTimer);
+    var vis = document.getElementById('recebimento-visualizar');
+    var iframe = document.getElementById('recVisIframe');
+    if (iframe) iframe.src = '';
+    if (vis) vis.style.display = 'none';
+    window.irParaLojasRecebimento();
 };
 
 window.irParaAvariasRecebimento = function() {
@@ -2349,9 +2426,31 @@ window.abrirRecebimentoLoja = function(btn) {
     if (iframe) {
         iframe.style.visibility = 'hidden';
         iframe.style.display = 'none';
+        iframe.onload = function() {
+            if (window._recVisTimer) clearTimeout(window._recVisTimer);
+            if (loading) loading.style.display = 'none';
+            iframe.style.visibility = 'visible';
+        };
+        iframe.onerror = function() {
+            if (window._recVisTimer) clearTimeout(window._recVisTimer);
+            if (loading) loading.style.display = 'none';
+            iframe.style.display = 'none';
+            if (aviso) aviso.style.display = 'flex';
+        };
         iframe.src = '';
     }
     if (loading) loading.style.display = 'flex';
+
+    window._recVisTimer = setTimeout(function() {
+        if (loading && loading.style.display !== 'none') {
+            loading.style.display = 'none';
+            if (iframe && iframe.src && iframe.src !== window.location.href) {
+                iframe.style.visibility = 'visible';
+            } else if (aviso) {
+                aviso.style.display = 'flex';
+            }
+        }
+    }, 8000);
 
     buscarHtmlComFallback(['modules/Recebimento/recebimento-links.json', 'modules/recebimento-links.json'])
         .then(function(textoJson) {
@@ -2361,15 +2460,19 @@ window.abrirRecebimentoLoja = function(btn) {
                 iframe.style.display = 'block';
                 iframe.src = pubUrl;
             } else {
+                if (window._recVisTimer) clearTimeout(window._recVisTimer);
                 if (loading) loading.style.display = 'none';
                 if (aviso) aviso.style.display = 'flex';
             }
         })
         .catch(function(err) {
             console.error('Erro ao carregar recebimento-links.json:', err);
+            if (window._recVisTimer) clearTimeout(window._recVisTimer);
             if (loading) loading.style.display = 'none';
             if (aviso) aviso.style.display = 'flex';
         });
+
+    window.registrarHistoricoVonny('ACESSO', 'Abriu planilha de recebimento da loja ' + nome + ' (' + cod + ').', cod);
 };
 
 window.abrirModalRecebimento = function(nomeLoja, regional, uf, urlPlanilha) {
@@ -2388,12 +2491,24 @@ window.fecharModalRecebimento = function() {
     if (elModal) elModal.style.display = 'none';
 };
 
-/* ==================== MÓDULO CONTROLADORIA — UNIDADES (DINÂMICO PELO CABEÇALHO) ==================== */
+/* #endregion */
+
+/* ==========================================================================
+   #region 12. MÓDULO CONTROLADORIA — UNIDADES, CRUD E FILTROS DINÂMICOS
+   ========================================================================== */
 
 window.initControladoriaLojasVonny = function() {
     var W = window;
     var $ = function(id) { return document.getElementById(id); };
     var STORAGE_LOJAS = window._VN_LOJAS_CUSTOM_KEY || 'vonny_controladoria_lojas_v2';
+
+    function salvarLojas(lista) {
+        try {
+            localStorage.setItem(STORAGE_LOJAS, JSON.stringify(Array.isArray(lista) ? lista : []));
+        } catch (e) {
+            console.error('Erro ao salvar lista de lojas:', e);
+        }
+    }
 
     function normalizarTextoHeader(str) {
         return String(str || '')
@@ -2439,9 +2554,9 @@ window.initControladoriaLojasVonny = function() {
 
     function extrairRegionalFiltro(regionalTexto) {
         var t = (regionalTexto || '').toLowerCase();
-        if (t.indexOf('regional 1') !== -1) return 'Regional 1';
-        if (t.indexOf('regional 2') !== -1) return 'Regional 2';
-        if (t.indexOf('regional 3') !== -1) return 'Regional 3';
+        if (t.indexOf('regional 1') !== -1 || t === '1') return 'Regional 1';
+        if (t.indexOf('regional 2') !== -1 || t === '2') return 'Regional 2';
+        if (t.indexOf('regional 3') !== -1 || t === '3') return 'Regional 3';
         return (regionalTexto || '').trim();
     }
 
@@ -2502,7 +2617,7 @@ window.initControladoriaLojasVonny = function() {
         } catch (e) {}
 
         if (domBase.length > 0) {
-            localStorage.setItem(STORAGE_LOJAS, JSON.stringify(domBase));
+            salvarLojas(domBase);
             return domBase;
         }
 
@@ -2540,13 +2655,13 @@ window.initControladoriaLojasVonny = function() {
             { uid: "l_b030", codigo: "B030", nome: "AV PAULISTA", numero: "30", inauguracao: "18/06/2026", reinauguracao: "", encerramento: "", loja: "B030-AV PAULISTA", status: "ATIVO", regional: "Regional 2", nRegional: "2", estado: "SÃO PAULO", estado2: "SP", cep: "01311-200", regiao: "SUDESTE", referencia: "AV. PAULISTA", gerente: "Anderson" },
             { uid: "l_b031", codigo: "B031", nome: "FORTALEZA 2", numero: "31", inauguracao: "11/06/2026", reinauguracao: "", encerramento: "", loja: "B031-FORTALEZA 2", status: "ATIVO", regional: "Regional 1", nRegional: "1", estado: "CEARÁ", estado2: "CE", cep: "60025-100", regiao: "NORDESTE", referencia: "CENTRO", gerente: "Luciana" },
             { uid: "l_b032", codigo: "B032", nome: "SALVADOR 3", numero: "32", inauguracao: "25/09/2026", reinauguracao: "", encerramento: "", loja: "B032-SALVADOR 3", status: "ATIVO", regional: "Regional 1", nRegional: "1", estado: "BAHIA", estado2: "BA", cep: "40140-400", regiao: "NORDESTE", referencia: "SHOPPING BARRA", gerente: "Luciana" },
-            { uid: "l_b033", codigo: "B033", nome: "RECIFE", numero: "33", inauguracao: "01/01/2030", reinauguracao: "", encerramento: "", loja: "B033-RECIFE", status: "A INAUGURAR", regional: "Regional 1", nRegional: "1", estado: "RECIFE", estado2: "PE", cep: "50110-000", regiao: "NORDESTE", referencia: "SHOPPING TACARUNA", gerente: "Luciana" },
+            { uid: "l_b033", codigo: "B033", nome: "RECIFE", numero: "33", inauguracao: "01/01/2030", reinauguracao: "", encerramento: "", loja: "B033-RECIFE", status: "A INAUGURAR", regional: "Regional 1", nRegional: "1", estado: "PERNAMBUCO", estado2: "PE", cep: "50110-000", regiao: "NORDESTE", referencia: "SHOPPING TACARUNA", gerente: "Luciana" },
             { uid: "l_b034", codigo: "B034", nome: "SALVADOR 4", numero: "34", inauguracao: "15/10/2026", reinauguracao: "", encerramento: "", loja: "B034-SALVADOR 4", status: "ATIVO", regional: "Regional 1", nRegional: "1", estado: "BAHIA", estado2: "BA", cep: "40285-600", regiao: "NORDESTE", referencia: "BONOCÔ", gerente: "Luciana" },
             { uid: "l_b035", codigo: "B035", nome: "FORTALEZA 3", numero: "35", inauguracao: "29/10/2026", reinauguracao: "", encerramento: "", loja: "B035-FORTALEZA 3", status: "ATIVO", regional: "Regional 1", nRegional: "1", estado: "CEARÁ", estado2: "CE", cep: "60355-512", regiao: "NORDESTE", referencia: "RIO MAR KENNEDY", gerente: "Luciana" },
             { uid: "l_b036", codigo: "B036", nome: "FORTALEZA 4", numero: "36", inauguracao: "11/11/2026", reinauguracao: "", encerramento: "", loja: "B036-FORTALEZA 4", status: "ATIVO", regional: "Regional 1", nRegional: "1", estado: "CEARÁ", estado2: "CE", cep: "60020-030", regiao: "NORDESTE", referencia: "CENTRO II", gerente: "Luciana" },
             { uid: "l_b037", codigo: "B037", nome: "FORTALEZA 5", numero: "37", inauguracao: "01/01/2030", reinauguracao: "", encerramento: "", loja: "B037-FORTALEZA 5", status: "A INAUGURAR", regional: "Regional 1", nRegional: "1", estado: "CEARÁ", estado2: "CE", cep: "60740-020", regiao: "NORDESTE", referencia: "PARANGABA", gerente: "Luciana" }
         ];
-        localStorage.setItem(STORAGE_LOJAS, JSON.stringify(padrao37));
+        salvarLojas(padrao37);
         return padrao37;
     }
 
@@ -2565,7 +2680,7 @@ window.initControladoriaLojasVonny = function() {
             var pEnc = parseDataBR(loja.encerramento);
             var uid = loja.uid || ('loja_' + idx);
             var uidArg = escaparAtributoJs(uid);
-            var regFiltro = extrairRegionalFiltro(loja.regional);
+            var regFiltro = extrairRegionalFiltro(loja.regional || loja.nRegional);
 
             var celulasHtml = esquema.map(function(col) {
                 var val = (loja[col.key] || '').trim();
@@ -2632,10 +2747,10 @@ window.initControladoriaLojasVonny = function() {
         setVal('vnCampoNumero', '');
         setVal('vnCampoRef', '');
         setVal('vnCampoCep', '');
-        setVal('vnCampoEstado', 'SP');
-        setVal('vnCampoEstado2', '');
-        setVal('vnCampoRegiao', 'Sudeste');
-        setVal('vnCampoRegional', 'Regional 1 (Luciana)');
+        setVal('vnCampoEstado', 'SÃO PAULO');
+        setVal('vnCampoEstado2', 'SP');
+        setVal('vnCampoRegiao', 'SUDESTE');
+        setVal('vnCampoRegional', 'Regional 2');
         setVal('vnCampoGerente', 'Anderson');
         setVal('vnCampoLoja', '');
         setVal('vnCampoStatus', 'ATIVO');
@@ -2658,10 +2773,10 @@ window.initControladoriaLojasVonny = function() {
         setVal('vnCampoNumero', loja.numero || '');
         setVal('vnCampoRef', loja.referencia || '');
         setVal('vnCampoCep', loja.cep || '');
-        setVal('vnCampoEstado', loja.estado || 'SP');
+        setVal('vnCampoEstado', loja.estado || 'SÃO PAULO');
         setVal('vnCampoEstado2', loja.estado2 || '');
-        setVal('vnCampoRegiao', loja.regiao || 'Sudeste');
-        setVal('vnCampoRegional', loja.regional || 'Regional 1 (Luciana)');
+        setVal('vnCampoRegiao', loja.regiao || 'SUDESTE');
+        setVal('vnCampoRegional', loja.regional || 'Regional 1');
         setVal('vnCampoGerente', loja.gerente || 'Sem Gerente');
         setVal('vnCampoLoja', loja.loja || '');
         setVal('vnCampoStatus', (loja.status || 'ATIVO').toUpperCase());
@@ -2683,19 +2798,26 @@ window.initControladoriaLojasVonny = function() {
         var lista = obterLojas();
         var existente = uid ? (lista.find(function(item) { return item.uid === uid; }) || {}) : {};
 
+        var cod = getVal('vnCampoCodigo');
+        var nom = getVal('vnCampoNome');
+        var lojaConcat = $('vnCampoLoja') ? getVal('vnCampoLoja') : (existente.loja || '');
+        if (!lojaConcat && cod && nom) {
+            lojaConcat = cod + '-' + nom;
+        }
+
         var nova = Object.assign({}, existente, {
             uid: uid || ('loja_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5)),
-            codigo: getVal('vnCampoCodigo'),
-            nome: getVal('vnCampoNome'),
+            codigo: cod,
+            nome: nom,
             numero: $('vnCampoNumero') ? getVal('vnCampoNumero') : (existente.numero || ''),
             referencia: $('vnCampoRef') ? getVal('vnCampoRef') : (existente.referencia || ''),
             cep: $('vnCampoCep') ? getVal('vnCampoCep') : (existente.cep || ''),
             estado: $('vnCampoEstado') ? getVal('vnCampoEstado').toUpperCase() : (existente.estado || ''),
             estado2: $('vnCampoEstado2') ? getVal('vnCampoEstado2').toUpperCase() : (existente.estado2 || ''),
-            regiao: $('vnCampoRegiao') ? getVal('vnCampoRegiao') : (existente.regiao || ''),
+            regiao: $('vnCampoRegiao') ? getVal('vnCampoRegiao').toUpperCase() : (existente.regiao || ''),
             regional: $('vnCampoRegional') ? getVal('vnCampoRegional') : (existente.regional || ''),
             gerente: $('vnCampoGerente') ? getVal('vnCampoGerente') : (existente.gerente || ''),
-            loja: $('vnCampoLoja') ? getVal('vnCampoLoja') : (existente.loja || ''),
+            loja: lojaConcat,
             status: $('vnCampoStatus') ? getVal('vnCampoStatus').toUpperCase() : (existente.status || 'ATIVO'),
             inauguracao: $('vnCampoInaug') ? getVal('vnCampoInaug') : (existente.inauguracao || ''),
             reinauguracao: $('vnCampoReinaug') ? getVal('vnCampoReinaug') : (existente.reinauguracao || ''),
@@ -2879,3 +3001,5 @@ window.initControladoriaLojasVonny = function() {
     renderizarTabelaLojas(lojasAtuais);
     W.filtrarLojasVonny();
 };
+
+/* #endregion */

@@ -311,7 +311,6 @@ window.reenviarEmailUsuarioVonny = function(idUsuario) {
 };
 
 /* #endregion */
-
 /* ==========================================================================
    #region 4. CONTAS, SESSÃO, PERMISSÕES E FORÇA DE SENHA
    ========================================================================== */
@@ -842,7 +841,6 @@ window.enviarCodigoVerificacaoEmailVonny = function() {
 };
 
 /* #endregion */
-
 /* ==========================================================================
    #region 6. AUTENTICAÇÃO, LOGIN, LOGOUT E TROCA OBRIGATÓRIA DE SENHA
    ========================================================================== */
@@ -1099,7 +1097,6 @@ window.sairLoginVonny = function() {
 };
 
 /* #endregion */
-
 /* ==========================================================================
    #region 7. GERENCIAMENTO DE USUÁRIOS (ADMINISTRATIVO)
    ========================================================================== */
@@ -1710,7 +1707,6 @@ window.limparHistoricoVonny = function() {
 };
 
 /* #endregion */
-
 /* ==========================================================================
    #region 9. BACKUP E PONTOS DE SALVAMENTO (SNAPSHOTS)
    ========================================================================== */
@@ -2240,9 +2236,12 @@ function loadModule(moduleName, event) {
     buscarHtmlComFallback(caminhos)
         .then(html => {
             document.getElementById('app-container').innerHTML = html;
+            
+            // GARANTE A INICIALIZAÇÃO CORRETA DA TABELA DE LOJAS E FILTROS AO ABRIR O PAINEL DE UNIDADES
             if (moduleName === 'controladoria-unidades' && typeof window.initControladoriaLojasVonny === 'function') {
                 window.initControladoriaLojasVonny();
             }
+
             if (moduleName === 'administrativo') {
                 if (typeof window.renderizarPontosSalvamentoVonny === 'function') {
                     window.renderizarPontosSalvamentoVonny();
@@ -2993,7 +2992,7 @@ window.initControladoriaLojasVonny = function() {
         var eTipo = $('filtroTipoData');
         var eModo = $('filtroModoAno');
         if (eTipo) eTipo.value = 'inauguracao';
-        if (eModo) eModo.value = 'exato';
+        if (eModo) eModo.value, 'exato';
         W.filtrarLojasVonny();
     };
 

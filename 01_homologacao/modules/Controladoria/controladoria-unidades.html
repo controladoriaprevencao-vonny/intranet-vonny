@@ -172,7 +172,7 @@
 </div>
 
 <script>
-if (typeof window.dadosOficiaisPlanilha === 'undefined') {
+(function() {
     window.dadosOficiaisPlanilha = [
         { nLoja: "B001", local: "ARICANDUVA", numero: "01", inauguracao: "30/10/2019", reinauguracao: "", dataEncerramento: "", loja: "B001-ARICANDUVA", status: "ATIVO", nRegional: "2", estado: "SÃO PAULO", estado2: "SP", cep: "03490-000", regiao: "SUDESTE", referencia: "VILA CALIFÓRNIA" },
         { nLoja: "B002", local: "SÃO JOSÉ DOS CAMPOS", numero: "02", inauguracao: "30/07/2020", reinauguracao: "", dataEncerramento: "", loja: "B002-SÃO JOSÉ DOS CAMPOS", status: "ATIVO", nRegional: "2", estado: "SÃO PAULO", estado2: "SP", cep: "12237-823", regiao: "SUDESTE", referencia: "PALMEIRAS DE SÃO JOSÉ" },
@@ -211,104 +211,107 @@ if (typeof window.dadosOficiaisPlanilha === 'undefined') {
         { nLoja: "B034", local: "SALVADOR 4", numero: "34", inauguracao: "15/10/2026", reinauguracao: "", dataEncerramento: "", loja: "B034-SALVADOR 4", status: "ATIVO", nRegional: "1", estado: "BAHIA", estado2: "BA", cep: "40285-600", regiao: "NORDESTE", referencia: "BONOCÔ" },
         { nLoja: "B035", local: "FORTALEZA 3", numero: "35", inauguracao: "29/10/2026", reinauguracao: "", dataEncerramento: "", loja: "B035-FORTALEZA 3", status: "ATIVO", nRegional: "1", estado: "CEARÁ", estado2: "CE", cep: "60355-512", regiao: "NORDESTE", referencia: "RIO MAR KENNEDY" },
         { nLoja: "B036", local: "FORTALEZA 4", numero: "36", inauguracao: "11/11/2026", reinauguracao: "", dataEncerramento: "", loja: "B036-FORTALEZA 4", status: "ATIVO", nRegional: "1", estado: "CEARÁ", estado2: "CE", cep: "60020-030", regiao: "NORDESTE", referencia: "CENTRO II" },
-        { nLoja: "B037", local: "FORTALEZA 5", numero: "37", inauguracao: "01/01/2030", reinauguracao: "", dataEncerramento: "", loja: "B037-FORTALEZA 5", status: "A INAUGURAR", nRegional: "1", estado: "CEARÁ", estado2: "CE", cep: "60740-020", regiao: "NORDESTE", referencia: "PARANGABA" }
-    ];
-}
+        { nLoja: "B037", local: "FORTALEZA 5", numero: "37", inauguracao: "01/01/2030", reinauguracao: "", dataEncerramento: "", loja: "B037-FORTALEZA 5", status: "A INAUGURAR", nRegional: "1", estado: "CEARÁ", estado2: "CE", cep: "60740-020", regiao: "NORDESTE", referencia: "PARANGABA" ]
+    };
 
-window.renderizarTabelaOficial = function(lista) {
-    var tbody = document.getElementById('vnCorpoTabelaOficial');
-    var contador = document.getElementById('vnContador');
-    var kpiFiltrado = document.getElementById('kpiTotalFiltrado');
-    var kpiAtivas = document.getElementById('kpiAtivas');
-    var kpiEncerradas = document.getElementById('kpiEncerradas');
-    var kpiAInaugurar = document.getElementById('kpiAInaugurar');
+    window.renderizarTabelaOficial = function(lista) {
+        var tbody = document.getElementById('vnCorpoTabelaOficial');
+        var contador = document.getElementById('vnContador');
+        var kpiFiltrado = document.getElementById('kpiTotalFiltrado');
+        var kpiAtivas = document.getElementById('kpiAtivas');
+        var kpiEncerradas = document.getElementById('kpiEncerradas');
+        var kpiAInaugurar = document.getElementById('kpiAInaugurar');
 
-    if (!tbody) return;
+        if (!tbody) return;
 
-    if (contador) contador.textContent = lista.length;
-    if (kpiFiltrado) kpiFiltrado.textContent = lista.length;
+        if (contador) contador.textContent = lista.length;
+        if (kpiFiltrado) kpiFiltrado.textContent = lista.length;
 
-    var ativas = 0, encerradas = 0, aInaugurar = 0;
-    lista.forEach(function(l) {
-        var st = String(l.status || '').toUpperCase();
-        if (st === 'ATIVO') ativas++;
-        else if (st === 'ENCERRADA') encerradas++;
-        else if (st === 'A INAUGURAR') aInaugurar++;
-    });
+        var ativas = 0, encerradas = 0, aInaugurar = 0;
+        lista.forEach(function(l) {
+            var st = String(l.status || '').toUpperCase();
+            if (st === 'ATIVO') ativas++;
+            else if (st === 'ENCERRADA') encerradas++;
+            else if (st === 'A INAUGURAR') aInaugurar++;
+        });
 
-    if (kpiAtivas) kpiAtivas.textContent = ativas;
-    if (kpiEncerradas) kpiEncerradas.textContent = encerradas;
-    if (kpiAInaugurar) kpiAInaugurar.textContent = aInaugurar;
+        if (kpiAtivas) kpiAtivas.textContent = ativas;
+        if (kpiEncerradas) kpiEncerradas.textContent = encerradas;
+        if (kpiAInaugurar) kpiAInaugurar.textContent = aInaugurar;
 
-    if (!lista.length) {
-        tbody.innerHTML = '<tr><td colspan="14" style="padding:16px;text-align:center;opacity:0.7;">Nenhuma unidade encontrada nos filtros.</td></tr>';
-        return;
-    }
+        if (!lista.length) {
+            tbody.innerHTML = '<tr><td colspan="14" style="padding:16px;text-align:center;opacity:0.7;">Nenhuma unidade encontrada nos filtros.</td></tr>';
+            return;
+        }
 
-    tbody.innerHTML = lista.map(function(l) {
-        var st = String(l.status || '').toUpperCase();
-        var stCls = st === 'ATIVO' ? 'ok' : (st === 'ENCERRADA' ? 'enc' : 'ina');
-        
-        var reInaugHtml = l.reinauguracao ? '<span class="vb ok" style="padding:2px 6px;">' + l.reinauguracao + '</span>' : '—';
-        var encHtml = l.dataEncerramento ? '<span class="vb enc" style="padding:2px 6px;">' + l.dataEncerramento + '</span>' : '—';
-        var inaHtml = l.inauguracao === '01/01/2030' ? '<span class="vb ina" style="padding:2px 6px;">' + l.inauguracao + '</span>' : l.inauguracao;
+        tbody.innerHTML = lista.map(function(l) {
+            var st = String(l.status || '').toUpperCase();
+            var stCls = st === 'ATIVO' ? 'ok' : (st === 'ENCERRADA' ? 'enc' : 'ina');
+            
+            var reInaugHtml = l.reinauguracao ? '<span class="vb ok" style="padding:2px 6px;">' + l.reinauguracao + '</span>' : '—';
+            var encHtml = l.dataEncerramento ? '<span class="vb enc" style="padding:2px 6px;">' + l.dataEncerramento + '</span>' : '—';
+            var inaHtml = l.inauguracao === '01/01/2030' ? '<span class="vb ina" style="padding:2px 6px;">' + l.inauguracao + '</span>' : l.inauguracao;
 
-        return '<tr>' +
-            '<td class="cod">' + (l.nLoja || '') + '</td>' +
-            '<td class="nome">' + (l.local || '') + '</td>' +
-            '<td class="dim">' + (l.numero || '') + '</td>' +
-            '<td class="dim">' + inaHtml + '</td>' +
-            '<td class="dim">' + reInaugHtml + '</td>' +
-            '<td class="dim">' + encHtml + '</td>' +
-            '<td style="font-weight:500;">' + (l.loja || '') + '</td>' +
-            '<td><span class="vb ' + stCls + '">' + (l.status || '') + '</span></td>' +
-            '<td class="dim" style="text-align:center;">' + (l.nRegional || '') + '</td>' +
-            '<td class="dim">' + (l.estado || '') + '</td>' +
-            '<td class="uf">' + (l.estado2 || '') + '</td>' +
-            '<td class="dim">' + (l.cep || '—') + '</td>' +
-            '<td class="dim">' + (l.regiao || '') + '</td>' +
-            '<td class="dim">' + (l.referencia || '') + '</td>' +
-        '</tr>';
-    }).join('');
-};
+            return '<tr>' +
+                '<td class="cod">' + (l.nLoja || '') + '</td>' +
+                '<td class="nome">' + (l.local || '') + '</td>' +
+                '<td class="dim">' + (l.numero || '') + '</td>' +
+                '<td class="dim">' + inaHtml + '</td>' +
+                '<td class="dim">' + reInaugHtml + '</td>' +
+                '<td class="dim">' + encHtml + '</td>' +
+                '<td style="font-weight:500;">' + (l.loja || '') + '</td>' +
+                '<td><span class="vb ' + stCls + '">' + (l.status || '') + '</span></td>' +
+                '<td class="dim" style="text-align:center;">' + (l.nRegional || '') + '</td>' +
+                '<td class="dim">' + (l.estado || '') + '</td>' +
+                '<td class="uf">' + (l.estado2 || '') + '</td>' +
+                '<td class="dim">' + (l.cep || '—') + '</td>' +
+                '<td class="dim">' + (l.regiao || '') + '</td>' +
+                '<td class="dim">' + (l.referencia || '') + '</td>' +
+            '</tr>';
+        }).join('');
+    };
 
-window.filtrarLojasVonnyCustom = function() {
-    var busca = (document.getElementById('filtroBusca').value || '').toLowerCase();
-    var status = document.getElementById('filtroStatus').value;
-    var regional = document.getElementById('filtroRegional').value;
-    var estado = document.getElementById('filtroEstado').value;
-    var regiao = document.getElementById('filtroRegiao').value;
+    window.filtrarLojasVonnyCustom = function() {
+        var busca = (document.getElementById('filtroBusca').value || '').toLowerCase();
+        var status = document.getElementById('filtroStatus').value;
+        var regional = document.getElementById('filtroRegional').value;
+        var estado = document.getElementById('filtroEstado').value;
+        var regiao = document.getElementById('filtroRegiao').value;
 
-    var filtradas = window.dadosOficiaisPlanilha.filter(function(l) {
-        var matchBusca = !busca || 
-            (l.nLoja && l.nLoja.toLowerCase().indexOf(busca) !== -1) ||
-            (l.local && l.local.toLowerCase().indexOf(busca) !== -1) ||
-            (l.loja && l.loja.toLowerCase().indexOf(busca) !== -1) ||
-            (l.cep && l.cep.toLowerCase().indexOf(busca) !== -1) ||
-            (l.referencia && l.referencia.toLowerCase().indexOf(busca) !== -1);
+        var filtradas = window.dadosOficiaisPlanilha.filter(function(l) {
+            var matchBusca = !busca || 
+                (l.nLoja && l.nLoja.toLowerCase().indexOf(busca) !== -1) ||
+                (l.local && l.local.toLowerCase().indexOf(busca) !== -1) ||
+                (l.loja && l.loja.toLowerCase().indexOf(busca) !== -1) ||
+                (l.cep && l.cep.toLowerCase().indexOf(busca) !== -1) ||
+                (l.referencia && l.referencia.toLowerCase().indexOf(busca) !== -1);
 
-        var matchStatus = !status || l.status === status;
-        var matchRegional = !regional || l.nRegional === regional;
-        var matchEstado = !estado || l.estado === estado;
-        var matchRegiao = !regiao || l.regiao === regiao;
+            var matchStatus = !status || l.status === status;
+            var matchRegional = !regional || l.nRegional === regional;
+            var matchEstado = !estado || l.estado === estado;
+            var matchRegiao = !regiao || l.regiao === regiao;
 
-        return matchBusca && matchStatus && matchRegional && matchEstado && matchRegiao;
-    });
+            return matchBusca && matchStatus && matchRegional && matchEstado && matchRegiao;
+        });
 
-    window.renderizarTabelaOficial(filtradas);
-};
+        window.renderizarTabelaOficial(filtradas);
+    };
 
-window.limparFiltrosLojasVonnyCustom = function() {
-    document.getElementById('filtroBusca').value = '';
-    document.getElementById('filtroStatus').value = '';
-    document.getElementById('filtroRegional').value = '';
-    document.getElementById('filtroEstado').value = '';
-    document.getElementById('filtroRegiao').value = '';
-    window.renderizarTabelaOficial(window.dadosOficiaisPlanilha);
-};
+    window.limparFiltrosLojasVonnyCustom = function() {
+        document.getElementById('filtroBusca').value = '';
+        document.getElementById('filtroStatus').value = '';
+        document.getElementById('filtroRegional').value = '';
+        document.getElementById('filtroEstado').value = '';
+        document.getElementById('filtroRegiao').value = '';
+        window.renderizarTabelaOficial(window.dadosOficiaisPlanilha);
+    };
 
-// Execução imediata e robusta
-setTimeout(function() {
-    window.renderizarTabelaOficial(window.dadosOficiaisPlanilha);
-}, 100);
+    // Execução imediata em múltiplos tempos para garantir que a tabela seja populada
+    setTimeout(function() {
+        window.renderizarTabelaOficial(window.dadosOficiaisPlanilha);
+    }, 10);
+    setTimeout(function() {
+        window.renderizarTabelaOficial(window.dadosOficiaisPlanilha);
+    }, 150);
+})();
 </script>

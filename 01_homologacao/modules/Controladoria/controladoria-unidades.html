@@ -217,10 +217,26 @@ function renderizarTabelaOficial(lista) {
     var tbody = document.getElementById('vnCorpoTabelaOficial');
     var contador = document.getElementById('vnContador');
     var kpiFiltrado = document.getElementById('kpiTotalFiltrado');
+    var kpiAtivas = document.getElementById('kpiAtivas');
+    var kpiEncerradas = document.getElementById('kpiEncerradas');
+    var kpiAInaugurar = document.getElementById('kpiAInaugurar');
+
     if (!tbody) return;
 
     if (contador) contador.textContent = lista.length;
     if (kpiFiltrado) kpiFiltrado.textContent = lista.length;
+
+    var ativas = 0, encerradas = 0, aInaugurar = 0;
+    lista.forEach(function(l) {
+        var st = String(l.status || '').toUpperCase();
+        if (st === 'ATIVO') ativas++;
+        else if (st === 'ENCERRADA') encerradas++;
+        else if (st === 'A INAUGURAR') aInaugurar++;
+    });
+
+    if (kpiAtivas) kpiAtivas.textContent = ativas;
+    if (kpiEncerradas) kpiEncerradas.textContent = encerradas;
+    if (kpiAInaugurar) kpiAInaugurar.textContent = aInaugurar;
 
     if (!lista.length) {
         tbody.innerHTML = '<tr><td colspan="14" style="padding:16px;text-align:center;opacity:0.7;">Nenhuma unidade encontrada nos filtros.</td></tr>';
@@ -289,6 +305,6 @@ function limparFiltrosLojasVonnyCustom() {
     renderizarTabelaOficial(dadosOficiaisPlanilha);
 }
 
-// Inicializar
+// Inicializar imediatamente ao carregar o módulo
 renderizarTabelaOficial(dadosOficiaisPlanilha);
 </script>

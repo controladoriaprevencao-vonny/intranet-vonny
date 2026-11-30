@@ -1,49 +1,54 @@
-<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
-    <div class="section-title" style="margin-bottom:0;border-bottom:none;padding-bottom:0;">
-        <i class="fa-solid fa-shield-halved"></i> Controladoria / Prevenção de Perdas
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+    <div class="section-title" style="margin-bottom: 0; border-bottom: none; padding-bottom: 0;">
+        <i class="fa-solid fa-shield-halved"></i> Controladoria / Prevenção de Perdas / Inventários
     </div>
     <button type="button" class="btn-voltar" onclick="loadModule('inicio', event)">
         <i class="fa-solid fa-house"></i> Página Inicial
     </button>
 </div>
-<div style="border-bottom:2px solid var(--pink-light);margin-bottom:16px;"></div>
+<div style="border-bottom: 2px solid var(--pink-light); margin-bottom: 16px;"></div>
 
 <div class="breadcrumb">
-    <i class="fa-solid fa-folder-tree"></i> Caminho: <span>Início</span> &gt; <span>Controladoria</span>
+    <i class="fa-solid fa-folder-tree"></i> Caminho: <span>Controladoria</span>
 </div>
 
-<p style="font-size:14px;color:var(--text-dark);opacity:0.85;margin-bottom:20px;">
-    Selecione a ferramenta ou painel executivo que deseja acessar:
+<p style="margin-bottom: 20px; font-size: 14px; opacity: 0.9;">
+    Selecione a ferramenta ou painel que deseja acessar neste departamento:
 </p>
 
+<!-- Grid de Cards de Acesso -->
 <div class="grid-cards">
-    <div class="card">
+    
+    <!-- CARD 1: AGENDA -->
+    <div class="card" style="cursor: pointer;" onclick="loadModule('controladoria-agenda', event)">
         <div>
             <div class="card-header">
                 <span class="card-title">Agenda Controladoria - Prevenção</span>
-                <span class="card-badge">Oficial</span>
+                <span class="card-badge">Cronograma</span>
             </div>
-            <p class="card-desc">
-                Planilha centralizada de controle de compromissos, inventários e datas.
-            </p>
+            <p class="card-desc">Acompanhe a agenda unificada de inventários, visitas e ações preventivas nas unidades.</p>
         </div>
-        <button type="button" class="btn-action" onclick="abrirAgendaControladoria()">
-            <i class="fa-solid fa-eye"></i> Visualizar Agenda
-        </button>
+        <div style="margin-top: 16px;">
+            <button type="button" class="btn-action">
+                <i class="fa-solid fa-calendar-check"></i> Abrir Agenda
+            </button>
+        </div>
     </div>
 
-    <div class="card">
+    <!-- CARD 2: PAINEL GERAL DE UNIDADES -->
+    <div class="card" style="cursor: pointer;" onclick="loadModule('controladoria-unidades', event)">
         <div>
             <div class="card-header">
                 <span class="card-title">Painel Geral de Unidades &amp; Redes</span>
-                <span class="card-badge" style="background:rgba(16,185,129,0.18);color:#10B981;">Dashboard</span>
+                <span class="card-badge">37 Unidades</span>
             </div>
-            <p class="card-desc">
-                Painel executivo com listagem completa de unidades, status, regionais e gerentes.
-            </p>
+            <p class="card-desc">Visualize o painel completo com o status, dados oficiais, filtros dinâmicos e histórico das lojas.</p>
         </div>
-        <button type="button" class="btn-action" onclick="abrirPainelLojas()">
-            <i class="fa-solid fa-chart-pie"></i> Visualizar Painel
-        </button>
+        <div style="margin-top: 16px;">
+            <button type="button" class="btn-action">
+                <i class="fa-solid fa-building-user"></i> Abrir Painel de Unidades
+            </button>
+        </div>
     </div>
+
 </div>

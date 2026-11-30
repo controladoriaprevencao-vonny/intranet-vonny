@@ -1,3 +1,49 @@
+// 1. Inicializa o Supabase com as suas credenciais reais
+const SUPABASE_URL = 'https://ugtfkulvalxmnxfwcoxk.supabase.co'; // Sua URL do projeto
+const SUPABASE_ANON_KEY = 'sb_publishable_ZrcdM_MqA7aaBAPRiWLfxg_gl1kuVAR';            // Sua Publishable Key longa
+
+// Cria o cliente global do Supabase para o site usar
+const _supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+
+// 2. Substitua a sua função de autenticação/login antiga por esta:
+async function fazerLoginNoSistema(emailDigitado, senhaDigitada) {
+    try {
+        // Consulta o banco de dados seguro do Supabase na tabela 'intranet_usuarios'
+        let { data: usuario, error } = await _supabase
+            .from('intranet_usuarios')
+            .select('*')
+            .eq('email', emailDigitado)
+            .eq('senha', senhaDigitada)
+            .single();
+
+        if (error || !usuario) {
+            alert('E-mail ou senha inválidos!');
+            return false;
+        }
+
+        if (usuario.status !== 'ATIVO') {
+            alert('Este usuário está inativo.');
+            return false;
+        }
+
+        // Se o login estiver correto, guarda os dados do usuário logado na sessão do navegador
+        sessionStorage.setItem('vn_usuario_logado', JSON.stringify(usuario));
+        
+        console.log('Login realizado com sucesso:', usuario.nome);
+        
+        // Chame aqui a função que esconde a tela de login e abre o painel principal da sua Intranet
+        // Exemplo: mostrarPainelPrincipal();
+
+    } catch (err) {
+        console.error('Erro de conexão com o Supabase:', err);
+        alert('Erro ao tentar conectar com o banco de dados.');
+    }
+}
+
+
+
+
 /* ==========================================================================
    #region 1. CONFIGURAÇÕES GLOBAIS E CONSTANTES
    ========================================================================== */

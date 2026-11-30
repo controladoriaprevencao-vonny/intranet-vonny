@@ -206,7 +206,7 @@ var dadosOficiaisPlanilha = [
     { nLoja: "B030", local: "AV PAULISTA", numero: "30", inauguracao: "18/06/2026", reinauguracao: "", dataEncerramento: "", loja: "B030-AV PAULISTA", status: "ATIVO", nRegional: "2", estado: "SÃO PAULO", estado2: "SP", cep: "01311-200", regiao: "SUDESTE", referencia: "AV. PAULISTA" },
     { nLoja: "B031", local: "FORTALEZA 2", numero: "31", inauguracao: "11/06/2026", reinauguracao: "", dataEncerramento: "", loja: "B031-FORTALEZA 2", status: "ATIVO", nRegional: "1", estado: "CEARÁ", estado2: "CE", cep: "60025-100", regiao: "NORDESTE", referencia: "CENTRO" },
     { nLoja: "B032", local: "SALVADOR 3", numero: "32", inauguracao: "25/09/2026", reinauguracao: "", dataEncerramento: "", loja: "B032-SALVADOR 3", status: "ATIVO", nRegional: "1", estado: "BAHIA", estado2: "BA", cep: "40140-400", regiao: "NORDESTE", referencia: "SHOPPING BARRA" },
-    { nLoja: "B033", local: "RECIFE", numero: "33", inauguracao: "01/01/2030", reinauguracao: "", dataEncerramento: "", loja: "B033-RECIFE", status: "A INAUGURAR", nRegional: "1", estado: "RECIFE", estado2: "PE", cep: "50110-000", regiao: "NORDESTE", referencia: "SHOPPING TACARUNA" },
+    { nLoja: "B033", local: "RECIFE", numero: "33", inauguracao: "01/01/2030", reinauguracao: "", dataEncerrameto: "", loja: "B033-RECIFE", status: "A INAUGURAR", nRegional: "1", estado: "RECIFE", estado2: "PE", cep: "50110-000", regiao: "NORDESTE", referencia: "SHOPPING TACARUNA" },
     { nLoja: "B034", local: "SALVADOR 4", numero: "34", inauguracao: "15/10/2026", reinauguracao: "", dataEncerramento: "", loja: "B034-SALVADOR 4", status: "ATIVO", nRegional: "1", estado: "BAHIA", estado2: "BA", cep: "40285-600", regiao: "NORDESTE", referencia: "BONOCÔ" },
     { nLoja: "B035", local: "FORTALEZA 3", numero: "35", inauguracao: "29/10/2026", reinauguracao: "", dataEncerramento: "", loja: "B035-FORTALEZA 3", status: "ATIVO", nRegional: "1", estado: "CEARÁ", estado2: "CE", cep: "60355-512", regiao: "NORDESTE", referencia: "RIO MAR KENNEDY" },
     { nLoja: "B036", local: "FORTALEZA 4", numero: "36", inauguracao: "11/11/2026", reinauguracao: "", dataEncerramento: "", loja: "B036-FORTALEZA 4", status: "ATIVO", nRegional: "1", estado: "CEARÁ", estado2: "CE", cep: "60020-030", regiao: "NORDESTE", referencia: "CENTRO II" },
@@ -252,20 +252,20 @@ function renderizarTabelaOficial(lista) {
         var inaHtml = l.inauguracao === '01/01/2030' ? '<span style="background:rgba(245,158,11,0.2);color:#F59E0B;padding:2px 6px;border-radius:4px;font-weight:600;">' + l.inauguracao + '</span>' : l.inauguracao;
 
         return '<tr>' +
-            '<td class="cod">' + l.nLoja + '</td>' +
-            '<td class="nome">' + l.local + '</td>' +
-            '<td class="dim">' + l.numero + '</td>' +
+            '<td class="cod">' + (l.nLoja || '') + '</td>' +
+            '<td class="nome">' + (l.local || '') + '</td>' +
+            '<td class="dim">' + (l.numero || '') + '</td>' +
             '<td class="dim">' + inaHtml + '</td>' +
             '<td class="dim">' + reInaugHtml + '</td>' +
             '<td class="dim">' + encHtml + '</td>' +
-            '<td style="font-weight:500;">' + l.loja + '</td>' +
-            '<td><span class="vb ' + stCls + '">' + l.status + '</span></td>' +
-            '<td class="dim" style="text-align:center;">' + l.nRegional + '</td>' +
-            '<td class="dim">' + l.estado + '</td>' +
-            '<td class="uf">' + l.estado2 + '</td>' +
+            '<td style="font-weight:500;">' + (l.loja || '') + '</td>' +
+            '<td><span class="vb ' + stCls + '">' + (l.status || '') + '</span></td>' +
+            '<td class="dim" style="text-align:center;">' + (l.nRegional || '') + '</td>' +
+            '<td class="dim">' + (l.estado || '') + '</td>' +
+            '<td class="uf">' + (l.estado2 || '') + '</td>' +
             '<td class="dim">' + (l.cep || '—') + '</td>' +
-            '<td class="dim">' + l.regiao + '</td>' +
-            '<td class="dim">' + l.referencia + '</td>' +
+            '<td class="dim">' + (l.regiao || '') + '</td>' +
+            '<td class="dim">' + (l.referencia || '') + '</td>' +
         '</tr>';
     }).join('');
 }
@@ -279,11 +279,11 @@ function filtrarLojasVonnyCustom() {
 
     var filtradas = dadosOficiaisPlanilha.filter(function(l) {
         var matchBusca = !busca || 
-            l.nLoja.toLowerCase().indexOf(busca) !== -1 ||
-            l.local.toLowerCase().indexOf(busca) !== -1 ||
-            l.loja.toLowerCase().indexOf(busca) !== -1 ||
-            l.cep.toLowerCase().indexOf(busca) !== -1 ||
-            l.referencia.toLowerCase().indexOf(busca) !== -1;
+            (l.nLoja && l.nLoja.toLowerCase().indexOf(busca) !== -1) ||
+            (l.local && l.local.toLowerCase().indexOf(busca) !== -1) ||
+            (l.loja && l.loja.toLowerCase().indexOf(busca) !== -1) ||
+            (l.cep && l.cep.toLowerCase().indexOf(busca) !== -1) ||
+            (l.referencia && l.referencia.toLowerCase().indexOf(busca) !== -1);
 
         var matchStatus = !status || l.status === status;
         var matchRegional = !regional || l.nRegional === regional;
@@ -305,6 +305,12 @@ function limparFiltrosLojasVonnyCustom() {
     renderizarTabelaOficial(dadosOficiaisPlanilha);
 }
 
-// Inicializar imediatamente ao carregar o módulo
-renderizarTabelaOficial(dadosOficiaisPlanilha);
+// Forçar a execução imediata e também após o carregamento do DOM
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function() {
+        renderizarTabelaOficial(dadosOficiaisPlanilha);
+    });
+} else {
+    renderizarTabelaOficial(dadosOficiaisPlanilha);
+}
 </script>

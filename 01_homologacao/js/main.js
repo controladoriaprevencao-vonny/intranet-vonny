@@ -311,6 +311,7 @@ window.reenviarEmailUsuarioVonny = function(idUsuario) {
 };
 
 /* #endregion */
+
 /* ==========================================================================
    #region 4. CONTAS, SESSÃO, PERMISSÕES E FORÇA DE SENHA
    ========================================================================== */
@@ -841,6 +842,7 @@ window.enviarCodigoVerificacaoEmailVonny = function() {
 };
 
 /* #endregion */
+
 /* ==========================================================================
    #region 6. AUTENTICAÇÃO, LOGIN, LOGOUT E TROCA OBRIGATÓRIA DE SENHA
    ========================================================================== */
@@ -1097,6 +1099,7 @@ window.sairLoginVonny = function() {
 };
 
 /* #endregion */
+
 /* ==========================================================================
    #region 7. GERENCIAMENTO DE USUÁRIOS (ADMINISTRATIVO)
    ========================================================================== */
@@ -1707,6 +1710,7 @@ window.limparHistoricoVonny = function() {
 };
 
 /* #endregion */
+
 /* ==========================================================================
    #region 9. BACKUP E PONTOS DE SALVAMENTO (SNAPSHOTS)
    ========================================================================== */
@@ -2237,7 +2241,6 @@ function loadModule(moduleName, event) {
         .then(html => {
             document.getElementById('app-container').innerHTML = html;
             
-            // GARANTE A INICIALIZAÇÃO CORRETA DA TABELA DE LOJAS E FILTROS AO ABRIR O PAINEL DE UNIDADES
             if (moduleName === 'controladoria-unidades' && typeof window.initControladoriaLojasVonny === 'function') {
                 window.initControladoriaLojasVonny();
             }
@@ -2579,7 +2582,7 @@ window.initControladoriaLojasVonny = function() {
                 regional: tr.getAttribute('data-regional-full') || tr.getAttribute('data-regional') || '',
                 gerente: tr.getAttribute('data-gerente') || '',
                 estado: tr.getAttribute('data-estado') || '',
-                estado2: '',
+                estado2: tr.getAttribute('data-estado2') || '',
                 cep: '',
                 regiao: tr.getAttribute('data-regiao') || '',
                 referencia: ''
@@ -2712,7 +2715,7 @@ window.initControladoriaLojasVonny = function() {
                 '</td>';
             }
 
-            return '<tr data-uid="' + escaparHtmlEmail(uid) + '" data-status="' + escaparHtmlEmail(stUpper) + '" data-regiao="' + escaparHtmlEmail(loja.regiao) + '" data-regional="' + escaparHtmlEmail(regFiltro) + '" data-gerente="' + escaparHtmlEmail(loja.gerente) + '" data-estado="' + escaparHtmlEmail(loja.estado) + '" data-inaug-ano="' + escaparHtmlEmail(pInaug.ano) + '" data-inaug-mes="' + escaparHtmlEmail(pInaug.mes) + '" data-enc-ano="' + escaparHtmlEmail(pEnc.ano) + '" data-enc-mes="' + escaparHtmlEmail(pEnc.mes) + '">' +
+            return '<tr data-uid="' + escaparHtmlEmail(uid) + '" data-status="' + escaparHtmlEmail(stUpper) + '" data-regiao="' + escaparHtmlEmail(loja.regiao) + '" data-regional="' + escaparHtmlEmail(regFiltro) + '" data-gerente="' + escaparHtmlEmail(loja.gerente) + '" data-estado="' + escaparHtmlEmail(loja.estado) + '" data-estado2="' + escaparHtmlEmail(loja.estado2) + '" data-inaug-ano="' + escaparHtmlEmail(pInaug.ano) + '" data-inaug-mes="' + escaparHtmlEmail(pInaug.mes) + '" data-enc-ano="' + escaparHtmlEmail(pEnc.ano) + '" data-enc-mes="' + escaparHtmlEmail(pEnc.mes) + '">' +
                 celulasHtml +
             '</tr>';
         }).join('');
@@ -2939,13 +2942,17 @@ window.initControladoriaLojasVonny = function() {
                 }
             }
 
+            var estadoLinha = a('data-estado');
+            var estado2Linha = a('data-estado2');
+            var okEstado = !u || (estadoLinha === u || estado2Linha === u);
+
             var testes = [
                 (!t || tr.textContent.toLowerCase().indexOf(t) !== -1),
                 (!s || a('data-status') === s),
                 (!r || a('data-regional') === r),
                 (!rm || a('data-regiao') === rm),
                 (!g || a('data-gerente') === g),
-                (!u || a('data-estado') === u),
+                okEstado,
                 okData
             ];
             var ok = testes.indexOf(false) === -1;
@@ -2992,13 +2999,281 @@ window.initControladoriaLojasVonny = function() {
         var eTipo = $('filtroTipoData');
         var eModo = $('filtroModoAno');
         if (eTipo) eTipo.value = 'inauguracao';
-        if (eModo) eModo.value, 'exato';
+        if (eModo) eModo.value = 'exato';
         W.filtrarLojasVonny();
     };
 
     var lojasAtuais = obterLojas();
     renderizarTabelaLojas(lojasAtuais);
+
+    // Vincula automaticamente os eventos de escuta aos filtros para garantir funcionamento pleno
+    ['filtroBusca', 'filtroStatus', 'filtroRegional', 'filtroRegiao', 'filtroGerente', 'filtroEstado', 'filtroTipoData', 'filtroModoAno', 'filtroAno', 'filtroMes'].forEach(function(id) {
+        var el = $(id);
+        if (el && !el._vnListenerAttached) {
+            el._vnListenerAttached = true;
+            el.addEventListener('input', W.filtrarLojasVonny);
+            el.addEventListener('change', W.filtrarLojasVonny);
+        }
+    });
+
     W.filtrarLojasVonny();
 };
 
 /* #endregion */
+
+/* ==========================================================================
+   #region 13. NAVEGAÇÃO PRINCIPAL, CARREGAMENTO DE MÓDULOS E TEMA (RESTANTE DO ARQUIVO)
+   ========================================================================== */
+
+function buscarHtmlComFallback(caminhos, idx) {
+    idx = idx || 0;
+    if (idx >= caminhos.length) {
+        return Promise.reject(new Error('Módulo não encontrado'));
+    }
+    return fetch(caminhos[idx] + '?v=' + Date.now()).then(function(response) {
+        if (!response.ok) return buscarHtmlComFallback(caminhos, idx + 1);
+        return response.text().then(function(texto) {
+            var limpo = (texto || '').trim();
+            if (/<!doctype\s+html/i.test(limpo) || /<html[\s>]/i.test(limpo) || /<aside[\s>]/i.test(limpo)) {
+                return buscarHtmlComFallback(caminhos, idx + 1);
+            }
+            return texto;
+        });
+    });
+}
+
+function loadModule(moduleName, event) {
+    if (event) event.preventDefault();
+
+    if (typeof window.estaAutenticadoVonny === 'function' && !window.estaAutenticadoVonny()) {
+        window.atualizarInterfaceSessaoVonny();
+        return;
+    }
+
+    if (typeof window.precisaTrocarSenhaVonny === 'function' && window.precisaTrocarSenhaVonny()) {
+        window.atualizarInterfaceSessaoVonny();
+        return;
+    }
+
+    window.atualizarInterfaceSessaoVonny();
+
+    if (!window.usuarioTemVisaoVonny(moduleName)) {
+        var permitida = window.obterPrimeiraVisaoLiberadaVonny();
+        if (permitida && permitida !== moduleName) {
+            loadModule(permitida);
+            return;
+        }
+        document.getElementById('header-title').innerText = 'Acesso Restrito';
+        document.getElementById('app-container').innerHTML = `
+            <div class="section-title"><i class="fa-solid fa-lock"></i> Visão Não Liberada</div>
+            <p style="opacity: 0.8; font-size: 14px;">Seu usuário não tem permissão para visualizar este módulo.</p>
+        `;
+        return;
+    }
+
+    document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
+    const navKey = moduleName.startsWith('controladoria') ? 'controladoria' : moduleName;
+    const activeNav = document.getElementById('nav-' + navKey);
+    if (activeNav) activeNav.classList.add('active');
+
+    document.getElementById('header-title').innerText = titles[moduleName] || titles[navKey] || 'Intranet Corporativa';
+
+    if (moduleName === 'historico') {
+        document.getElementById('app-container').innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+                <div class="section-title" style="margin-bottom:0;border-bottom:none;padding-bottom:0;">
+                    <i class="fa-solid fa-clock-rotate-left"></i> Histórico de Acessos e Movimentações
+                </div>
+                <button type="button" class="btn-voltar" onclick="loadModule('inicio', event)">
+                    <i class="fa-solid fa-house"></i> Página Inicial
+                </button>
+            </div>
+            <div style="border-bottom:2px solid var(--pink-light);margin-bottom:16px;"></div>
+            <div style="background:var(--bg-card);border:1px solid var(--border-color);border-radius:10px;padding:14px;margin-bottom:16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;">
+                <input type="text" id="vnBuscaHist" oninput="window.renderizarHistoricoVonny()" placeholder="Buscar loja, ação ou descrição..." style="flex:1;min-width:200px;padding:8px 12px;background:var(--bg-main);border:1px solid var(--border-color);border-radius:6px;color:inherit;font-size:13px;">
+                <select id="vnFiltroTipoHist" onchange="window.renderizarHistoricoVonny()" style="padding:8px 12px;background:var(--bg-main);border:1px solid var(--border-color);border-radius:6px;color:inherit;font-size:13px;">
+                    <option value="">Todas as ações</option>
+                    <option value="ACESSO">Acessos</option>
+                    <option value="ADICIONAR">Adições</option>
+                    <option value="EDITAR">Alterações</option>
+                    <option value="EXCLUIR">Exclusões</option>
+                    <option value="SALVAMENTO">Pontos de Salvamento</option>
+                </select>
+                <button type="button" onclick="window.limparHistoricoVonny()" style="padding:8px 14px;background:var(--primary);color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:13px;font-weight:500;">
+                    <i class="fa-solid fa-trash"></i> Limpar Histórico
+                </button>
+            </div>
+            <div style="background:var(--bg-card);border:1px solid var(--border-color);border-radius:10px;overflow-y:auto;max-height:65vh;">
+                <table style="width:100%;border-collapse:collapse;text-align:left;font-size:13px;">
+                    <thead>
+                        <tr style="border-bottom:1px solid var(--border-color);position:sticky;top:0;background:var(--bg-card);z-index:1;">
+                            <th style="padding:12px 14px;">Data / Hora</th>
+                            <th style="padding:12px 14px;">Tipo</th>
+                            <th style="padding:12px 14px;">Unidade / Origem</th>
+                            <th style="padding:12px 14px;">Descrição</th>
+                        </tr>
+                    </thead>
+                    <tbody id="vnHistoricoCorpo"></tbody>
+                </table>
+            </div>
+        `;
+        window.renderizarHistoricoVonny();
+        window.registrarHistoricoVonny('ACESSO', 'Acessou a aba Histórico de Acessos e Ações.', 'HISTORICO');
+        return;
+    }
+
+    if (moduleName === 'inicio') {
+        var podeControladoria = window.usuarioTemVisaoVonny('controladoria');
+        var podeRecebimento = window.usuarioTemVisaoVonny('recebimento');
+        var podeFinanceiro = window.usuarioTemVisaoVonny('financeiro');
+
+        var cardsHtml = '';
+        if (podeControladoria) {
+            cardsHtml += `
+                <div onclick="loadModule('controladoria', event)" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 24px; cursor: pointer; transition: all 0.3s ease;" onmouseover="this.style.borderColor='var(--primary)'; this.style.transform='translateY(-3px)';" onmouseout="this.style.borderColor='var(--border-color)'; this.style.transform='translateY(0)';">
+                    <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 12px;">
+                        <div style="width: 44px; height: 44px; background: rgba(228, 40, 126, 0.15); border-radius: 10px; display: flex; align-items: center; justify-content: center; color: var(--primary); font-size: 18px;">
+                            <i class="fa-solid fa-shield-halved"></i>
+                        </div>
+                        <h3 style="font-size: 16px; color: var(--text-main); margin: 0;">Controladoria / Prevenção</h3>
+                    </div>
+                    <p style="font-size: 12px; color: var(--text-main); opacity: 0.7; margin: 0; line-height: 1.5;">Gestão de inventários, prevenção de perdas e auditoria de unidades.</p>
+                </div>
+            `;
+        }
+        if (podeRecebimento) {
+            cardsHtml += `
+                <div onclick="loadModule('recebimento', event)" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 24px; cursor: pointer; transition: all 0.3s ease;" onmouseover="this.style.borderColor='var(--primary)'; this.style.transform='translateY(-3px)';" onmouseout="this.style.borderColor='var(--border-color)'; this.style.transform='translateY(0)';">
+                    <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 12px;">
+                        <div style="width: 44px; height: 44px; background: rgba(228, 40, 126, 0.15); border-radius: 10px; display: flex; align-items: center; justify-content: center; color: var(--primary); font-size: 18px;">
+                            <i class="fa-solid fa-boxes-packing"></i>
+                        </div>
+                        <h3 style="font-size: 16px; color: var(--text-main); margin: 0;">Setor de Recebimento</h3>
+                    </div>
+                    <p style="font-size: 12px; color: var(--text-main); opacity: 0.7; margin: 0; line-height: 1.5;">Controle unificado de recebimento de mercadorias das 37 lojas.</p>
+                </div>
+            `;
+        }
+        if (podeFinanceiro) {
+            cardsHtml += `
+                <div onclick="loadModule('financeiro', event)" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 24px; cursor: pointer; transition: all 0.3s ease;" onmouseover="this.style.borderColor='var(--primary)'; this.style.transform='translateY(-3px)';" onmouseout="this.style.borderColor='var(--border-color)'; this.style.transform='translateY(0)';">
+                    <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 12px;">
+                        <div style="width: 44px; height: 44px; background: rgba(228, 40, 126, 0.15); border-radius: 10px; display: flex; align-items: center; justify-content: center; color: var(--primary); font-size: 18px;">
+                            <i class="fa-solid fa-wallet"></i>
+                        </div>
+                        <h3 style="font-size: 16px; color: var(--text-main); margin: 0;">Planilhas Financeiras</h3>
+                    </div>
+                    <p style="font-size: 12px; color: var(--text-main); opacity: 0.7; margin: 0; line-height: 1.5;">Acompanhamento de relatórios orçamentários e fluxo corporativo.</p>
+                </div>
+            `;
+        }
+
+        document.getElementById('app-container').innerHTML = `
+            <div style="max-width: 1000px; margin: 0 auto; padding: 20px;">
+                <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 16px; padding: 30px; margin-bottom: 30px; position: relative; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.08); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 30px;">
+                    <div style="flex: 1; min-width: 280px;">
+                        <span style="display: inline-block; background: rgba(228, 40, 126, 0.15); color: var(--primary); padding: 6px 16px; border-radius: 20px; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 16px;">
+                            <i class="fa-solid fa-gem"></i> Portal Oficial Vonný Cosméticos
+                        </span>
+                        <h2 style="font-size: 26px; color: var(--text-main); margin-bottom: 12px; font-weight: 700;">
+                            Olá, Equipe! É um prazer ter você aqui. ✨
+                        </h2>
+                        <p style="font-size: 14px; color: var(--text-main); opacity: 0.85; line-height: 1.6; margin-bottom: 0;">
+                            Este é o seu hub centralizado de inteligência operacional. Navegue com agilidade pelas ferramentas de controle, acompanhe os inventários e acesse as planilhas estratégicas de todas as unidades.
+                        </p>
+                    </div>
+                    <div style="display: flex; flex-direction: column; align-items: center; text-align: center; margin: 0 auto;">
+                        <div style="width: 180px; height: auto; max-height: 200px; border-radius: 12px; overflow: hidden; margin-bottom: 6px; box-shadow: 0 6px 20px rgba(0,0,0,0.2);">
+                            <img src="assets/serafim.jpg" alt="Avatar Serafim" style="width: 100%; height: auto; object-fit: contain; display: block;" onerror="this.onerror=null; this.src='assets/serafim.png';">
+                        </div>
+                        <span style="font-size: 12px; font-weight: bold; color: var(--text-main); letter-spacing: 0.5px;">SERAFIM</span>
+                        <span style="font-size: 11px; color: var(--text-main); opacity: 0.7;">Será fim das perdas</span>
+                    </div>
+                </div>
+                ${cardsHtml ? `
+                    <div style="margin-bottom: 16px; font-size: 14px; font-weight: bold; color: var(--primary); display: flex; align-items: center; gap: 8px;">
+                        <i class="fa-solid fa-compass"></i> Acesso Rápido aos Departamentos
+                    </div>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px;">
+                        ${cardsHtml}
+                    </div>
+                ` : ''}
+            </div>
+        `;
+        window.registrarHistoricoVonny('ACESSO', 'Acessou o módulo: ' + (titles.inicio || 'Início'), 'INICIO');
+        return;
+    }
+
+    const caminhos = modulePaths[moduleName] || [`modules/${moduleName}.html`];
+
+    buscarHtmlComFallback(caminhos)
+        .then(html => {
+            document.getElementById('app-container').innerHTML = html;
+            
+            if (moduleName === 'controladoria-unidades' && typeof window.initControladoriaLojasVonny === 'function') {
+                window.initControladoriaLojasVonny();
+            }
+
+            if (moduleName === 'administrativo') {
+                if (typeof window.renderizarPontosSalvamentoVonny === 'function') {
+                    window.renderizarPontosSalvamentoVonny();
+                }
+                if (typeof window.renderizarUsuariosVonny === 'function') {
+                    window.renderizarUsuariosVonny();
+                }
+            }
+            window.registrarHistoricoVonny('ACESSO', 'Acessou o módulo: ' + (titles[moduleName] || titles[navKey] || moduleName), moduleName.toUpperCase());
+        })
+        .catch(() => {
+            document.getElementById('app-container').innerHTML = `
+                <div class="section-title"><i class="fa-solid fa-triangle-exclamation"></i> Módulo em Desenvolvimento</div>
+                <p style="opacity: 0.8; font-size: 14px;">O conteúdo para este departamento está sendo estruturado.</p>
+            `;
+        });
+}
+
+function abrirAgendaControladoria() {
+    loadModule('controladoria-agenda');
+}
+
+function abrirPainelLojas() {
+    loadModule('controladoria-unidades');
+}
+
+function voltarMenuControladoria() {
+    loadModule('controladoria');
+}
+
+function toggleTheme() {
+    const html = document.documentElement;
+    const themeIcon = document.getElementById('themeIcon');
+    const themeText = document.getElementById('themeText');
+
+    if (html.getAttribute('data-theme') === 'dark') {
+        html.setAttribute('data-theme', 'light');
+        if (themeIcon) themeIcon.className = 'fa-solid fa-moon';
+        if (themeText) themeText.innerText = 'Modo Escuro';
+    } else {
+        html.setAttribute('data-theme', 'dark');
+        if (themeIcon) themeIcon.className = 'fa-solid fa-sun';
+        if (themeText) themeText.innerText = 'Modo Claro';
+    }
+}
+
+window.onload = () => {
+    try { localStorage.removeItem('vonny_controladoria_lojas_v1'); } catch (e) {}
+
+    window.obterUsuariosVonny();
+    window.atualizarInterfaceSessaoVonny();
+    if (window.estaAutenticadoVonny()) {
+        if (window.precisaTrocarSenhaVonny()) {
+            window.validarIndicadoresSenhaVonny();
+            return;
+        }
+        var primeira = window.obterPrimeiraVisaoLiberadaVonny();
+        loadModule(primeira || 'inicio');
+    } else {
+        var campoUsuario = document.getElementById('vnLoginUsuario');
+        if (campoUsuario) campoUsuario.focus();
+    }
+};

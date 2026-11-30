@@ -2,8 +2,15 @@
 const SUPABASE_URL = 'https://ugtfkulvalxmnxfwcoxk.supabase.co'; // Sua URL do projeto
 const SUPABASE_ANON_KEY = 'sb_publishable_ZrcdM_MqA7aaBAPRiWLfxg_gl1kuVAR';            // Sua Publishable Key longa
 
-// Cria o cliente global do Supabase para o site usar
-const _supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+// Inicialização segura do Supabase (evita travar se a biblioteca demorar)
+let _supabase = null;
+if (window.supabase) {
+    const SUPABASE_URL = 'https://ugtfkulvalxmnxfwcoxk.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_ZrcdM_MqA7aaBAPRiWLfxg_gl1kuVAR'; // Cole aqui sua Publishable Key do Supabase
+    _supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+} else {
+    console.warn("Biblioteca do Supabase não encontrada no carregamento inicial.");
+}
 
 
 // 2. Substitua a sua função de autenticação/login antiga por esta:

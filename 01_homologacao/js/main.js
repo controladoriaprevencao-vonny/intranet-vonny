@@ -2502,7 +2502,7 @@ window.fecharModalRecebimento = function() {
 window.initControladoriaLojasVonny = function() {
     var W = window;
     var $ = function(id) { return document.getElementById(id); };
-    var STORAGE_LOJAS = window._VN_LOJAS_CUSTOM_KEY || 'vonny_controladoria_lojas_v5';
+    var STORAGE_LOJAS = window._VN_LOJAS_CUSTOM_KEY || 'vonny_controladoria_lojas_v6';
 
     function salvarLojas(lista) {
         try {
@@ -2549,7 +2549,6 @@ window.initControladoriaLojasVonny = function() {
         };
     }
 
-    // Verifica se a data de inauguração já passou para ativar a loja automaticamente
     function processarStatusInauguracaoAutomatico(lista) {
         var hoje = new Date();
         hoje.setHours(0, 0, 0, 0);
@@ -2567,7 +2566,7 @@ window.initControladoriaLojasVonny = function() {
     }
 
     function obterLojas() {
-        var padrao38 = [
+        var padrao37 = [
             { uid: "l_b001", codigo: "B001", nome: "ARICANDUVA", numero: "01", inauguracao: "30/10/2019", reinauguracao: "", encerramento: "", loja: "B001-ARICANDUVA", status: "ATIVO", regional: "Regional 2 - Wagner", estado: "SÃO PAULO", estado2: "SP", cep: "03490-000", regiao: "SUDESTE", referencia: "VILA CALIFÓRNIA" },
             { uid: "l_b002", codigo: "B002", nome: "SÃO JOSÉ DOS CAMPOS", numero: "02", inauguracao: "30/07/2020", reinauguracao: "", encerramento: "", loja: "B002-SÃO JOSÉ DOS CAMPOS", status: "ATIVO", regional: "Regional 2 - Wagner", estado: "SÃO PAULO", estado2: "SP", cep: "12237-823", regiao: "SUDESTE", referencia: "PALMEIRAS DE SÃO JOSÉ" },
             { uid: "l_b003", codigo: "B003", nome: "OSASCO", numero: "03", inauguracao: "01/09/2021", reinauguracao: "", encerramento: "01/03/2025", loja: "B003-OSASCO", status: "ENCERRADA", regional: "Regional 2 - Wagner", estado: "SÃO PAULO", estado2: "SP", cep: "06013-003", regiao: "SUDESTE", referencia: "CENTRO" },
@@ -2625,7 +2624,7 @@ window.initControladoriaLojasVonny = function() {
             }
         } catch (e) {}
 
-        var padraoProc = padrao38.map(function(item) {
+        var padraoProc = padrao37.map(function(item) {
             item.gerente = obterResponsavelRegional(item.regional);
             item.gerenteProduto = obterGerenteProduto(item.regional);
             return item;
@@ -2634,6 +2633,14 @@ window.initControladoriaLojasVonny = function() {
         salvarLojas(finalPadrao);
         return finalPadrao;
     }
+
+    W.atualizarGerenteProdutoNoModal = function() {
+        var selReg = $('vnNovaLojaRegional');
+        var campoGp = $('vnNovaLojaGerenteProd');
+        if (selReg && campoGp) {
+            campoGp.value = obterGerenteProduto(selReg.value);
+        }
+    };
 
     function garantirInterfaceFiltrosEModais() {
         var selRegional = $('filtroRegional');
@@ -2661,7 +2668,6 @@ window.initControladoriaLojasVonny = function() {
             containerFiltros.parentNode.insertBefore(divGp, containerFiltros.nextSibling);
         }
 
-        // Adiciona botão de incluir nova loja no topo se não existir
         var topoAcoes = document.querySelector('.section-title') || document.querySelector('#app-container');
         if (topoAcoes && !$('vnBtnIncluirLojaNova')) {
             var barraBtn = document.createElement('div');
@@ -2673,73 +2679,109 @@ window.initControladoriaLojasVonny = function() {
             topoAcoes.parentNode.insertBefore(barraBtn, topoAcoes.nextSibling);
         }
 
-        // Garante criação do modal de inclusão/edição de loja se não existir
-        if (!$('vnModalNovaLojaOverlay')) {
-            var modalDiv = document.createElement('div');
-            modalDiv.id = 'vnModalNovaLojaOverlay';
-            modalDiv.style.cssText = 'display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);z-index:9999;align-items:center;justify-content:center;padding:15px;';
-            modalDiv.innerHTML =
-                '<div style="background:var(--bg-card);border:1px solid var(--border-color);border-radius:12px;width:100%;max-width:550px;padding:24px;box-shadow:0 10px 30px rgba(0,0,0,0.3);max-height:90vh;overflow-y:auto;">' +
-                    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">' +
-                        '<h3 id="vnModalLojaTitulo" style="margin:0;font-size:18px;color:var(--primary);">Incluir Nova Unidade</h3>' +
-                        '<button type="button" onclick="window.fecharModalIncluirLojaVonny()" style="background:none;border:none;font-size:18px;cursor:pointer;color:inherit;"><i class="fa-solid fa-xmark"></i></button>' +
-                    '</div>' +
-                    '<form id="vnFormIncluirLoja" onsubmit="window.salvarNovaLojaVonny(event)" style="display:flex;flex-direction:column;gap:12px;">' +
-                        '<input type="hidden" id="vnNovaLojaUid">' +
-                        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">' +
-                            '<div style="display:flex;flex-direction:column;gap:4px;">' +
-                                '<label style="font-size:12px;font-weight:600;">Código (Ex: B038)</label>' +
-                                '<input type="text" id="vnNovaLojaCod" required style="padding:8px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;">' +
-                            '</div>' +
-                            '<div style="display:flex;flex-direction:column;gap:4px;">' +
-                                '<label style="font-size:12px;font-weight:600;">Número (Ex: 38)</label>' +
-                                '<input type="text" id="vnNovaLojaNum" required style="padding:8px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;">' +
-                            '</div>' +
+        if ($('vnModalNovaLojaOverlay')) {
+            $('vnModalNovaLojaOverlay').remove();
+        }
+
+        var modalDiv = document.createElement('div');
+        modalDiv.id = 'vnModalNovaLojaOverlay';
+        modalDiv.style.cssText = 'display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.65);z-index:9999;align-items:center;justify-content:center;padding:15px;';
+        modalDiv.innerHTML =
+            '<div style="background:var(--bg-card);border:1px solid var(--border-color);border-radius:12px;width:100%;max-width:680px;padding:24px;box-shadow:0 10px 30px rgba(0,0,0,0.4);max-height:92vh;overflow-y:auto;">' +
+                '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;border-bottom:1px solid var(--border-color);padding-bottom:12px;">' +
+                    '<h3 id="vnModalLojaTitulo" style="margin:0;font-size:18px;color:var(--primary);"><i class="fa-solid fa-store"></i> Incluir Nova Unidade</h3>' +
+                    '<button type="button" onclick="window.fecharModalIncluirLojaVonny()" style="background:none;border:none;font-size:18px;cursor:pointer;color:inherit;"><i class="fa-solid fa-xmark"></i></button>' +
+                '</div>' +
+                '<form id="vnFormIncluirLoja" onsubmit="window.salvarNovaLojaVonny(event)" style="display:flex;flex-direction:column;gap:12px;">' +
+                    '<input type="hidden" id="vnNovaLojaUid">' +
+                    '<div style="display:grid;grid-template-columns:1fr 1fr 2fr;gap:10px;">' +
+                        '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                            '<label style="font-size:12px;font-weight:600;">Código *</label>' +
+                            '<input type="text" id="vnNovaLojaCod" placeholder="Ex: B038" required style="padding:8px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;">' +
                         '</div>' +
                         '<div style="display:flex;flex-direction:column;gap:4px;">' +
-                            '<label style="font-size:12px;font-weight:600;">Nome da Unidade (Ex: FORTALEZA 6)</label>' +
-                            '<input type="text" id="vnNovaLojaNome" required style="padding:8px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;">' +
+                            '<label style="font-size:12px;font-weight:600;">Número *</label>' +
+                            '<input type="text" id="vnNovaLojaNum" placeholder="Ex: 38" required style="padding:8px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;">' +
                         '</div>' +
-                        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">' +
-                            '<div style="display:flex;flex-direction:column;gap:4px;">' +
-                                '<label style="font-size:12px;font-weight:600;">Status Inicial</label>' +
-                                '<select id="vnNovaLojaStatus" style="padding:8px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;">' +
-                                    '<option value="ATIVO">ATIVO</option>' +
-                                    '<option value="A INAUGURAR">A INAUGURAR</option>' +
-                                    '<option value="ENCERRADA">ENCERRADA</option>' +
-                                '</select>' +
-                            '</div>' +
-                            '<div style="display:flex;flex-direction:column;gap:4px;">' +
-                                '<label style="font-size:12px;font-weight:600;">Regional</label>' +
-                                '<select id="vnNovaLojaRegional" style="padding:8px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;">' +
-                                    '<option value="Regional 1 - Luciana">Regional 1 - Luciana</option>' +
-                                    '<option value="Regional 2 - Wagner">Regional 2 - Wagner</option>' +
-                                    '<option value="Regional 3 - João">Regional 3 - João</option>' +
-                                '</select>' +
-                            '</div>' +
+                        '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                            '<label style="font-size:12px;font-weight:600;">Nome da Unidade *</label>' +
+                            '<input type="text" id="vnNovaLojaNome" placeholder="Ex: FORTALEZA 6" required style="padding:8px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;">' +
                         '</div>' +
-                        '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">' +
-                            '<div style="display:flex;flex-direction:column;gap:4px;">' +
-                                '<label style="font-size:12px;font-weight:600;">Data Inauguração (DD/MM/AAAA)</label>' +
-                                '<input type="text" id="vnNovaLojaInaug" placeholder="30/10/2026" style="padding:8px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;">' +
-                            '</div>' +
-                            '<div style="display:flex;flex-direction:column;gap:4px;">' +
-                                '<label style="font-size:12px;font-weight:600;">Estado (UF)</label>' +
-                                '<input type="text" id="vnNovaLojaUF" placeholder="CE" style="padding:8px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;">' +
-                            '</div>' +
-                            '<div style="display:flex;flex-direction:column;gap:4px;">' +
-                                '<label style="font-size:12px;font-weight:600;">Região Macro</label>' +
-                                '<input type="text" id="vnNovaLojaRegiao" placeholder="NORDESTE" style="padding:8px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;">' +
-                            '</div>' +
+                    '</div>' +
+                    '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">' +
+                        '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                            '<label style="font-size:12px;font-weight:600;">Status</label>' +
+                            '<select id="vnNovaLojaStatus" style="padding:8px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;">' +
+                                '<option value="ATIVO">ATIVO</option>' +
+                                '<option value="A INAUGURAR">A INAUGURAR</option>' +
+                                '<option value="ENCERRADA">ENCERRADA</option>' +
+                            '</select>' +
                         '</div>' +
-                        '<div style="display:flex;justify-content:flex-end;gap:10px;margin-top:10px;">' +
-                            '<button type="button" onclick="window.fecharModalIncluirLojaVonny()" style="padding:8px 14px;background:none;border:1px solid var(--border-color);border-radius:6px;cursor:pointer;color:inherit;">Cancelar</button>' +
-                            '<button type="submit" style="padding:8px 16px;background:var(--primary);color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;">Salvar Unidade</button>' +
+                        '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                            '<label style="font-size:12px;font-weight:600;">Regional / Responsável</label>' +
+                            '<select id="vnNovaLojaRegional" onchange="window.atualizarGerenteProdutoNoModal()" style="padding:8px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;">' +
+                                '<option value="Regional 1 - Luciana">Regional 1 - Luciana</option>' +
+                                '<option value="Regional 2 - Wagner">Regional 2 - Wagner</option>' +
+                                '<option value="Regional 3 - João">Regional 3 - João</option>' +
+                            '</select>' +
                         '</div>' +
-                    '</form>' +
-                '</div>';
-            document.body.appendChild(modalDiv);
-        }
+                        '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                            '<label style="font-size:12px;font-weight:600;">Gerente de Produto</label>' +
+                            '<input type="text" id="vnNovaLojaGerenteProd" readonly style="padding:8px;border-radius:6px;border:1px solid var(--border-color);background:rgba(255,255,255,0.05);color:var(--primary);font-weight:600;">' +
+                        '</div>' +
+                    '</div>' +
+                    '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">' +
+                        '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                            '<label style="font-size:12px;font-weight:600;">Data Inauguração</label>' +
+                            '<input type="text" id="vnNovaLojaInaug" placeholder="DD/MM/AAAA" style="padding:8px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;">' +
+                        '</div>' +
+                        '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                            '<label style="font-size:12px;font-weight:600;">Data Reinauguração</label>' +
+                            '<input type="text" id="vnNovaLojaReinaug" placeholder="DD/MM/AAAA" style="padding:8px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;">' +
+                        '</div>' +
+                        '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                            '<label style="font-size:12px;font-weight:600;">Data Encerramento</label>' +
+                            '<input type="text" id="vnNovaLojaEnc" placeholder="DD/MM/AAAA" style="padding:8px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;">' +
+                        '</div>' +
+                    '</div>' +
+                    '<div style="display:grid;grid-template-columns:2fr 1fr 1.5fr;gap:10px;">' +
+                        '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                            '<label style="font-size:12px;font-weight:600;">Estado (Nome Completo)</label>' +
+                            '<input type="text" id="vnNovaLojaEstado" placeholder="Ex: CEARÁ" style="padding:8px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;">' +
+                        '</div>' +
+                        '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                            '<label style="font-size:12px;font-weight:600;">Sigla (UF)</label>' +
+                            '<input type="text" id="vnNovaLojaUF" placeholder="Ex: CE" maxlength="2" style="padding:8px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;">' +
+                        '</div>' +
+                        '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                            '<label style="font-size:12px;font-weight:600;">Região Macro</label>' +
+                            '<select id="vnNovaLojaRegiao" style="padding:8px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;">' +
+                                '<option value="">Selecione...</option>' +
+                                '<option value="NORTE">NORTE</option>' +
+                                '<option value="NORDESTE">NORDESTE</option>' +
+                                '<option value="CENTRO-OESTE">CENTRO-OESTE</option>' +
+                                '<option value="SUDESTE">SUDESTE</option>' +
+                                '<option value="SUL">SUL</option>' +
+                            '</select>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div style="display:grid;grid-template-columns:1fr 2fr;gap:10px;">' +
+                        '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                            '<label style="font-size:12px;font-weight:600;">CEP</label>' +
+                            '<input type="text" id="vnNovaLojaCep" placeholder="00000-000" style="padding:8px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;">' +
+                        '</div>' +
+                        '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                            '<label style="font-size:12px;font-weight:600;">Referência / Bairro</label>' +
+                            '<input type="text" id="vnNovaLojaRef" placeholder="Ex: CENTRO / SHOPPING" style="padding:8px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;">' +
+                        '</div>' +
+                    '</div>' +
+                    '<div style="display:flex;justify-content:flex-end;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border-color);">' +
+                        '<button type="button" onclick="window.fecharModalIncluirLojaVonny()" style="padding:8px 16px;background:none;border:1px solid var(--border-color);border-radius:6px;cursor:pointer;color:inherit;">Cancelar</button>' +
+                        '<button type="submit" style="padding:8px 20px;background:var(--primary);color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;"><i class="fa-solid fa-check"></i> Salvar Unidade</button>' +
+                    '</div>' +
+                '</form>' +
+            '</div>';
+        document.body.appendChild(modalDiv);
 
         if (!$('vnBarraFiltroInauguracao')) {
             var refContainer = selRegional ? selRegional.closest('div').parentNode : null;
@@ -2814,7 +2856,7 @@ window.initControladoriaLojasVonny = function() {
     W.abrirModalIncluirLojaVonny = function() {
         var overlay = $('vnModalNovaLojaOverlay');
         var titulo = $('vnModalLojaTitulo');
-        if (titulo) titulo.textContent = 'Incluir Nova Unidade';
+        if (titulo) titulo.innerHTML = '<i class="fa-solid fa-plus"></i> Incluir Nova Unidade';
         if ($('vnNovaLojaUid')) $('vnNovaLojaUid').value = '';
         if ($('vnNovaLojaCod')) $('vnNovaLojaCod').value = '';
         if ($('vnNovaLojaNum')) $('vnNovaLojaNum').value = '';
@@ -2822,8 +2864,14 @@ window.initControladoriaLojasVonny = function() {
         if ($('vnNovaLojaStatus')) $('vnNovaLojaStatus').value = 'ATIVO';
         if ($('vnNovaLojaRegional')) $('vnNovaLojaRegional').value = 'Regional 1 - Luciana';
         if ($('vnNovaLojaInaug')) $('vnNovaLojaInaug').value = '';
+        if ($('vnNovaLojaReinaug')) $('vnNovaLojaReinaug').value = '';
+        if ($('vnNovaLojaEnc')) $('vnNovaLojaEnc').value = '';
+        if ($('vnNovaLojaEstado')) $('vnNovaLojaEstado').value = '';
         if ($('vnNovaLojaUF')) $('vnNovaLojaUF').value = '';
         if ($('vnNovaLojaRegiao')) $('vnNovaLojaRegiao').value = '';
+        if ($('vnNovaLojaCep')) $('vnNovaLojaCep').value = '';
+        if ($('vnNovaLojaRef')) $('vnNovaLojaRef').value = '';
+        W.atualizarGerenteProdutoNoModal();
         if (overlay) overlay.style.display = 'flex';
     };
 
@@ -2841,8 +2889,13 @@ window.initControladoriaLojasVonny = function() {
         var status = ($('vnNovaLojaStatus') || { value: 'ATIVO' }).value.toUpperCase();
         var regional = ($('vnNovaLojaRegional') || { value: 'Regional 1 - Luciana' }).value;
         var inauguracao = ($('vnNovaLojaInaug') || { value: '' }).value.trim();
+        var reinauguracao = ($('vnNovaLojaReinaug') || { value: '' }).value.trim();
+        var encerramento = ($('vnNovaLojaEnc') || { value: '' }).value.trim();
+        var estado = ($('vnNovaLojaEstado') || { value: '' }).value.trim().toUpperCase();
         var uf = ($('vnNovaLojaUF') || { value: '' }).value.trim().toUpperCase();
         var regiao = ($('vnNovaLojaRegiao') || { value: '' }).value.trim().toUpperCase();
+        var cep = ($('vnNovaLojaCep') || { value: '' }).value.trim();
+        var referencia = ($('vnNovaLojaRef') || { value: '' }).value.trim().toUpperCase();
 
         if (!codigo || !nome || !numero) {
             alert('Preencha os campos obrigatórios (Código, Número e Nome).');
@@ -2865,8 +2918,13 @@ window.initControladoriaLojasVonny = function() {
                 lojas[idx].gerente = gerenteResp;
                 lojas[idx].gerenteProduto = gerenteProd;
                 lojas[idx].inauguracao = inauguracao;
-                lojas[idx].estado = uf;
+                lojas[idx].reinauguracao = reinauguracao;
+                lojas[idx].encerramento = encerramento;
+                lojas[idx].estado = estado || uf;
+                lojas[idx].estado2 = uf;
                 lojas[idx].regiao = regiao;
+                lojas[idx].cep = cep;
+                lojas[idx].referencia = referencia;
                 lojas[idx].loja = codigo + '-' + nome;
             }
         } else {
@@ -2880,11 +2938,13 @@ window.initControladoriaLojasVonny = function() {
                 gerente: gerenteResp,
                 gerenteProduto: gerenteProd,
                 inauguracao: inauguracao,
-                reinauguracao: '',
-                encerramento: '',
-                estado: uf,
+                reinauguracao: reinauguracao,
+                encerramento: encerramento,
+                estado: estado || uf,
                 estado2: uf,
                 regiao: regiao,
+                cep: cep,
+                referencia: referencia,
                 loja: codigo + '-' + nome
             };
             lojas.push(novaLoja);
@@ -2905,7 +2965,7 @@ window.initControladoriaLojasVonny = function() {
 
         var overlay = $('vnModalNovaLojaOverlay');
         var titulo = $('vnModalLojaTitulo');
-        if (titulo) titulo.textContent = 'Editar Unidade: ' + alvo.nome;
+        if (titulo) titulo.innerHTML = '<i class="fa-solid fa-pen"></i> Editar Unidade: ' + alvo.nome;
         if ($('vnNovaLojaUid')) $('vnNovaLojaUid').value = alvo.uid;
         if ($('vnNovaLojaCod')) $('vnNovaLojaCod').value = alvo.codigo || '';
         if ($('vnNovaLojaNum')) $('vnNovaLojaNum').value = alvo.numero || '';
@@ -2913,8 +2973,14 @@ window.initControladoriaLojasVonny = function() {
         if ($('vnNovaLojaStatus')) $('vnNovaLojaStatus').value = (alvo.status || 'ATIVO').toUpperCase();
         if ($('vnNovaLojaRegional')) $('vnNovaLojaRegional').value = alvo.regional || 'Regional 1 - Luciana';
         if ($('vnNovaLojaInaug')) $('vnNovaLojaInaug').value = alvo.inauguracao || '';
-        if ($('vnNovaLojaUF')) $('vnNovaLojaUF').value = alvo.estado || '';
+        if ($('vnNovaLojaReinaug')) $('vnNovaLojaReinaug').value = alvo.reinauguracao || '';
+        if ($('vnNovaLojaEnc')) $('vnNovaLojaEnc').value = alvo.encerramento || '';
+        if ($('vnNovaLojaEstado')) $('vnNovaLojaEstado').value = alvo.estado || '';
+        if ($('vnNovaLojaUF')) $('vnNovaLojaUF').value = alvo.estado2 || '';
         if ($('vnNovaLojaRegiao')) $('vnNovaLojaRegiao').value = alvo.regiao || '';
+        if ($('vnNovaLojaCep')) $('vnNovaLojaCep').value = alvo.cep || '';
+        if ($('vnNovaLojaRef')) $('vnNovaLojaRef').value = alvo.referencia || '';
+        W.atualizarGerenteProdutoNoModal();
         if (overlay) overlay.style.display = 'flex';
     };
 
@@ -2932,6 +2998,10 @@ window.initControladoriaLojasVonny = function() {
         var theadTr = document.querySelector('#tabelaLojasVonny thead tr');
         
         if (theadTr) {
+            // Remove qualquer th residual 'Estado2' se houver
+            var thEstado2 = theadTr.querySelector('.th-estado2');
+            if (thEstado2) thEstado2.remove();
+
             var thExistente = theadTr.querySelector('.th-gerente-produto');
             if (!thExistente) {
                 var thNovo = document.createElement('th');
@@ -2984,6 +3054,9 @@ window.initControladoriaLojasVonny = function() {
                 '<td class="dim" style="font-weight:600;">' + escaparHtmlEmail(regCompleta) + '</td>' +
                 '<td class="dim" style="font-weight:600;color:var(--primary);">' + escaparHtmlEmail(gerenteProd) + '</td>' +
                 '<td class="uf">' + escaparHtmlEmail(loja.estado || '—') + '</td>' +
+                '<td class="dim">' + escaparHtmlEmail(loja.cep || '—') + '</td>' +
+                '<td class="dim">' + escaparHtmlEmail(loja.regiao || '—') + '</td>' +
+                '<td class="dim">' + escaparHtmlEmail(loja.referencia || '—') + '</td>' +
                 '<td style="white-space:nowrap;">' +
                     '<button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja(' + uidArg + ')"><i class="fa-solid fa-pen"></i> Editar</button> ' +
                     '<button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny(' + uidArg + ')"><i class="fa-solid fa-trash"></i> Excluir</button>' +

@@ -158,6 +158,10 @@
             </div>
         </header>
 
+        <div role="note" id="vnFaixaHomologacao" style="flex-shrink:0;position:sticky;top:0;z-index:20;background:#78350f;color:#fff7ed;border-bottom:2px solid #f59e0b;padding:8px 16px;text-align:center;font-size:12px;font-weight:700;letter-spacing:.45px;">
+            <i class="fa-solid fa-flask" aria-hidden="true"></i> AMBIENTE DE HOMOLOGAÇÃO — SITE DE TESTES · NÃO É PRODUÇÃO
+        </div>
+
         <section class="content-body" id="app-container">
             <div class="welcome-hero">
                 <h2>Olá! É um prazer ter você aqui. ✨</h2>
@@ -169,7 +173,7 @@
    <!-- Scripts da Aplicação -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="js/env.js"></script>
-    <script src="js/homologacao-admin.js"></script>
-    <script src="js/main.js"></script>
+    <!-- Login exclusivo pelo Supabase Auth; script legado não deve alterar a produção. -->
+    <script src="js/main.js?v=20261201-homol-isolamento"></script>
 </body>
 </html>

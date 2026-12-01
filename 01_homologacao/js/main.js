@@ -86,7 +86,7 @@ function vnMensagemEmail(status) {
     if (status === 'aceito') return 'O serviço de e-mail aceitou o envio. Confira a caixa de entrada e o spam.';
     if (status === 'solicitado') return 'Envio solicitado ao serviço de e-mail; a entrega ainda não foi confirmada.';
     if (status === 'inativo') return 'E-mail não enviado: cadastro inativo.';
-    return 'Cadastro salvo, mas não foi possível enviar o e-mail. Use Reenviar E-mail.';
+    return 'Não foi possível enviar o e-mail. Use Reenviar E-mail para tentar novamente.';
 }
 window.reenviarEmailUsuarioVonny = async function(idUsuario) {
     if (!window.usuarioTemVisaoVonny('administrativo')) return;
@@ -391,7 +391,7 @@ window.sairLoginVonny = async function() {
 
 
 // Não gerar, recuperar ou revelar senhas de terceiros no navegador.
-function vnAdministrarCredenciais() { alert('Gerencie senhas e convites em Authentication > Users no Supabase.'); }
+function vnAdministrarCredenciais() { alert('A senha é definida pelo próprio usuário por e-mail. Atualize a página se ainda visualizar o gerador antigo.'); }
 window.bloquearCopiaSenhaMascaradaVonny = function() {};
 window.ocultarCaixaSenhaTemporariaVonny = function() { var el=document.getElementById('vnCaixaSenhaTemp'); if(el) el.style.display='none'; };
 window.copiarSenhaTemporariaVonny = vnAdministrarCredenciais;
@@ -399,7 +399,22 @@ window.copiarSenhaUsuarioTabelaVonny = vnAdministrarCredenciais;
 window.alternarExibicaoSenhaTabelaVonny = vnAdministrarCredenciais;
 window.aoDigitarSenhaFormularioVonny = function() {};
 window.gerarSenhaSeguraUsuarioVonny = vnAdministrarCredenciais;
-window.resetarSenhaUsuarioVonny = vnAdministrarCredenciais;
+window.resetarSenhaUsuarioVonny = async function(idUsuario) {
+    if (!window.usuarioTemVisaoVonny('administrativo')) return;
+    if (vnConta && idUsuario === vnConta.id) { alert('Peça a outro administrador para redefinir sua própria senha.'); return; }
+    var alvo = window.obterUsuariosVonny().find(function(u){return u.id === idUsuario;});
+    if (!alvo || alvo.status !== 'ATIVO') { alert('Selecione um usuário ativo.'); return; }
+    if (vnEmailsEmEnvio.has(idUsuario)) return;
+    if (!confirm('Resetar a senha de '+alvo.nome+'? A senha atual deixará de funcionar em novos logins. Será enviado um link de redefinição para '+alvo.email+'.')) return;
+    vnEmailsEmEnvio.add(idUsuario);
+    try {
+        var resposta = await vnChamarGestaoUsuarios({acao:'resetar_senha',id:idUsuario});
+        if (resposta.resetAplicado !== true) throw new Error('Reset não confirmado pelo servidor.');
+        alert('Senha resetada. O usuário deverá definir uma nova senha. '+vnMensagemEmail(resposta.emailStatus));
+        window.registrarHistoricoVonny('EDITAR','Resetou a senha do usuário '+alvo.usuario+' e solicitou e-mail de redefinição.','USUARIOS');
+    } catch(e) { alert(e.message || 'Não foi possível redefinir a senha.'); }
+    finally { vnEmailsEmEnvio.delete(idUsuario); }
+};
 
 window.marcarTodasVisoesUsuarioVonny = function(marcar) {
     document.querySelectorAll('.vn-chk-visao').forEach(function(chk) {
@@ -428,13 +443,13 @@ window.limparFormularioUsuarioVonny = function() {
     if (caixaTempEl) caixaTempEl.style.display = 'none';
     if (idEl) idEl.value = '';
     if (nomeEl) nomeEl.value = '';
-    if (emailEl) emailEl.value = '';
+    if (emailEl) { emailEl.value = ''; emailEl.disabled = false; }
     if (cargoEl) cargoEl.value = '';
     if (deptEl) deptEl.value = '';
     if (loginEl) loginEl.value = '';
     if (senhaEl) { senhaEl.value = ''; senhaEl.placeholder = 'Gerenciada no Supabase Auth'; senhaEl.required = false; senhaEl.disabled = true; }
     if (lblSenhaEl) lblSenhaEl.textContent = 'Credenciais no Supabase Auth';
-    if (hintEl) hintEl.textContent = 'Crie novas contas no painel do Supabase.';
+    if (hintEl) hintEl.textContent = 'O usuário receberá um link individual por e-mail para definir sua senha.';
     if (statusEl) statusEl.value = 'ATIVO';
     if (trocaEl) { trocaEl.checked = false; trocaEl.disabled = true; }
     if (btnEl) btnEl.innerHTML = '<i class="fa-solid fa-user-check"></i> Cadastrar / Salvar Usuário';
@@ -452,7 +467,7 @@ window.editarUsuarioVonny = function(idUsuario) {
     document.querySelectorAll('.vn-chk-visao').forEach(function(chk){chk.checked=alvo.visoes.includes(chk.value);});
     ['vnUserEmail','vnUserSenha','vnUserTrocaObrigatoria'].forEach(function(id){var el=document.getElementById(id); if(el) el.disabled=true;});
     var senha=document.getElementById('vnUserSenha'); if(senha){senha.value=''; senha.placeholder='Gerenciada no Supabase Auth'; senha.required=false;}
-    var hint=document.getElementById('vnHintSenhaUsuario'); if(hint) hint.textContent='E-mail e senha são gerenciados no painel do Supabase.';
+    var hint=document.getElementById('vnHintSenhaUsuario'); if(hint) hint.textContent='Para redefinir o acesso, utilize Resetar Senha na tabela.';
     var btn=document.getElementById('vnBtnSalvarUsuario'); if(btn) btn.textContent='Atualizar perfil';
     var modal=document.getElementById('vnModalUsuario'); if(modal) modal.style.display='flex';
 };
@@ -478,18 +493,14 @@ window.salvarUsuarioVonny = async function(event) {
     var id = valor('vnUserIdEdicao');
     if (!id) {
         if (vnCadastroEmAndamento) return;
-        var senhaCampo = document.getElementById('vnUserSenha');
-        var trocaCampo = document.getElementById('vnUserTrocaObrigatoria');
-        var senha = senhaCampo ? senhaCampo.value : '';
         var novoPerfil = {
             acao:'criar_usuario', nome:valor('vnUserNome'), email:valor('vnUserEmail').toLowerCase(),
             usuario:valor('vnUserLogin').toLowerCase(), cargo:valor('vnUserCargo'),
             departamento:valor('vnUserDepartamento'), status:valor('vnUserStatus').toUpperCase(),
-            visoes:Array.from(document.querySelectorAll('.vn-chk-visao:checked'), function(c){return c.value;}),
-            senha:senha, exigirTroca:Boolean(trocaCampo && trocaCampo.checked)
+            visoes:Array.from(document.querySelectorAll('.vn-chk-visao:checked'), function(c){return c.value;})
         };
-        if (!novoPerfil.nome || !novoPerfil.usuario || !novoPerfil.email || !novoPerfil.visoes.length || !window.avaliarForcaSenhaVonny(senha).valida) {
-            alert('Preencha nome, e-mail, usuário, visões e uma senha segura de pelo menos 12 caracteres.'); return;
+        if (!novoPerfil.nome || !novoPerfil.usuario || !novoPerfil.email || !novoPerfil.visoes.length) {
+            alert('Preencha nome, e-mail, usuário e visões.'); return;
         }
         vnCadastroEmAndamento = true;
         var btn = document.getElementById('vnBtnSalvarUsuario');
@@ -503,7 +514,7 @@ window.salvarUsuarioVonny = async function(event) {
         } catch(e) {
             alert(e.message || 'Não foi possível cadastrar. Confira o Supabase antes de repetir.');
         } finally {
-            novoPerfil.senha = ''; senha = ''; vnCadastroEmAndamento = false;
+            vnCadastroEmAndamento = false;
             if (btn) btn.disabled = false;
         }
         return;
@@ -573,6 +584,7 @@ window.renderizarUsuariosVonny = async function() {
                 '<button type="button" onclick="window.editarUsuarioVonny(' + idArg + ')" style="padding:4px 9px;background:#3B82F6;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:5px;">Editar</button>' +
 
                 (u.status === 'ATIVO' ? '<button type="button" onclick="window.reenviarEmailUsuarioVonny(' + idArg + ')" title="Reenviar e-mail de acesso" style="padding:4px 9px;background:#E83B84;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:5px;"><i class="fa-solid fa-envelope"></i> Reenviar E-mail</button>' : '') +
+                (u.status === 'ATIVO' && vnConta && u.id !== vnConta.id ? '<button type="button" onclick="window.resetarSenhaUsuarioVonny(' + idArg + ')" title="Resetar senha e enviar link de redefinição" style="padding:4px 9px;background:#B45309;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:5px;"><i class="fa-solid fa-key"></i> Resetar Senha</button>' : '') +
                 '<button type="button" onclick="window.excluirUsuarioVonny(' + idArg + ')" style="padding:4px 9px;color:#EF4444;cursor:pointer;">Desativar</button>' +
 
             '</td>' +
@@ -2164,101 +2176,3 @@ window.initControladoriaLojasVonny = function() {
 };
 
 /* #endregion */
-
-
-/* Gerador de senhas temporárias para novos cadastros — homologação.
- * Não persiste senhas. A criação de contas continua no Supabase Auth.
- */
-(function () {
-    'use strict';
-    function el(id) { return document.getElementById(id); }
-    function admin() { return typeof window.usuarioTemVisaoVonny === 'function' && window.usuarioTemVisaoVonny('administrativo'); }
-    function novo() { var id = el('vnUserIdEdicao'); return id && !id.value.trim(); }
-    function aleatorio(n) {
-        var v = new Uint32Array(1), limite = Math.floor(4294967296 / n) * n;
-        do { window.crypto.getRandomValues(v); } while (v[0] >= limite);
-        return v[0] % n;
-    }
-    function senhaAleatoria() {
-        var grupos = ['ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghijkmnopqrstuvwxyz', '23456789', '!@#$%&*?'];
-        var todos = grupos.join('');
-        var senha = grupos.map(function(g) { return g.charAt(aleatorio(g.length)); });
-        while (senha.length < 14) senha.push(todos.charAt(aleatorio(todos.length)));
-        for (var i = senha.length - 1; i > 0; i--) {
-            var j = aleatorio(i + 1), tmp = senha[i]; senha[i] = senha[j]; senha[j] = tmp;
-        }
-        return senha.join('');
-    }
-    function limparSegredo() {
-        var campo = el('vnUserSenha'), texto = el('vnTextoSenhaTemp'), oculto = el('vnSenhaTempPendente'), caixa = el('vnCaixaSenhaTemp');
-        if (campo) campo.value = '';
-        if (texto) texto.textContent = '';
-        if (oculto) oculto.value = '';
-        if (caixa) caixa.style.display = 'none';
-    }
-    function prepararNovo() {
-        if (!admin() || !novo()) return;
-        var campo = el('vnUserSenha'), email = el('vnUserEmail'), rotulo = el('vnLabelSenhaUsuario'), hint = el('vnHintSenhaUsuario'), troca = el('vnUserTrocaObrigatoria');
-        if (email) email.disabled = false;
-        if (campo) { campo.disabled = false; campo.required = false; campo.placeholder = 'Defina ou gere uma senha'; }
-        if (rotulo) rotulo.textContent = 'Senha inicial / temporária';
-        if (hint) hint.textContent = 'Gere e copie a senha antes de salvar. A conta será criada no Supabase Auth.';
-        if (troca) { if (troca.disabled) troca.checked = true; troca.disabled = false; }
-    }
-    window.gerarSenhaSeguraUsuarioVonny = function () {
-        if (!admin()) return;
-        if (!novo()) { alert('Para redefinir a senha de uma conta existente, use o Supabase Auth.'); return; }
-        if (!el('vnUserSenha') || !el('vnTextoSenhaTemp') || !el('vnCaixaSenhaTemp')) return;
-        prepararNovo();
-        try {
-            var senha = senhaAleatoria();
-            el('vnUserSenha').value = senha;
-            el('vnTextoSenhaTemp').textContent = senha;
-            el('vnCaixaSenhaTemp').style.display = 'block';
-            if (el('vnSenhaTempPendente')) el('vnSenhaTempPendente').value = '';
-            if (el('vnHintSenhaUsuario')) el('vnHintSenhaUsuario').textContent = 'Senha gerada. Copie-a antes de cadastrar.';
-        } catch (e) { limparSegredo(); alert('Não foi possível gerar uma senha segura neste navegador.'); }
-    };
-    window.aoDigitarSenhaFormularioVonny = function () {
-        if (!admin() || !novo()) return;
-        if (el('vnTextoSenhaTemp')) el('vnTextoSenhaTemp').textContent = '';
-        if (el('vnCaixaSenhaTemp')) el('vnCaixaSenhaTemp').style.display = 'none';
-        if (el('vnSenhaTempPendente')) el('vnSenhaTempPendente').value = '';
-        if (el('vnHintSenhaUsuario')) el('vnHintSenhaUsuario').textContent = 'Senha definida manualmente.';
-    };
-    window.copiarSenhaTemporariaVonny = async function () {
-        if (!admin() || !novo()) return;
-        var campo = el('vnUserSenha'), texto = el('vnTextoSenhaTemp');
-        if (!campo || !texto || !texto.textContent || campo.value !== texto.textContent) return;
-        try {
-            await navigator.clipboard.writeText(campo.value);
-            if (el('vnHintSenhaUsuario')) el('vnHintSenhaUsuario').textContent = 'Senha copiada. Agora você pode cadastrar o usuário.';
-        } catch (e) { alert('Não foi possível copiar automaticamente. Selecione e copie a senha exibida.'); }
-    };
-    ['limparFormularioUsuarioVonny', 'editarUsuarioVonny', 'sairLoginVonny'].forEach(function (nome) {
-        var anterior = window[nome];
-        if (typeof anterior !== 'function') return;
-        window[nome] = function () {
-            limparSegredo();
-            var retorno = anterior.apply(this, arguments);
-            if (nome === 'limparFormularioUsuarioVonny') prepararNovo();
-            return retorno;
-        };
-    });
-    if (typeof MutationObserver !== 'undefined') {
-        var ultimoFormulario = null;
-        var observar = function () {
-            var form = el('vnFormUsuario');
-            if (form !== ultimoFormulario) {
-                ultimoFormulario = form;
-                if (form) prepararNovo();
-            }
-        };
-        var iniciar = function () {
-            observar();
-            if (document.body) new MutationObserver(observar).observe(document.body, {childList:true, subtree:true});
-        };
-        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar, {once:true});
-        else iniciar();
-    }
-})();

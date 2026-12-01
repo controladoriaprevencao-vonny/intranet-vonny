@@ -11,7 +11,7 @@
         usuario: 'admin',
         login: 'admin',
         email: 'admin@vonny.com.br',
-        senha: '123',
+        senha: '123456',
         perfil: 'admin',
         nivel: 'admin',
         role: 'admin',

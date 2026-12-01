@@ -1703,7 +1703,6 @@ window.salvarUsuarioVonny = function(event) {
         };
         if (exigirTroca && senhaDigitada) {
             window._VN_SENHAS_TEMP_REVELADAS_TABELA[novoId] = true;
-        }
         usuarios.push(novoUsuario);
         window.salvarUsuariosVonny(usuarios);
         window.renderizarUsuariosVonny();

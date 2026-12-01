@@ -45,7 +45,7 @@ window.realizarLoginVonny = function(event) {
             visoes: ['inicio', 'controladoria', 'recebimento', 'financeiro', 'historico', 'administrativo']
         };
 
-        sessionStorage.setItem(window._VN_SESSAO_KEY || 'vn_sessao_ativa_v1', JSON.stringify({
+        sessionStorage.setItem('vn_sessao_ativa_v1', JSON.stringify({
             autenticado: true,
             usuario: 'admin',
             nome: 'Administrador Master',
@@ -56,15 +56,13 @@ window.realizarLoginVonny = function(event) {
         if (erroBox) { erroBox.style.display = 'none'; erroBox.textContent = ''; }
         if (campoSenha) campoSenha.value = '';
         if (typeof window.atualizarInterfaceSessaoVonny === 'function') window.atualizarInterfaceSessaoVonny();
-        if (typeof window.registrarHistoricoVonny === 'function') window.registrarHistoricoVonny('ACESSO', 'Login realizado pelo Administrador Master.', 'LOGIN');
-
-        var primeiraVisao = typeof window.obterPrimeiraVisaoLiberadaVonny === 'function' ? window.obterPrimeiraVisaoLiberadaVonny() : 'inicio';
-        if (primeiraVisao && typeof loadModule === 'function') loadModule(primeiraVisao);
+        
+        window.location.reload();
         return;
     }
 
-    // Consulta no Supabase para os demais usuários (como o Josué)
-    var clienteDb = obterClienteSupabase();
+    // Consulta no Supabase para os demais usuários
+    var clienteDb = typeof obterClienteSupabase === 'function' ? obterClienteSupabase() : null;
     if (!clienteDb) {
         if (erroBox) {
             erroBox.textContent = 'Erro de conexão com o Supabase.';
@@ -90,15 +88,7 @@ window.realizarLoginVonny = function(event) {
                 return;
             }
 
-            if (String(encontrado.status || 'ATIVO').toUpperCase() !== 'ATIVO') {
-                if (erroBox) {
-                    erroBox.textContent = 'Este usuário está INATIVO.';
-                    erroBox.style.display = 'block';
-                }
-                return;
-            }
-
-            sessionStorage.setItem(window._VN_SESSAO_KEY || 'vn_sessao_ativa_v1', JSON.stringify({
+            sessionStorage.setItem('vn_sessao_ativa_v1', JSON.stringify({
                 autenticado: true,
                 usuario: encontrado.usuario || encontrado.email,
                 nome: encontrado.nome || encontrado.usuario,
@@ -106,13 +96,7 @@ window.realizarLoginVonny = function(event) {
             }));
             localStorage.setItem('vn_usuario_logado', JSON.stringify(encontrado));
 
-            if (erroBox) { erroBox.style.display = 'none'; erroBox.textContent = ''; }
-            if (campoSenha) campoSenha.value = '';
-            if (typeof window.atualizarInterfaceSessaoVonny === 'function') window.atualizarInterfaceSessaoVonny();
-            if (typeof window.registrarHistoricoVonny === 'function') window.registrarHistoricoVonny('ACESSO', 'Login realizado por ' + encontrado.usuario, 'LOGIN');
-
-            var primeiraVisao = typeof window.obterPrimeiraVisaoLiberadaVonny === 'function' ? window.obterPrimeiraVisaoLiberadaVonny() : 'inicio';
-            if (primeiraVisao && typeof loadModule === 'function') loadModule(primeiraVisao);
+            window.location.reload();
         })
         .catch(function(err) {
             console.error('Erro na consulta:', err);
@@ -122,7 +106,6 @@ window.realizarLoginVonny = function(event) {
             }
         });
 };
-
 
 
 /* ==========================================================================

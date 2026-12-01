@@ -1,0 +1,109 @@
+import { createClient } from "npm:@supabase/supabase-js@2.120.0";
+
+// CORS is not an authorization boundary. Every POST validates the JWT and profile.
+const origin = "https://controladoriaprevencao-vonny.github.io";
+const cors = {
+  "Access-Control-Allow-Origin": origin,
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Vary": "Origin",
+  "Cache-Control": "no-store",
+};
+function reply(status: number, message: string) {
+  return new Response(JSON.stringify({ ok: status < 400, message }), {
+    status, headers: { ...cors, "Content-Type": "application/json" },
+  });
+}
+const views = ["inicio","controladoria","recebimento","financeiro","historico","administrativo"];
+const strong = (s: unknown): s is string => typeof s === "string" &&
+  s.length >= 12 && new TextEncoder().encode(s).length <= 72 &&
+  /[A-Z]/.test(s) && /[a-z]/.test(s) && /[0-9]/.test(s) && /[^A-Za-z0-9]/.test(s);
+const str = (v: unknown, max: number) => typeof v === "string" ? v.trim().slice(0, max) : "";
+Deno.serve(async (req) => {
+  if (req.headers.get("origin") !== origin) return reply(403, "Origem não autorizada.");
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+  if (req.method !== "POST") return reply(405, "Método não permitido.");
+  try {
+    const url = Deno.env.get("SUPABASE_URL")!;
+    const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
+    if (!url || !key || !anon) return reply(503, "Configuração do servidor incompleta.");
+    const token = req.headers.get("authorization")?.match(/^Bearer (.+)$/i)?.[1];
+    if (!token) return reply(401, "Sessão inválida.");
+    const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data, error } = await db.auth.getUser(token);
+    if (error || !data.user) return reply(401, "Sessão inválida.");
+    const user = data.user;
+    const { data: perfil, error: profileError } = await db.from("intranet_perfis")
+      .select("id,status,visoes").eq("id", user.id).maybeSingle();
+    if (profileError) return reply(503, "Não foi possível verificar o perfil.");
+    if (!perfil || perfil.status !== "ATIVO") return reply(403, "Perfil inativo.");
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object") return reply(400, "Solicitação inválida.");
+
+    if (body.acao === "trocar_senha") {
+      if (user.app_metadata?.vn_troca_obrigatoria !== true) return reply(409, "Não há troca obrigatória pendente.");
+      if (!strong(body.senha)) return reply(400, "A nova senha precisa atender aos requisitos de segurança.");
+      // Use the user's own token so Auth applies its normal password-change checks.
+      // Do not clear the server-owned flag unless Auth confirms the password update.
+      const changed = await fetch(url + "/auth/v1/user", {
+        method: "PUT",
+        headers: { Authorization: "Bearer " + token, apikey: anon, "Content-Type": "application/json" },
+        body: JSON.stringify({ password: body.senha }),
+      });
+      if (!changed.ok) {
+        const failure = await changed.json().catch(() => ({}));
+        if (failure.code === "same_password" || failure.error_code === "same_password") {
+          return reply(400, "Escolha uma senha diferente da atual.");
+        }
+        return reply(400, "O Auth não aceitou a nova senha. Confira os requisitos ou entre novamente.");
+      }
+      const { error: flagError } = await db.auth.admin.updateUserById(user.id, {
+        app_metadata: { vn_troca_obrigatoria: false },
+      });
+      if (flagError) return reply(503, "Senha atualizada, mas a liberação não foi concluída. Entre novamente e solicite suporte.");
+      return reply(200, "Senha alterada.");
+    }
+
+    if (body.acao !== "criar_usuario") return reply(400, "Ação inválida.");
+    if (user.app_metadata?.vn_troca_obrigatoria === true ||
+        !Array.isArray(perfil.visoes) || !perfil.visoes.includes("administrativo")) {
+      return reply(403, "Somente administradores ativos podem cadastrar usuários.");
+    }
+    const email = str(body.email, 254).toLowerCase();
+    const nome = str(body.nome, 150);
+    const usuario = str(body.usuario, 100).toLowerCase();
+    const cargo = str(body.cargo, 150);
+    const departamento = str(body.departamento, 150);
+    const status = body.status;
+    const visoes = body.visoes;
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !nome || !usuario ||
+        !strong(body.senha) || !["ATIVO","INATIVO"].includes(status) ||
+        !Array.isArray(visoes) || !visoes.length || visoes.some(v => !views.includes(v)) ||
+        typeof body.exigirTroca !== "boolean") return reply(400, "Confira os campos, a senha e as permissões.");
+    // Refuse a duplicate profile before creating a new Auth account.
+    const { data: duplicado, error: duplicateError } = await db.from("intranet_perfis")
+      .select("id").eq("usuario", usuario).limit(1);
+    if (duplicateError) return reply(503, "Não foi possível verificar o cadastro.");
+    if (duplicado?.length) return reply(409, "Nome de usuário já cadastrado.");
+    // Administrator-provisioned account; no public signup and no plaintext password column.
+    const { data: criado, error: createError } = await db.auth.admin.createUser({
+      email, password: body.senha, email_confirm: true,
+      app_metadata: { vn_troca_obrigatoria: body.exigirTroca },
+    });
+    if (createError || !criado.user) return reply(400, "O Auth não aceitou o cadastro. Confira se o e-mail já existe e a política de senha.");
+    const id = criado.user.id;
+    const { error: insertError } = await db.from("intranet_perfis").insert({
+      id, email, nome, usuario, cargo, departamento, status, visoes: [...new Set(visoes)],
+    });
+    if (insertError) {
+      // Only undo the Auth account created by this request.
+      const { error: rollbackError } = await db.auth.admin.deleteUser(id);
+      if (rollbackError) return reply(503, "Falha no perfil e na reversão da nova conta. Consulte Authentication > Users antes de repetir.");
+      return reply(409, "Não foi possível vincular o perfil. A nova conta foi revertida.");
+    }
+    return reply(201, "Usuário cadastrado com sucesso.");
+  } catch {
+    return reply(500, "Falha no servidor. Não repita automaticamente; consulte o cadastro.");
+  }
+});

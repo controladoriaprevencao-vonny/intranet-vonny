@@ -1,13 +1,19 @@
-// 1. Inicialização segura do Supabase (aproveitando o ambiente global)
-let _supabase = null;
-if (window.supabase) {
-    // Usa as constantes globais do env.js ou define com segurança
-    const urlSupabase = (typeof SUPABASE_URL !== 'undefined') ? SUPABASE_URL : 'https://ugtfkulvalxmnxfwcoxk.supabase.co';
-    const keySupabase = (typeof SUPABASE_ANON_KEY !== 'undefined') ? SUPABASE_ANON_KEY : 'sb_publishable_ZrcdM_MqA7aaBAPRiWLfxg_gl1kuVAR';
-    
-    _supabase = window.supabase.createClient(urlSupabase, keySupabase);
-} else {
-    console.warn("Biblioteca do Supabase não encontrada no carregamento inicial.");
+// --- INICIALIZAÇÃO SEGURA E DINÂMICA DO SUPABASE ---
+function obterClienteSupabase() {
+    if (window._supabaseCliente) return window._supabaseCliente;
+
+    if (window.supabase) {
+        const urlSupabase = (typeof SUPABASE_URL !== 'undefined') ? SUPABASE_URL : 'https://ugtfkulvalxmnxfwcoxk.supabase.co';
+        const keySupabase = (typeof SUPABASE_ANON_KEY !== 'undefined') ? SUPABASE_ANON_KEY : 'sb_publishable_ZrcdM_MqA7aaBAPRiWLfxg_gl1kuVAR';
+        
+        try {
+            window._supabaseCliente = window.supabase.createClient(urlSupabase, keySupabase);
+            return window._supabaseCliente;
+        } catch (e) {
+            console.error('Erro ao criar cliente Supabase:', e);
+        }
+    }
+    return null;
 }
 
 // 2. Garante que o tema padrão seja 'dark' (Modo Escuro) se nada foi salvo ainda

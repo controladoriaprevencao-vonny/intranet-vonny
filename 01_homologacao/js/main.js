@@ -1632,7 +1632,6 @@ window.salvarUsuarioVonny = function(event) {
                 if (sessao && String(sessao.usuario || '').toLowerCase() === usuario.toLowerCase()) {
                     window.limparFormularioUsuarioVonny();
                     window.sairLoginVonny();
-                    return;
                 }
             }
             window.registrarHistoricoVonny(

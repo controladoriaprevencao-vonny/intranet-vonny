@@ -1589,44 +1589,68 @@ window.salvarUsuarioVonny = function(event) {
         return;
     }
 
-    var usuarios = window.obterUsuariosVonny();
-    var duplicado = usuarios.find(function(u) {
-        return String(u.usuario || '').trim().toLowerCase() === usuario.toLowerCase() && u.id !== idEdicao;
-    });
-    if (duplicado) {
-        alert('Já existe outro usuário cadastrado com o login "' + usuario + '".');
+    var clienteDb = typeof obterClienteSupabase === 'function' ? obterClienteSupabase() : null;
+    if (!clienteDb) {
+        alert('Erro de conexão com o Supabase.');
         return;
     }
 
-    if (idEdicao) {
-        var idx = usuarios.findIndex(function(u) { return u.id === idEdicao; });
-        if (idx !== -1) {
-            var atualConta = window.normalizarContaUsuarioVonny(usuarios[idx]);
-            var senhaFinal = senhaDigitada ? senhaDigitada : atualConta.senha;
-            var historicoFinal = senhaDigitada
-                ? window.registrarSenhaNoHistoricoVonny(atualConta, senhaDigitada)
-                : atualConta.historicoSenhas;
-            var trocaFinal = senhaDigitada ? true : exigirTroca;
+    // Objeto do usuário a ser salvo na nuvem
+    var dadosUsuarioSupabase = {
+        nome: nome,
+        email: email,
+        usuario: usuario,
+        cargo: cargo,
+        departamento: departamento,
+        status: status,
+        visoes: visoesSelecionadas,
+        exigir_troca_senha: exigirTroca
+    };
 
-            if (trocaFinal && senhaFinal) {
-                window._VN_SENHAS_TEMP_REVELADAS_TABELA[idEdicao] = true;
-            } else {
-                delete window._VN_SENHAS_TEMP_REVELADAS_TABELA[idEdicao];
-            }
+    if (senhaDigitada) {
+        dadosUsuarioSupabase.senha = senhaDigitada;
+    }
 
-            usuarios[idx] = {
-                id: idEdicao,
+    // Se for edição, atualiza; se for novo, insere
+    var querySupabase = idEdicao 
+        ? clienteDb.from('intranet_usuarios').update(dadosUsuarioSupabase).eq('id', idEdicao)
+        : clienteDb.from('intranet_usuarios').insert([dadosUsuarioSupabase]);
+
+    querySupabase.then(function(response) {
+        var erro = response.error;
+        if (erro) {
+            console.error('Erro ao salvar no Supabase:', erro);
+            alert('Erro ao salvar no banco de dados: ' + erro.message);
+            return;
+        }
+
+        alert(idEdicao ? 'Usuário atualizado com sucesso no Supabase!' : 'Usuário cadastrado com sucesso no Supabase!');
+
+        // Fecha o modal de usuário se existir
+        var modalEl = document.getElementById('vnModalUsuario');
+        if (modalEl) modalEl.style.display = 'none';
+
+        // Dispara e-mail de boas-vindas caso seja um novo usuário
+        if (!idEdicao && typeof window.dispararEmailBoasVindasNovoUsuarioVonny === 'function') {
+            window.dispararEmailBoasVindasNovoUsuarioVonny({
                 nome: nome,
                 email: email,
+                usuario: usuario,
                 cargo: cargo,
                 departamento: departamento,
-                usuario: usuario,
-                senha: senhaFinal,
-                historicoSenhas: historicoFinal,
-                status: status,
-                exigirTrocaSenha: trocaFinal,
+                senhaTemporaria: senhaDigitada,
                 visoes: visoesSelecionadas
-            };
+            });
+        }
+
+        if (typeof window.renderizarUsuariosVonny === 'function') {
+            window.renderizarUsuariosVonny();
+        }
+    }).catch(function(err) {
+        console.error('Erro crítico ao salvar usuário:', err);
+        alert('Erro ao comunicar com o servidor.');
+    });
+};
             window.salvarUsuariosVonny(usuarios);
             window.renderizarUsuariosVonny();
             window.atualizarInterfaceSessaoVonny();

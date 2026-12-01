@@ -81,8 +81,26 @@ function escaparAtributoJs(val) {
 }
 
 // Convites e recuperação são enviados pelo Supabase Auth, não pelo navegador.
-window.reenviarEmailUsuarioVonny = function() {
-    alert('Use Authentication > Users no Supabase para enviar o convite ou a recuperação.');
+var vnEmailsEmEnvio = new Set();
+function vnMensagemEmail(status) {
+    if (status === 'aceito') return 'O serviço de e-mail aceitou o envio. Confira a caixa de entrada e o spam.';
+    if (status === 'solicitado') return 'Envio solicitado ao serviço de e-mail; a entrega ainda não foi confirmada.';
+    if (status === 'inativo') return 'E-mail não enviado: cadastro inativo.';
+    return 'Cadastro salvo, mas não foi possível enviar o e-mail. Use Reenviar E-mail.';
+}
+window.reenviarEmailUsuarioVonny = async function(idUsuario) {
+    if (!window.usuarioTemVisaoVonny('administrativo')) return;
+    var alvo = window.obterUsuariosVonny().find(function(u){return u.id === idUsuario;});
+    if (!alvo || alvo.status !== 'ATIVO') { alert('Selecione um usuário ativo.'); return; }
+    if (vnEmailsEmEnvio.has(idUsuario)) return;
+    if (!confirm('Reenviar o e-mail de acesso para '+alvo.email+'? Um novo link individual será gerado.')) return;
+    vnEmailsEmEnvio.add(idUsuario);
+    try {
+        var resposta = await vnChamarGestaoUsuarios({acao:'reenviar_email',id:idUsuario});
+        alert(vnMensagemEmail(resposta.emailStatus));
+        window.registrarHistoricoVonny('ACESSO','Solicitou reenvio de e-mail para '+alvo.usuario,'USUARIOS');
+    } catch(e) { alert(e.message || 'Não foi possível reenviar o e-mail.'); }
+    finally { vnEmailsEmEnvio.delete(idUsuario); }
 };
 
 /* #endregion */
@@ -477,9 +495,9 @@ window.salvarUsuarioVonny = async function(event) {
         var btn = document.getElementById('vnBtnSalvarUsuario');
         if (btn) btn.disabled = true;
         try {
-            await vnChamarGestaoUsuarios(novoPerfil);
+            var resposta = await vnChamarGestaoUsuarios(novoPerfil);
             window.limparFormularioUsuarioVonny();
-            alert('Usuário cadastrado no Supabase. Entregue a senha inicial por um canal seguro.');
+            alert('Usuário cadastrado com sucesso. ' + vnMensagemEmail(resposta.emailStatus));
             await window.renderizarUsuariosVonny();
             window.registrarHistoricoVonny('ACESSO','Cadastrou perfil de '+novoPerfil.usuario,'USUARIOS');
         } catch(e) {
@@ -554,6 +572,7 @@ window.renderizarUsuariosVonny = async function() {
             '<td style="padding:9px 12px;white-space:nowrap;">' +
                 '<button type="button" onclick="window.editarUsuarioVonny(' + idArg + ')" style="padding:4px 9px;background:#3B82F6;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:5px;">Editar</button>' +
 
+                (u.status === 'ATIVO' ? '<button type="button" onclick="window.reenviarEmailUsuarioVonny(' + idArg + ')" title="Reenviar e-mail de acesso" style="padding:4px 9px;background:#E83B84;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:5px;"><i class="fa-solid fa-envelope"></i> Reenviar E-mail</button>' : '') +
                 '<button type="button" onclick="window.excluirUsuarioVonny(' + idArg + ')" style="padding:4px 9px;color:#EF4444;cursor:pointer;">Desativar</button>' +
 
             '</td>' +
@@ -1215,6 +1234,13 @@ function toggleTheme() {
 }
 
 async function vnInicializar() {
+    // O link recebido por e-mail contém um token de uso único no fragmento.
+    var hashAcesso = new URLSearchParams(window.location.hash.slice(1));
+    var tokenAcesso = hashAcesso.get('vn_recuperacao');
+    if (tokenAcesso) {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        if (!confirm('Abrir o link de acesso recebido por e-mail para definir uma senha? Isso trocará a sessão atual, se houver.')) tokenAcesso = null;
+    }
     // Elimina dados de autenticação legados, sem alterar lojas ou histórico.
     try {
         ['vonny_intranet_usuarios_v1','vn_usuario_logado'].forEach(function(k){localStorage.removeItem(k);});
@@ -1225,6 +1251,7 @@ async function vnInicializar() {
     window.atualizarInterfaceSessaoVonny();
     var db = obterClienteSupabase();
     if(!db) { vnErro('vnLoginErro','Supabase não carregado. Confira a configuração e a ordem dos scripts.'); return; }
+    if (tokenAcesso) vnSessaoEmRestauracao = true;
     db.auth.onAuthStateChange(function(event, session) {
         if (event === 'PASSWORD_RECOVERY') vnRecuperacao = true;
         if (event === 'SIGNED_OUT') { vnLimparSessao(); return; }
@@ -1239,6 +1266,20 @@ async function vnInicializar() {
             },0);
         }
     });
+    if (tokenAcesso) {
+        try {
+            var resultado = await db.auth.verifyOtp({token_hash:tokenAcesso,type:'recovery'});
+            if (resultado.error || !resultado.data.session) throw new Error('Link inválido ou expirado. Solicite o reenvio ao administrador.');
+            vnRecuperacao = true;
+            if (!await vnRestaurarSessao(false)) return;
+            window.atualizarInterfaceSessaoVonny();
+        } catch(e) {
+            vnErro('vnLoginErro',e.message || 'Não foi possível validar o link. Solicite outro e-mail.');
+        } finally {
+            tokenAcesso = null;
+            vnSessaoEmRestauracao = false;
+        }
+    }
 }
 if (document.readyState === 'complete') vnInicializar();
 else window.addEventListener('load', vnInicializar, {once:true});

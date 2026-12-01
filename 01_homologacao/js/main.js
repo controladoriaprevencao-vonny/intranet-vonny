@@ -1,4 +1,4 @@
-// Inicialização segura do Supabase (aproveitando o ambiente global)
+// 1. Inicialização segura do Supabase (aproveitando o ambiente global)
 let _supabase = null;
 if (window.supabase) {
     // Usa as constantes globais do env.js ou define com segurança
@@ -10,6 +10,14 @@ if (window.supabase) {
     console.warn("Biblioteca do Supabase não encontrada no carregamento inicial.");
 }
 
+// 2. Garante que o tema padrão seja 'dark' (Modo Escuro) se nada foi salvo ainda
+if (!localStorage.getItem('vn_tema_intranet')) {
+    localStorage.setItem('vn_tema_intranet', 'dark');
+    document.documentElement.setAttribute('data-theme', 'dark');
+} else {
+    const temaSalvo = localStorage.getItem('vn_tema_intranet');
+    document.documentElement.setAttribute('data-theme', temaSalvo);
+}
 
 // 2. Substitua a sua função de autenticação/login antiga por esta:
 async function fazerLoginNoSistema(emailDigitado, senhaDigitada) {

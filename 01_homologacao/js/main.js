@@ -1,13 +1,11 @@
-// 1. Inicializa o Supabase com as suas credenciais reais
-const SUPABASE_URL = 'https://ugtfkulvalxmnxfwcoxk.supabase.co'; // Sua URL do projeto
-const SUPABASE_ANON_KEY = 'sb_publishable_ZrcdM_MqA7aaBAPRiWLfxg_gl1kuVAR';            // Sua Publishable Key longa
-
-// Inicialização segura do Supabase (evita travar se a biblioteca demorar)
+// Inicialização segura do Supabase (aproveitando o ambiente global)
 let _supabase = null;
 if (window.supabase) {
-    const SUPABASE_URL = 'https://ugtfkulvalxmnxfwcoxk.supabase.co';
-    const SUPABASE_ANON_KEY = 'sb_publishable_ZrcdM_MqA7aaBAPRiWLfxg_gl1kuVAR'; // Cole aqui sua Publishable Key do Supabase
-    _supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    // Usa as constantes globais do env.js ou define com segurança
+    const urlSupabase = (typeof SUPABASE_URL !== 'undefined') ? SUPABASE_URL : 'https://ugtfkulvalxmnxfwcoxk.supabase.co';
+    const keySupabase = (typeof SUPABASE_ANON_KEY !== 'undefined') ? SUPABASE_ANON_KEY : 'sb_publishable_ZrcdM_MqA7aaBAPRiWLfxg_gl1kuVAR';
+    
+    _supabase = window.supabase.createClient(urlSupabase, keySupabase);
 } else {
     console.warn("Biblioteca do Supabase não encontrada no carregamento inicial.");
 }

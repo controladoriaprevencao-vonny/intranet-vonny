@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
+import { montarEmailBoasVindasSerafimVonny } from "./email.ts";
 
 // CORS is not an authorization boundary. Every POST validates the JWT and profile.
 const origin = "https://controladoriaprevencao-vonny.github.io";
@@ -9,10 +10,43 @@ const cors = {
   "Vary": "Origin",
   "Cache-Control": "no-store",
 };
-function reply(status: number, message: string) {
-  return new Response(JSON.stringify({ ok: status < 400, message }), {
+function reply(status: number, message: string, extra: Record<string, unknown> = {}) {
+  return new Response(JSON.stringify({ ok: status < 400, message, ...extra }), {
     status, headers: { ...cors, "Content-Type": "application/json" },
   });
+}
+// Reutiliza o endpoint de boas-vindas configurado na intranet original.
+const webhookBoasVindas = "https://script.google.com/macros/s/AKfycbyn6H4r_WOwUKGch9WwpESbEOflyZuBcM8CfFRjiptDkQcebOLY9JCECTzsHDaN3xUN/exec";
+const site = "https://controladoriaprevencao-vonny.github.io/intranet-vonny/01_homologacao/";
+async function enviarBoasVindas(db: ReturnType<typeof createClient>, alvo: any): Promise<string> {
+  if (alvo.status !== "ATIVO") return "inativo";
+  try {
+    const conta = await db.auth.admin.getUserById(alvo.id);
+    if (conta.error || !conta.data.user || conta.data.user.email?.toLowerCase() !== alvo.email.toLowerCase()) return "falhou";
+    const link = await db.auth.admin.generateLink({ type: "recovery", email: alvo.email });
+    if (link.error || !link.data.properties?.hashed_token) return "falhou";
+    const linkSenha = site + "#vn_recuperacao=" + encodeURIComponent(link.data.properties.hashed_token);
+    const payload = montarEmailBoasVindasSerafimVonny({ ...alvo, linkSenha });
+    const response = await fetch(webhookBoasVindas, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ ...payload, usuario: {
+        nome: alvo.nome, email: alvo.email, usuario: alvo.usuario, cargo: alvo.cargo,
+        departamento: alvo.departamento, visoes: alvo.visoes
+      }}),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!response.ok || response.url.includes("accounts.google.com")) return "falhou";
+    const raw = await response.text();
+    try {
+      const body = JSON.parse(raw);
+      if (body.ok === false || body.success === false || body.error || ["error","erro","failed"].includes(String(body.status).toLowerCase())) return "falhou";
+      if (body.ok === true || body.success === true || ["ok","success","sent","sucesso"].includes(String(body.status).toLowerCase())) return "aceito";
+    } catch { /* Existing Apps Script may return text rather than JSON. */ }
+    if (/<!doctype html|<html/i.test(raw)) return "falhou";
+    // HTTP success is not proof that a message reached the inbox.
+    return "solicitado";
+  } catch { return "falhou"; }
 }
 const views = ["inicio","controladoria","recebimento","financeiro","historico","administrativo"];
 const strong = (s: unknown): s is string => typeof s === "string" &&
@@ -65,10 +99,20 @@ Deno.serve(async (req) => {
       return reply(200, "Senha alterada.");
     }
 
-    if (body.acao !== "criar_usuario") return reply(400, "Ação inválida.");
+    if (!["criar_usuario","reenviar_email"].includes(body.acao)) return reply(400, "Ação inválida.");
     if (user.app_metadata?.vn_troca_obrigatoria === true ||
         !Array.isArray(perfil.visoes) || !perfil.visoes.includes("administrativo")) {
       return reply(403, "Somente administradores ativos podem cadastrar usuários.");
+    }
+    if (body.acao === "reenviar_email") {
+      if (typeof body.id !== "string" || !/^[0-9a-f-]{36}$/i.test(body.id)) return reply(400, "Usuário inválido.");
+      const { data: alvo, error: alvoError } = await db.from("intranet_perfis")
+        .select("id,email,nome,usuario,cargo,departamento,status,visoes").eq("id", body.id).maybeSingle();
+      if (alvoError || !alvo) return reply(404, "Perfil não encontrado.");
+      if (alvo.status !== "ATIVO") return reply(409, "Ative o usuário antes de enviar o e-mail.");
+      const emailStatus = await enviarBoasVindas(db, alvo);
+      if (emailStatus === "falhou") return reply(502, "Não foi possível enviar o e-mail. Confira a integração de envio.");
+      return reply(200, "Solicitação de e-mail processada.", { emailStatus });
     }
     const email = str(body.email, 254).toLowerCase();
     const nome = str(body.nome, 150);
@@ -102,7 +146,8 @@ Deno.serve(async (req) => {
       if (rollbackError) return reply(503, "Falha no perfil e na reversão da nova conta. Consulte Authentication > Users antes de repetir.");
       return reply(409, "Não foi possível vincular o perfil. A nova conta foi revertida.");
     }
-    return reply(201, "Usuário cadastrado com sucesso.");
+    const emailStatus = await enviarBoasVindas(db, { id, email, nome, usuario, cargo, departamento, status, visoes });
+    return reply(201, "Usuário cadastrado com sucesso.", { emailStatus });
   } catch {
     return reply(500, "Falha no servidor. Não repita automaticamente; consulte o cadastro.");
   }

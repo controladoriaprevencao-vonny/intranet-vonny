@@ -95,6 +95,7 @@ window.reenviarEmailUsuarioVonny = function() {
 var vnConta = null;
 var vnUsuarios = [];
 var vnRecuperacao = false;
+var vnTrocaObrigatoria = false;
 var vnGeracaoSessao = 0;
 var vnSessaoEmRestauracao = false;
 var vnCamposPerfil = 'id,nome,email,usuario,cargo,departamento,status,visoes';
@@ -112,6 +113,7 @@ function vnLimparSessao() {
     vnConta = null;
     vnUsuarios = [];
     vnRecuperacao = false;
+    vnTrocaObrigatoria = false;
     var app = document.getElementById('app-container');
     if (app) app.replaceChildren();
     window.atualizarInterfaceSessaoVonny();
@@ -139,9 +141,11 @@ async function vnRestaurarSessao(abrirModulo) {
         return false;
     }
     vnConta = perfil.data;
+    vnTrocaObrigatoria = data.user.app_metadata?.vn_troca_obrigatoria === true;
+    if (vnTrocaObrigatoria) { var app = document.getElementById('app-container'); if (app) app.replaceChildren(); }
     vnUsuarios = [];
     window.atualizarInterfaceSessaoVonny();
-    if (abrirModulo && !vnRecuperacao) {
+    if (abrirModulo && !window.precisaTrocarSenhaVonny()) {
         var primeira = window.obterPrimeiraVisaoLiberadaVonny();
         if (primeira) loadModule(primeira);
     }
@@ -154,7 +158,7 @@ window.estaAutenticadoVonny = function() {
     return String(conta.status || 'ATIVO').toUpperCase() === 'ATIVO';
 };
 
-window.precisaTrocarSenhaVonny = function() { return vnRecuperacao; };
+window.precisaTrocarSenhaVonny = function() { return vnRecuperacao || vnTrocaObrigatoria; };
 
 
 window.usuarioTemVisaoVonny = function(moduloOuChave) {
@@ -332,7 +336,7 @@ window.realizarLoginVonny = async function(event) {
 };
 window.confirmarTrocaSenhaObrigatoriaVonny = async function(event) {
     if (event) event.preventDefault();
-    if (!vnConta || !vnRecuperacao) return;
+    if (!vnConta || !window.precisaTrocarSenhaVonny()) return;
     var nova = document.getElementById('vnNovaSenhaInput');
     var conf = document.getElementById('vnConfirmarSenhaInput');
     var senha = nova ? nova.value : '';
@@ -340,14 +344,20 @@ window.confirmarTrocaSenhaObrigatoriaVonny = async function(event) {
         vnErro('vnTrocaSenhaErro', 'Use 12 caracteres, maiúscula, minúscula, número e símbolo. Confirme a senha.'); return;
     }
     try {
-        var { error } = await obterClienteSupabase().auth.updateUser({password: senha});
-        if (error) throw error;
+        if (vnTrocaObrigatoria) {
+            await vnChamarGestaoUsuarios({acao:'trocar_senha', senha:senha});
+            var refresh = await obterClienteSupabase().auth.refreshSession();
+            if (refresh.error) { await window.sairLoginVonny(); return; }
+        } else {
+            var { error } = await obterClienteSupabase().auth.updateUser({password: senha});
+            if (error) throw error;
+        }
         vnRecuperacao = false;
         if (nova) nova.value = ''; if (conf) conf.value = '';
         vnErro('vnTrocaSenhaErro', '');
         await vnRestaurarSessao(true);
-        alert('Senha alterada com sucesso.');
-    } catch (e) { console.error(e); vnErro('vnTrocaSenhaErro', 'Não foi possível alterar a senha. Solicite outro link.'); }
+        if (!window.precisaTrocarSenhaVonny()) alert('Senha alterada com sucesso.');
+    } catch (e) { vnErro('vnTrocaSenhaErro', e.message || 'Não foi possível alterar a senha.'); }
 };
 window.sairLoginVonny = async function() {
     try {
@@ -429,12 +439,57 @@ window.editarUsuarioVonny = function(idUsuario) {
     var modal=document.getElementById('vnModalUsuario'); if(modal) modal.style.display='flex';
 };
 
+var vnCadastroEmAndamento = false;
+async function vnChamarGestaoUsuarios(payload) {
+    var db = obterClienteSupabase();
+    var result = await db.functions.invoke('vonny-homologacao-usuarios', {body:payload});
+    if (result.error) {
+        var msg = 'Não foi possível concluir. Verifique se a função vonny-homologacao-usuarios foi publicada no Supabase.';
+        if (result.error.context && typeof result.error.context.json === 'function') {
+            try { var resposta = await result.error.context.json(); if (resposta.message) msg = resposta.message; } catch (_) {}
+        }
+        throw new Error(msg);
+    }
+    if (!result.data || result.data.ok !== true) throw new Error('Operação não confirmada pelo servidor.');
+    return result.data;
+}
 window.salvarUsuarioVonny = async function(event) {
     if (event) event.preventDefault();
     if (!window.usuarioTemVisaoVonny('administrativo')) return;
     function valor(id) { var el=document.getElementById(id); return (el ? el.value : '').trim(); }
     var id = valor('vnUserIdEdicao');
-    if (!id) { alert('Crie a conta em Authentication > Users e vincule seu perfil pelo SQL fornecido.'); return; }
+    if (!id) {
+        if (vnCadastroEmAndamento) return;
+        var senhaCampo = document.getElementById('vnUserSenha');
+        var trocaCampo = document.getElementById('vnUserTrocaObrigatoria');
+        var senha = senhaCampo ? senhaCampo.value : '';
+        var novoPerfil = {
+            acao:'criar_usuario', nome:valor('vnUserNome'), email:valor('vnUserEmail').toLowerCase(),
+            usuario:valor('vnUserLogin').toLowerCase(), cargo:valor('vnUserCargo'),
+            departamento:valor('vnUserDepartamento'), status:valor('vnUserStatus').toUpperCase(),
+            visoes:Array.from(document.querySelectorAll('.vn-chk-visao:checked'), function(c){return c.value;}),
+            senha:senha, exigirTroca:Boolean(trocaCampo && trocaCampo.checked)
+        };
+        if (!novoPerfil.nome || !novoPerfil.usuario || !novoPerfil.email || !novoPerfil.visoes.length || !window.avaliarForcaSenhaVonny(senha).valida) {
+            alert('Preencha nome, e-mail, usuário, visões e uma senha segura de pelo menos 12 caracteres.'); return;
+        }
+        vnCadastroEmAndamento = true;
+        var btn = document.getElementById('vnBtnSalvarUsuario');
+        if (btn) btn.disabled = true;
+        try {
+            await vnChamarGestaoUsuarios(novoPerfil);
+            window.limparFormularioUsuarioVonny();
+            alert('Usuário cadastrado no Supabase. Entregue a senha inicial por um canal seguro.');
+            await window.renderizarUsuariosVonny();
+            window.registrarHistoricoVonny('ACESSO','Cadastrou perfil de '+novoPerfil.usuario,'USUARIOS');
+        } catch(e) {
+            alert(e.message || 'Não foi possível cadastrar. Confira o Supabase antes de repetir.');
+        } finally {
+            novoPerfil.senha = ''; senha = ''; vnCadastroEmAndamento = false;
+            if (btn) btn.disabled = false;
+        }
+        return;
+    }
     if (id === vnConta.id) { alert('Seu próprio perfil deve ser alterado por outro administrador ou pelo painel.'); return; }
     var visoes = Array.from(document.querySelectorAll('.vn-chk-visao:checked'), function(c){return c.value;});
     var perfil = {nome:valor('vnUserNome'), usuario:valor('vnUserLogin').toLowerCase(), cargo:valor('vnUserCargo'), departamento:valor('vnUserDepartamento'), status:valor('vnUserStatus').toUpperCase(), visoes:visoes};
@@ -2106,8 +2161,8 @@ window.initControladoriaLojasVonny = function() {
         if (email) email.disabled = false;
         if (campo) { campo.disabled = false; campo.required = false; campo.placeholder = 'Defina ou gere uma senha'; }
         if (rotulo) rotulo.textContent = 'Senha inicial / temporária';
-        if (hint) hint.textContent = 'Gere e copie a senha para cadastrar a conta no Supabase Auth.';
-        if (troca) { troca.checked = false; troca.disabled = true; }
+        if (hint) hint.textContent = 'Gere e copie a senha antes de salvar. A conta será criada no Supabase Auth.';
+        if (troca) { if (troca.disabled) troca.checked = true; troca.disabled = false; }
     }
     window.gerarSenhaSeguraUsuarioVonny = function () {
         if (!admin()) return;
@@ -2120,7 +2175,7 @@ window.initControladoriaLojasVonny = function() {
             el('vnTextoSenhaTemp').textContent = senha;
             el('vnCaixaSenhaTemp').style.display = 'block';
             if (el('vnSenhaTempPendente')) el('vnSenhaTempPendente').value = '';
-            if (el('vnHintSenhaUsuario')) el('vnHintSenhaUsuario').textContent = 'Senha gerada. Copie-a e cadastre a conta no Supabase Auth.';
+            if (el('vnHintSenhaUsuario')) el('vnHintSenhaUsuario').textContent = 'Senha gerada. Copie-a antes de cadastrar.';
         } catch (e) { limparSegredo(); alert('Não foi possível gerar uma senha segura neste navegador.'); }
     };
     window.aoDigitarSenhaFormularioVonny = function () {
@@ -2128,7 +2183,7 @@ window.initControladoriaLojasVonny = function() {
         if (el('vnTextoSenhaTemp')) el('vnTextoSenhaTemp').textContent = '';
         if (el('vnCaixaSenhaTemp')) el('vnCaixaSenhaTemp').style.display = 'none';
         if (el('vnSenhaTempPendente')) el('vnSenhaTempPendente').value = '';
-        if (el('vnHintSenhaUsuario')) el('vnHintSenhaUsuario').textContent = 'Senha definida manualmente; use-a no Supabase Auth.';
+        if (el('vnHintSenhaUsuario')) el('vnHintSenhaUsuario').textContent = 'Senha definida manualmente.';
     };
     window.copiarSenhaTemporariaVonny = async function () {
         if (!admin() || !novo()) return;
@@ -2136,7 +2191,7 @@ window.initControladoriaLojasVonny = function() {
         if (!campo || !texto || !texto.textContent || campo.value !== texto.textContent) return;
         try {
             await navigator.clipboard.writeText(campo.value);
-            if (el('vnHintSenhaUsuario')) el('vnHintSenhaUsuario').textContent = 'Senha copiada. Cadastre a conta no Supabase Auth.';
+            if (el('vnHintSenhaUsuario')) el('vnHintSenhaUsuario').textContent = 'Senha copiada. Agora você pode cadastrar o usuário.';
         } catch (e) { alert('Não foi possível copiar automaticamente. Selecione e copie a senha exibida.'); }
     };
     ['limparFormularioUsuarioVonny', 'editarUsuarioVonny', 'sairLoginVonny'].forEach(function (nome) {

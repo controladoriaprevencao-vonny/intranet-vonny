@@ -18,7 +18,7 @@ function reply(status: number, message: string, extra: Record<string, unknown> =
 // Reutiliza o endpoint de boas-vindas configurado na intranet original.
 const webhookBoasVindas = "https://script.google.com/macros/s/AKfycbyn6H4r_WOwUKGch9WwpESbEOflyZuBcM8CfFRjiptDkQcebOLY9JCECTzsHDaN3xUN/exec";
 const site = "https://controladoriaprevencao-vonny.github.io/intranet-vonny/01_homologacao/";
-async function enviarBoasVindas(db: ReturnType<typeof createClient>, alvo: any): Promise<string> {
+async function enviarBoasVindas(db: ReturnType<typeof createClient>, alvo: any, reset = false): Promise<string> {
   if (alvo.status !== "ATIVO") return "inativo";
   try {
     const conta = await db.auth.admin.getUserById(alvo.id);
@@ -26,7 +26,7 @@ async function enviarBoasVindas(db: ReturnType<typeof createClient>, alvo: any):
     const link = await db.auth.admin.generateLink({ type: "recovery", email: alvo.email });
     if (link.error || !link.data.properties?.hashed_token) return "falhou";
     const linkSenha = site + "#vn_recuperacao=" + encodeURIComponent(link.data.properties.hashed_token);
-    const payload = montarEmailBoasVindasSerafimVonny({ ...alvo, linkSenha });
+    const payload = montarEmailBoasVindasSerafimVonny({ ...alvo, linkSenha, reset });
     const response = await fetch(webhookBoasVindas, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -52,6 +52,10 @@ const views = ["inicio","controladoria","recebimento","financeiro","historico","
 const strong = (s: unknown): s is string => typeof s === "string" &&
   s.length >= 12 && new TextEncoder().encode(s).length <= 72 &&
   /[A-Z]/.test(s) && /[a-z]/.test(s) && /[0-9]/.test(s) && /[^A-Za-z0-9]/.test(s);
+// Random credential exists only in server memory; neither the admin nor the user receives it.
+function credencialInterna() {
+  return "Aa9!" + crypto.randomUUID() + crypto.randomUUID().slice(0, 16);
+}
 const str = (v: unknown, max: number) => typeof v === "string" ? v.trim().slice(0, max) : "";
 Deno.serve(async (req) => {
   if (req.headers.get("origin") !== origin) return reply(403, "Origem não autorizada.");
@@ -99,17 +103,32 @@ Deno.serve(async (req) => {
       return reply(200, "Senha alterada.");
     }
 
-    if (!["criar_usuario","reenviar_email"].includes(body.acao)) return reply(400, "Ação inválida.");
+    if (!["criar_usuario","reenviar_email","resetar_senha"].includes(body.acao)) return reply(400, "Ação inválida.");
     if (user.app_metadata?.vn_troca_obrigatoria === true ||
         !Array.isArray(perfil.visoes) || !perfil.visoes.includes("administrativo")) {
       return reply(403, "Somente administradores ativos podem cadastrar usuários.");
     }
-    if (body.acao === "reenviar_email") {
+    if (body.acao === "reenviar_email" || body.acao === "resetar_senha") {
       if (typeof body.id !== "string" || !/^[0-9a-f-]{36}$/i.test(body.id)) return reply(400, "Usuário inválido.");
       const { data: alvo, error: alvoError } = await db.from("intranet_perfis")
         .select("id,email,nome,usuario,cargo,departamento,status,visoes").eq("id", body.id).maybeSingle();
       if (alvoError || !alvo) return reply(404, "Perfil não encontrado.");
       if (alvo.status !== "ATIVO") return reply(409, "Ative o usuário antes de enviar o e-mail.");
+      if (body.acao === "resetar_senha") {
+        if (alvo.id === user.id) return reply(409, "Peça a outro administrador para redefinir sua própria senha.");
+        const conta = await db.auth.admin.getUserById(alvo.id);
+        if (conta.error || !conta.data.user || conta.data.user.email?.toLowerCase() !== alvo.email.toLowerCase()) {
+          return reply(409, "O e-mail do perfil não corresponde à conta de autenticação.");
+        }
+        const { error: resetError } = await db.auth.admin.updateUserById(alvo.id, {
+          password: credencialInterna(),
+          app_metadata: { vn_troca_obrigatoria: true },
+        });
+        if (resetError) return reply(502, "Não foi possível redefinir a senha. Nenhum envio foi solicitado.");
+        const emailStatus = await enviarBoasVindas(db, alvo, true);
+        // The reset is already applied even if delivery fails; do not report it as unperformed.
+        return reply(200, "Senha redefinida. O usuário precisa definir outra.", { emailStatus, resetAplicado: true });
+      }
       const emailStatus = await enviarBoasVindas(db, alvo);
       if (emailStatus === "falhou") return reply(502, "Não foi possível enviar o e-mail. Confira a integração de envio.");
       return reply(200, "Solicitação de e-mail processada.", { emailStatus });
@@ -122,9 +141,8 @@ Deno.serve(async (req) => {
     const status = body.status;
     const visoes = body.visoes;
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !nome || !usuario ||
-        !strong(body.senha) || !["ATIVO","INATIVO"].includes(status) ||
-        !Array.isArray(visoes) || !visoes.length || visoes.some(v => !views.includes(v)) ||
-        typeof body.exigirTroca !== "boolean") return reply(400, "Confira os campos, a senha e as permissões.");
+        !["ATIVO","INATIVO"].includes(status) ||
+        !Array.isArray(visoes) || !visoes.length || visoes.some(v => !views.includes(v))) return reply(400, "Confira os campos e as permissões.");
     // Refuse a duplicate profile before creating a new Auth account.
     const { data: duplicado, error: duplicateError } = await db.from("intranet_perfis")
       .select("id").eq("usuario", usuario).limit(1);
@@ -132,8 +150,8 @@ Deno.serve(async (req) => {
     if (duplicado?.length) return reply(409, "Nome de usuário já cadastrado.");
     // Administrator-provisioned account; no public signup and no plaintext password column.
     const { data: criado, error: createError } = await db.auth.admin.createUser({
-      email, password: body.senha, email_confirm: true,
-      app_metadata: { vn_troca_obrigatoria: body.exigirTroca },
+      email, password: credencialInterna(), email_confirm: true,
+      app_metadata: { vn_troca_obrigatoria: true },
     });
     if (createError || !criado.user) return reply(400, "O Auth não aceitou o cadastro. Confira se o e-mail já existe e a política de senha.");
     const id = criado.user.id;

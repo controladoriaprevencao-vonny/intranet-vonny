@@ -8,6 +8,8 @@ function montarEmailBoasVindasSerafimVonny(dadosUsuario) {
     var cargo = String(u.cargo || '[preencher]').trim();
     var departamento = String(u.departamento || 'Controladoria / Prevenção de Perdas / Inventários').trim();
     var linkSenha = String(u.linkSenha || '').trim();
+    var reset = u.reset === true;
+    var titulo = reset ? 'REDEFINIÇÃO DE SENHA' : 'BOAS-VINDAS AO SISTEMA';
     var visoesArr = Array.isArray(u.visoes) ? u.visoes : [];
     var visoesRotulos = visoesArr.map(function(v) { return rotulosVisao[v] || v; });
     var remetente = 'controladoriaprevencao@gmail.com';
@@ -18,7 +20,7 @@ function montarEmailBoasVindasSerafimVonny(dadosUsuario) {
     var linkIntranet = 'https://controladoriaprevencao-vonny.github.io/intranet-vonny/01_homologacao/';
     var nomeAmbiente = 'Ambiente de Homologação';
     var rotuloBotao = 'Acessar Intranet (Homologação)';
-    var assunto = 'Boas-vindas à Controladoria / Prevenção de Perdas / Inventários — Vonný Cosméticos (' + (ehHomologacao ? 'Homologação' : 'Produção') + ')';
+    var assunto = reset ? 'Redefinição de senha — Intranet Vonný Cosméticos (Homologação)' : 'Boas-vindas à Controladoria / Prevenção de Perdas / Inventários — Vonný Cosméticos (' + (ehHomologacao ? 'Homologação' : 'Produção') + ')';
 
     var blocoAvatarHtml = avatarSrc
         ? '<td valign="top" width="116" align="center" bgcolor="#F5F5F5" class="vonny-email-box" style="padding-right:16px;text-align:center;background-color:#F5F5F5;color:#555555;">' +
@@ -59,10 +61,10 @@ function montarEmailBoasVindasSerafimVonny(dadosUsuario) {
                             '<tr>' +
                                 '<td valign="middle" style="color:#FFFFFF;">' +
                                     '<div class="vonny-email-header-sub" style="font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#FFFFFF;font-family:Roboto,Arial,sans-serif;">VONNÝ COSMÉTICOS • ' + nomeAmbiente.toUpperCase() + '</div>' +
-                                    '<div class="vonny-email-header-title" style="font-size:18px;font-weight:700;text-transform:uppercase;color:#FFFFFF;margin-top:4px;font-family:Roboto,Arial,sans-serif;">BOAS-VINDAS AO SISTEMA</div>' +
+                                    '<div class="vonny-email-header-title" style="font-size:18px;font-weight:700;text-transform:uppercase;color:#FFFFFF;margin-top:4px;font-family:Roboto,Arial,sans-serif;">' + titulo + '</div>' +
                                 '</td>' +
                                 '<td valign="middle" align="right">' +
-                                    '<span class="vonny-email-badge" style="display:inline-block;background-color:#F34691;color:#FFFFFF;padding:5px 12px;border-radius:999px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;font-family:Roboto,Arial,sans-serif;">CADASTRO ATIVO</span>' +
+                                    '<span class="vonny-email-badge" style="display:inline-block;background-color:#F34691;color:#FFFFFF;padding:5px 12px;border-radius:999px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;font-family:Roboto,Arial,sans-serif;">' + (reset ? 'REDEFINIÇÃO SOLICITADA' : 'CADASTRO ATIVO') + '</span>' +
                                 '</td>' +
                             '</tr>' +
                         '</table>' +
@@ -82,7 +84,7 @@ function montarEmailBoasVindasSerafimVonny(dadosUsuario) {
                                             '<td valign="top" bgcolor="#F5F5F5" class="vonny-email-box vonny-email-text" style="background-color:#F5F5F5;color:#555555;font-family:Roboto,Arial,sans-serif;">' +
                                                 '<div class="vonny-email-accent" style="margin:0 0 8px 0;font-size:17px;font-weight:700;color:#E4287E;text-transform:uppercase;font-family:Roboto,Arial,sans-serif;">OLÁ, ' + escaparHtmlEmail(nome.toUpperCase()) + '!</div>' +
                                                 '<p class="vonny-email-text" style="margin:0 0 8px 0;font-size:13px;line-height:1.55;color:#555555;font-family:Roboto,Arial,sans-serif;">' +
-                                                    'Que alegria ter você com a gente! Seu acesso foi cadastrado no sistema de <strong class="vonny-email-text" style="color:#555555;">Controladoria / Prevenção de Perdas / Inventários</strong> da <strong class="vonny-email-text" style="color:#555555;">Vonný Cosméticos</strong> (' + nomeAmbiente + ').' +
+                                                    (reset ? 'O administrador solicitou a redefinição da sua senha. Utilize o link individual deste e-mail para criar uma nova senha. ' : 'Que alegria ter você com a gente! Seu acesso foi cadastrado no sistema de ') + '<strong class="vonny-email-text" style="color:#555555;">Controladoria / Prevenção de Perdas / Inventários</strong> da <strong class="vonny-email-text" style="color:#555555;">Vonný Cosméticos</strong> (' + nomeAmbiente + ').' +
                                                 '</p>' +
                                                 '<p class="vonny-email-text" style="margin:0;font-size:13px;line-height:1.55;color:#555555;font-family:Roboto,Arial,sans-serif;">' +
                                                     'Conte com a nossa equipe no dia a dia para cuidar dos processos e fortalecer nossos resultados.' +
@@ -131,10 +133,10 @@ function montarEmailBoasVindasSerafimVonny(dadosUsuario) {
         '</div>';
 
     var texto =
-        'VONNÝ COSMÉTICOS — BOAS-VINDAS AO SISTEMA (' + nomeAmbiente.toUpperCase() + ')\n' +
+        'VONNÝ COSMÉTICOS — ' + titulo + ' (' + nomeAmbiente.toUpperCase() + ')\n' +
         'Controladoria / Prevenção de Perdas / Inventários\n\n' +
-        'Olá, ' + nome + '! Que alegria ter você com a gente!\n' +
-        'Seu acesso foi cadastrado no sistema de Controladoria / Prevenção de Perdas / Inventários da Vonný Cosméticos.\n\n' +
+        'Olá, ' + nome + '!\n' +
+        (reset ? 'O administrador solicitou a redefinição de sua senha. Utilize o link para definir uma nova senha.\n\n' : 'Seu acesso foi cadastrado no sistema de Controladoria / Prevenção de Perdas / Inventários da Vonný Cosméticos.\n\n') +
         'Acesse o sistema pelo link:\n' + linkIntranet + '\n\n' +
         'Dados do seu acesso:\n' +
         '- Nome: ' + nome + '\n' +

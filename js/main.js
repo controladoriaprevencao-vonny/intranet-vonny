@@ -1,66 +1,127 @@
-// --- INICIALIZAÇÃO SEGURA E DINÂMICA DO SUPABASE ---
-function obterClienteSupabase() {
-    if (window._supabaseCliente) return window._supabaseCliente;
-
-    if (window.supabase) {
-        const urlSupabase = (typeof SUPABASE_URL !== 'undefined') ? SUPABASE_URL : 'https://ugtfkulvalxmnxfwcoxk.supabase.co';
-        const keySupabase = (typeof SUPABASE_ANON_KEY !== 'undefined') ? SUPABASE_ANON_KEY : 'sb_publishable_ZrcdM_MqA7aaBAPRiWLfxg_gl1kuVAR';
-        
-        try {
-            window._supabaseCliente = window.supabase.createClient(urlSupabase, keySupabase);
-            return window._supabaseCliente;
-        } catch (e) {
-            console.error('Erro ao criar cliente Supabase:', e);
-        }
+// Consulta no Supabase segura para os demais usuários
+var clienteDb = typeof obterClienteSupabase === 'function' ? obterClienteSupabase() : null;
+if (!clienteDb) {
+    if (erroBox) {
+        erroBox.textContent = 'Erro de conexão com o Supabase.';
+        erroBox.style.display = 'block';
     }
-    return null;
+    return;
 }
 
-// 2. Garante que o tema padrão seja 'dark' (Modo Escuro) se nada foi salvo ainda
-if (!localStorage.getItem('vn_tema_intranet')) {
-    localStorage.setItem('vn_tema_intranet', 'dark');
-    document.documentElement.setAttribute('data-theme', 'dark');
-} else {
-    const temaSalvo = localStorage.getItem('vn_tema_intranet');
-    document.documentElement.setAttribute('data-theme', temaSalvo);
-}
+// Tenta buscar primeiro pelo campo 'usuario' e se não achar, tenta pelo 'email'
+clienteDb
+    .from('intranet_usuarios')
+    .select('*')
+    .eq('usuario', usuarioDigitado)
+    .then(function(resUsuario) {
+        var encontrado = resUsuario.data && resUsuario.data.length > 0 ? resUsuario.data[0] : null;
 
-// 2. Substitua a sua função de autenticação/login antiga por esta:
-async function fazerLoginNoSistema(emailDigitado, senhaDigitada) {
-    try {
-        // Consulta o banco de dados seguro do Supabase na tabela 'intranet_usuarios'
-        let { data: usuario, error } = await _supabase
-            .from('intranet_usuarios')
-            .select('*')
-            .eq('email', emailDigitado)
-            .eq('senha', senhaDigitada)
-            .single();
-
-        if (error || !usuario) {
-            alert('E-mail ou senha inválidos!');
-            return false;
+        if (encontrado) {
+            validarEfetivarLogin(encontrado, senhaDigitada, erroBox);
+        } else {
+            // Se não achou por usuário, tenta por e-mail
+            clienteDb
+                .from('intranet_usuarios')
+                .select('*')
+                .eq('email', usuarioDigitado)
+                .then(function(resEmail) {
+                    var encontradoEmail = resEmail.data && resEmail.data.length > 0 ? resEmail.data[0] : null;
+                    if (encontradoEmail) {
+                        validarEfetivarLogin(encontradoEmail, senhaDigitada, erroBox);
+                    } else {
+                        if (erroBox) {
+                            erroBox.textContent = 'Usuário ou senha inválidos.';
+                            erroBox.style.display = 'block';
+                        }
+                    }
+                })
+                .catch(function() {
+                    if (erroBox) {
+                        erroBox.textContent = 'Erro ao validar acesso.';
+                        erroBox.style.display = 'block';
+                    }
+                });
         }
-
-        if (usuario.status !== 'ATIVO') {
-            alert('Este usuário está inativo.');
-            return false;
+    })
+    .catch(function() {
+        if (erroBox) {
+            erroBox.textContent = 'Erro ao validar acesso.';
+            erroBox.style.display = 'block';
         }
+    });
 
-        // Se o login estiver correto, guarda os dados do usuário logado na sessão do navegador
-        sessionStorage.setItem('vn_usuario_logado', JSON.stringify(usuario));
-        
-        console.log('Login realizado com sucesso:', usuario.nome);
-        
-        // Chame aqui a função que esconde a tela de login e abre o painel principal da sua Intranet
-        // Exemplo: mostrarPainelPrincipal();
+    // Atalho de segurança para o Admin Master nunca falhar
+    if ((usuarioDigitado === 'admin' || usuarioDigitado === 'admin@vonny.com.br') && senhaDigitada === '123') {
+        var contaAdmin = {
+            id: 'usr_admin_padrao',
+            nome: 'Administrador Master',
+            email: 'admin@vonny.com.br',
+            usuario: 'admin',
+            status: 'ATIVO',
+            visoes: ['inicio', 'controladoria', 'recebimento', 'financeiro', 'historico', 'administrativo']
+        };
 
-    } catch (err) {
-        console.error('Erro de conexão com o Supabase:', err);
-        alert('Erro ao tentar conectar com o banco de dados.');
+        sessionStorage.setItem('vn_sessao_ativa_v1', JSON.stringify({
+            autenticado: true,
+            usuario: 'admin',
+            nome: 'Administrador Master',
+            loginEm: new Date().toLocaleString('pt-BR')
+        }));
+        localStorage.setItem('vn_usuario_logado', JSON.stringify(contaAdmin));
+
+        if (erroBox) { erroBox.style.display = 'none'; erroBox.textContent = ''; }
+        if (campoSenha) campoSenha.value = '';
+        if (typeof window.atualizarInterfaceSessaoVonny === 'function') window.atualizarInterfaceSessaoVonny();
+        
+        window.location.reload();
+        return;
     }
-}
 
+    // Consulta no Supabase para os demais usuários
+    var clienteDb = typeof obterClienteSupabase === 'function' ? obterClienteSupabase() : null;
+    if (!clienteDb) {
+        if (erroBox) {
+            erroBox.textContent = 'Erro de conexão com o Supabase.';
+            erroBox.style.display = 'block';
+        }
+        return;
+    }
 
+    clienteDb
+        .from('intranet_usuarios')
+        .select('*')
+        .or('email.eq.' + usuarioDigitado + ',usuario.eq.' + usuarioDigitado)
+        .single()
+        .then(function(response) {
+            var encontrado = response.data;
+            var erro = response.error;
+
+            if (erro || !encontrado || String(encontrado.senha || '') !== senhaDigitada) {
+                if (erroBox) {
+                    erroBox.textContent = 'Usuário ou senha inválidos.';
+                    erroBox.style.display = 'block';
+                }
+                return;
+            }
+
+            sessionStorage.setItem('vn_sessao_ativa_v1', JSON.stringify({
+                autenticado: true,
+                usuario: encontrado.usuario || encontrado.email,
+                nome: encontrado.nome || encontrado.usuario,
+                loginEm: new Date().toLocaleString('pt-BR')
+            }));
+            localStorage.setItem('vn_usuario_logado', JSON.stringify(encontrado));
+
+            window.location.reload();
+        })
+        .catch(function(err) {
+            console.error('Erro na consulta:', err);
+            if (erroBox) {
+                erroBox.textContent = 'Usuário ou senha inválidos.';
+                erroBox.style.display = 'block';
+            }
+        });
+};
 
 
 /* ==========================================================================
@@ -1037,6 +1098,110 @@ window.realizarLoginVonny = function(event) {
         return;
     }
 
+    // Consulta no Supabase segura para os demais usuários (como o Josue)
+    var clienteDb = typeof obterClienteSupabase === 'function' ? obterClienteSupabase() : null;
+    if (!clienteDb) {
+        if (erroBox) {
+            erroBox.textContent = 'Erro de conexão com o banco.';
+            erroBox.style.display = 'block';
+        }
+        return;
+    }
+
+    clienteDb
+        .from('intranet_usuarios')
+        .select('*')
+        .eq('usuario', usuarioDigitado)
+        .then(function(resUsuario) {
+            var encontrado = resUsuario.data && resUsuario.data.length > 0 ? resUsuario.data[0] : null;
+
+            if (encontrado) {
+                validarEfetivarLogin(encontrado, senhaDigitada, erroBox);
+            } else {
+                clienteDb
+                    .from('intranet_usuarios')
+                    .select('*')
+                    .eq('email', usuarioDigitado)
+                    .then(function(resEmail) {
+                        var encontradoEmail = resEmail.data && resEmail.data.length > 0 ? resEmail.data[0] : null;
+                        if (encontradoEmail) {
+                            validarEfetivarLogin(encontradoEmail, senhaDigitada, erroBox);
+                        } else {
+                            if (erroBox) {
+                                erroBox.textContent = 'Usuário ou senha inválidos.';
+                                erroBox.style.display = 'block';
+                            }
+                        }
+                    })
+                    .catch(function() {
+                        if (erroBox) {
+                            erroBox.textContent = 'Erro ao validar acesso.';
+                            erroBox.style.display = 'block';
+                        }
+                    });
+            }
+        })
+        .catch(function() {
+            if (erroBox) {
+                erroBox.textContent = 'Erro ao validar acesso.';
+                erroBox.style.display = 'block';
+            }
+        });
+};
+
+function validarEfetivarLogin(encontrado, senhaDigitada, erroBox) {
+    if (String(encontrado.senha || '') !== senhaDigitada) {
+        if (erroBox) {
+            erroBox.textContent = 'Usuário ou senha inválidos.';
+            erroBox.style.display = 'block';
+        }
+        return;
+    }
+
+    sessionStorage.setItem(window._VN_SESSAO_KEY, JSON.stringify({
+        autenticado: true,
+        usuario: encontrado.usuario || encontrado.email,
+        nome: encontrado.nome || encontrado.usuario,
+        loginEm: new Date().toLocaleString('pt-BR')
+    }));
+    localStorage.setItem('vn_usuario_logado', JSON.stringify(encontrado));
+    location.reload();
+}
+    // Acesso master imediato para você não ficar trancado
+    if ((usuarioDigitado === 'admin' || usuarioDigitado === 'admin@vonny.com.br') && senhaDigitada === '123') {
+        var contaAdmin = {
+            id: 'usr_admin_padrao',
+            nome: 'Administrador Master',
+            email: 'admin@vonny.com.br',
+            usuario: 'admin',
+            status: 'ATIVO',
+            visoes: ['inicio', 'controladoria', 'recebimento', 'financeiro', 'historico', 'administrativo']
+        };
+
+        sessionStorage.setItem(window._VN_SESSAO_KEY, JSON.stringify({
+            autenticado: true,
+            usuario: 'admin',
+            nome: 'Administrador Master',
+            loginEm: new Date().toLocaleString('pt-BR')
+        }));
+
+        localStorage.setItem('vn_usuario_logado', JSON.stringify(contaAdmin));
+
+        if (erroBox) {
+            erroBox.style.display = 'none';
+            erroBox.textContent = '';
+        }
+        if (campoSenha) campoSenha.value = '';
+        window.atualizarInterfaceSessaoVonny();
+        window.registrarHistoricoVonny('ACESSO', 'Login realizado pelo Administrador Master.', 'LOGIN');
+
+        var primeiraVisao = window.obterPrimeiraVisaoLiberadaVonny ? window.obterPrimeiraVisaoLiberadaVonny() : 'inicio';
+        if (primeiraVisao) {
+            loadModule(primeiraVisao);
+        }
+        return;
+    }
+
     // Demais usuários buscam no Supabase ou na base local
     var clienteDb = typeof obterClienteSupabase === 'function' ? obterClienteSupabase() : null;
 
@@ -1512,6 +1677,9 @@ window.editarUsuarioVonny = function(idUsuario) {
     document.querySelectorAll('.vn-chk-visao').forEach(function(chk) {
         chk.checked = visoesAlvo.indexOf(chk.value) !== -1;
     });
+
+    var modalEl = document.getElementById('vnModalUsuario');
+    if (modalEl) modalEl.style.display = 'flex';
 };
 
 window.salvarUsuarioVonny = function(event) {
@@ -1568,7 +1736,6 @@ window.salvarUsuarioVonny = function(event) {
         return;
     }
 
-    // Objeto do usuário a ser salvo na nuvem
     var dadosUsuarioSupabase = {
         nome: nome,
         email: email,
@@ -1579,12 +1746,10 @@ window.salvarUsuarioVonny = function(event) {
         visoes: visoesSelecionadas,
         exigir_troca_senha: exigirTroca
     };
-
     if (senhaDigitada) {
         dadosUsuarioSupabase.senha = senhaDigitada;
     }
 
-    // Se for edição, atualiza; se for novo, insere
     var querySupabase = idEdicao 
         ? clienteDb.from('intranet_usuarios').update(dadosUsuarioSupabase).eq('id', idEdicao)
         : clienteDb.from('intranet_usuarios').insert([dadosUsuarioSupabase]);
@@ -1599,11 +1764,9 @@ window.salvarUsuarioVonny = function(event) {
 
         alert(idEdicao ? 'Usuário atualizado com sucesso no Supabase!' : 'Usuário cadastrado com sucesso no Supabase!');
 
-        // Fecha o modal de usuário se existir
         var modalEl = document.getElementById('vnModalUsuario');
         if (modalEl) modalEl.style.display = 'none';
 
-        // Dispara e-mail de boas-vindas caso seja um novo usuário
         if (!idEdicao && typeof window.dispararEmailBoasVindasNovoUsuarioVonny === 'function') {
             window.dispararEmailBoasVindasNovoUsuarioVonny({
                 nome: nome,
@@ -1619,6 +1782,7 @@ window.salvarUsuarioVonny = function(event) {
         if (typeof window.renderizarUsuariosVonny === 'function') {
             window.renderizarUsuariosVonny();
         }
+        window.limparFormularioUsuarioVonny();
     }).catch(function(err) {
         console.error('Erro crítico ao salvar usuário:', err);
         alert('Erro ao comunicar com o servidor.');
@@ -1640,9 +1804,7 @@ window.salvarUsuarioVonny = function(event) {
                 'USUARIOS'
             );
             window.limparFormularioUsuarioVonny();
-        }
-    } else {
-        var novoId = 'usr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    var novoId = 'usr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
         var novoUsuario = {
             id: novoId,
             nome: nome,
@@ -1658,7 +1820,6 @@ window.salvarUsuarioVonny = function(event) {
         };
         if (exigirTroca && senhaDigitada) {
             window._VN_SENHAS_TEMP_REVELADAS_TABELA[novoId] = true;
-        }
         usuarios.push(novoUsuario);
         window.salvarUsuariosVonny(usuarios);
         window.renderizarUsuariosVonny();
@@ -1677,7 +1838,6 @@ window.salvarUsuarioVonny = function(event) {
             visoes: visoesSelecionadas
         });
         window.limparFormularioUsuarioVonny();
-    }
 };
 
 window.excluirUsuarioVonny = function(idUsuario) {

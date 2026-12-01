@@ -4,11 +4,20 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Vonný Cosméticos - Intranet Corporativa</title>
+    
+    <!-- Favicon Oficial de Produção (Logo ou ícone padrão da empresa) -->
+    <link rel="icon" type="image/png" href="assets/logo.png">
+
+    <!-- FontAwesome & Estilos -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="css/style.css">
+
+    <!-- Biblioteca Oficial do Supabase -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 
+    <!-- Tela de Login de Produção (Sem botão amarelo) -->
     <div id="vnLoginOverlay" style="position:fixed;inset:0;z-index:99999;background:rgba(12,12,16,0.96);display:flex;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(6px);">
         <div style="width:100%;max-width:400px;background:var(--bg-card);border:1px solid var(--border-color);border-radius:16px;padding:30px 26px;box-shadow:0 20px 50px rgba(0,0,0,0.45);">
             <div style="text-align:center;margin-bottom:22px;">
@@ -40,6 +49,7 @@
         </div>
     </div>
 
+    <!-- Modal de Troca de Senha Obrigatória -->
     <div id="vnTrocaSenhaOverlay" style="position:fixed;inset:0;z-index:100000;background:rgba(12,12,16,0.97);display:none;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(6px);overflow-y:auto;">
         <div style="width:100%;max-width:460px;background:var(--bg-card);border:1px solid var(--border-color);border-radius:16px;padding:28px 26px;box-shadow:0 20px 50px rgba(0,0,0,0.5);">
             <div style="text-align:center;margin-bottom:18px;">
@@ -87,6 +97,7 @@
         </div>
     </div>
 
+    <!-- Menu Lateral (Sidebar) -->
     <aside>
         <div style="display:flex;flex-direction:column;flex-grow:1;">
             <div class="logo-area">
@@ -139,6 +150,7 @@
         </div>
     </aside>
 
+    <!-- Conteúdo Principal -->
     <main>
         <header>
             <h1 id="header-title">Intranet Corporativa & Hub de Ferramentas</h1>
@@ -158,8 +170,8 @@
         </section>
     </main>
 
+    <!-- Scripts de Produção (Sem o homologacao-admin.js) -->
     <script src="js/env.js"></script>
-    <script src="js/homologacao-admin.js"></script>
     <script src="js/main.js"></script>
 </body>
 </html>

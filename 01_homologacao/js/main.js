@@ -1178,3 +1178,344 @@ else window.addEventListener('load', vnInicializar, {once:true});
 
 /* #endregion */
 
+/* ==========================================================================
+   #region 11. MODAL DE EDIÇÃO E CADASTRO DE LOJAS / UNIDADES
+   ========================================================================== */
+
+    W.abrirModalIncluirLojaVonny = function() {
+        var overlay = $('vnModalNovaLojaOverlay');
+        var titulo = $('vnModalLojaTitulo');
+        if (titulo) titulo.innerHTML = '<i class="fa-solid fa-plus"></i> Incluir Nova Unidade';
+        if ($('vnNovaLojaUid')) $('vnNovaLojaUid').value = '';
+        if ($('vnNovaLojaCod')) $('vnNovaLojaCod').value = '';
+        if ($('vnNovaLojaNum')) $('vnNovaLojaNum').value = '';
+        if ($('vnNovaLojaNome')) $('vnNovaLojaNome').value = '';
+        if ($('vnNovaLojaStatus')) $('vnNovaLojaStatus').value = 'ATIVO';
+        if ($('vnNovaLojaRegional')) $('vnNovaLojaRegional').value = 'Regional 1 - Luciana';
+        if ($('vnNovaLojaInaug')) $('vnNovaLojaInaug').value = '';
+        if ($('vnNovaLojaReinaug')) $('vnNovaLojaReinaug').value = '';
+        if ($('vnNovaLojaEnc')) $('vnNovaLojaEnc').value = '';
+        if ($('vnNovaLojaEstado')) $('vnNovaLojaEstado').value = '';
+        if ($('vnNovaLojaUF')) $('vnNovaLojaUF').value = '';
+        if ($('vnNovaLojaRegiao')) $('vnNovaLojaRegiao').value = '';
+        if ($('vnNovaLojaCep')) $('vnNovaLojaCep').value = '';
+        if ($('vnNovaLojaRef')) $('vnNovaLojaRef').value = '';
+        W.atualizarGerenteProdutoNoModal();
+        if (overlay) overlay.style.display = 'flex';
+    };
+
+    W.fecharModalIncluirLojaVonny = function() {
+        var overlay = $('vnModalNovaLojaOverlay');
+        if (overlay) overlay.style.display = 'none';
+    };
+
+    W.salvarNovaLojaVonny = function(e) {
+        if (e) e.preventDefault();
+        var uidEdicao = ($('vnNovaLojaUid') || { value: '' }).value.trim();
+        var codigo = ($('vnNovaLojaCod') || { value: '' }).value.trim().toUpperCase();
+        var numero = ($('vnNovaLojaNum') || { value: '' }).value.trim();
+        var nome = ($('vnNovaLojaNome') || { value: '' }).value.trim().toUpperCase();
+        var status = ($('vnNovaLojaStatus') || { value: 'ATIVO' }).value.toUpperCase();
+        var regional = ($('vnNovaLojaRegional') || { value: 'Regional 1 - Luciana' }).value;
+        var inauguracao = ($('vnNovaLojaInaug') || { value: '' }).value.trim();
+        var reinauguracao = ($('vnNovaLojaReinaug') || { value: '' }).value.trim();
+        var encerramento = ($('vnNovaLojaEnc') || { value: '' }).value.trim();
+        var estado = ($('vnNovaLojaEstado') || { value: '' }).value.trim().toUpperCase();
+        var uf = ($('vnNovaLojaUF') || { value: '' }).value.trim().toUpperCase();
+        var regiao = ($('vnNovaLojaRegiao') || { value: '' }).value.trim().toUpperCase();
+        var cep = ($('vnNovaLojaCep') || { value: '' }).value.trim();
+        var referencia = ($('vnNovaLojaRef') || { value: '' }).value.trim().toUpperCase();
+
+        if (!codigo || !nome || !numero) {
+            alert('Preencha os campos obrigatórios (Código, Número e Nome).');
+            return;
+        }
+
+        var lojas = obterLojas();
+        var regFormatada = formatarRegionalComResponsavel(regional, nome);
+        var gerenteResp = obterResponsavelRegional(regFormatada);
+        var gerenteProd = obterGerenteProduto(regFormatada);
+
+        if (uidEdicao) {
+            var idx = lojas.findIndex(function(l) { return l.uid === uidEdicao; });
+            if (idx !== -1) {
+                lojas[idx].codigo = codigo;
+                lojas[idx].numero = numero;
+                lojas[idx].nome = nome;
+                lojas[idx].status = status;
+                lojas[idx].regional = regFormatada;
+                lojas[idx].gerente = gerenteResp;
+                lojas[idx].gerenteProduto = gerenteProd;
+                lojas[idx].inauguracao = inauguracao;
+                lojas[idx].reinauguracao = reinauguracao;
+                lojas[idx].encerramento = encerramento;
+                lojas[idx].estado = estado || uf;
+                lojas[idx].estado2 = uf;
+                lojas[idx].regiao = regiao;
+                lojas[idx].cep = cep;
+                lojas[idx].referencia = referencia;
+                lojas[idx].loja = codigo + '-' + nome;
+            }
+        } else {
+            var novaLoja = {
+                uid: 'l_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                codigo: codigo,
+                numero: numero,
+                nome: nome,
+                status: status,
+                regional: regFormatada,
+                gerente: gerenteResp,
+                gerenteProduto: gerenteProd,
+                inauguracao: inauguracao,
+                reinauguracao: reinauguracao,
+                encerramento: encerramento,
+                estado: estado || uf,
+                estado2: uf,
+                regiao: regiao,
+                cep: cep,
+                referencia: referencia,
+                loja: codigo + '-' + nome
+            };
+            lojas.push(novaLoja);
+        }
+
+        var processadas = processarStatusInauguracaoAutomatico(lojas);
+        salvarLojas(processadas);
+        renderizarTabelaLojas(processadas);
+        W.filtrarLojasVonny();
+        W.fecharModalIncluirLojaVonny();
+        alert('Unidade salva com sucesso!');
+    };
+
+    W.abrirModalEditarLoja = function(uid) {
+        var lojas = obterLojas();
+        var alvo = lojas.find(function(l) { return l.uid === uid; });
+        if (!alvo) return;
+
+        var overlay = $('vnModalNovaLojaOverlay');
+        var titulo = $('vnModalLojaTitulo');
+        if (titulo) titulo.innerHTML = '<i class="fa-solid fa-pen"></i> Editar Unidade: ' + alvo.nome;
+        if ($('vnNovaLojaUid')) $('vnNovaLojaUid').value = alvo.uid;
+        if ($('vnNovaLojaCod')) $('vnNovaLojaCod').value = alvo.codigo || '';
+        if ($('vnNovaLojaNum')) $('vnNovaLojaNum').value = alvo.numero || '';
+        if ($('vnNovaLojaNome')) $('vnNovaLojaNome').value = alvo.nome || '';
+        if ($('vnNovaLojaStatus')) $('vnNovaLojaStatus').value = (alvo.status || 'ATIVO').toUpperCase();
+        if ($('vnNovaLojaRegional')) $('vnNovaLojaRegional').value = alvo.regional || 'Regional 1 - Luciana';
+        if ($('vnNovaLojaInaug')) $('vnNovaLojaInaug').value = alvo.inauguracao || '';
+        if ($('vnNovaLojaReinaug')) $('vnNovaLojaReinaug').value = alvo.reinauguracao || '';
+        if ($('vnNovaLojaEnc')) $('vnNovaLojaEnc').value = alvo.encerramento || '';
+        if ($('vnNovaLojaEstado')) $('vnNovaLojaEstado').value = alvo.estado || '';
+        if ($('vnNovaLojaUF')) $('vnNovaLojaUF').value = alvo.estado2 || '';
+        if ($('vnNovaLojaRegiao')) $('vnNovaLojaRegiao').value = alvo.regiao || '';
+        if ($('vnNovaLojaCep')) $('vnNovaLojaCep').value = alvo.cep || '';
+        if ($('vnNovaLojaRef')) $('vnNovaLojaRef').value = alvo.referencia || '';
+        W.atualizarGerenteProdutoNoModal();
+        if (overlay) overlay.style.display = 'flex';
+    };
+
+    W.excluirLojaVonny = function(uid) {
+        if (!confirm('Tem certeza que deseja excluir esta unidade?')) return;
+        var lojas = obterLojas();
+        var filtradas = lojas.filter(function(l) { return l.uid !== uid; });
+        salvarLojas(filtradas);
+        renderizarTabelaLojas(filtradas);
+        W.filtrarLojasVonny();
+    };
+
+/* ==========================================================================
+   #region 12. RENDERIZAÇÃO E FILTRAGEM DE LOJAS
+   ========================================================================== */
+
+    function renderizarTabelaLojas(lista) {
+        var tbody = document.querySelector('#tabelaLojasVonny tbody');
+        var theadTr = document.querySelector('#tabelaLojasVonny thead tr');
+        
+        if (theadTr) {
+            theadTr.innerHTML = 
+                '<th>No LOJA</th>' +
+                '<th>LOCAL</th>' +
+                '<th>Número</th>' +
+                '<th>Inauguração</th>' +
+                '<th>Reinauguração</th>' +
+                '<th>Data Encerramento</th>' +
+                '<th>LOJA</th>' +
+                '<th>STATUS</th>' +
+                '<th>N REGIONAL</th>' +
+                '<th class="th-gerente-produto">Gerente Produto</th>' +
+                '<th class="uf">ESTADO</th>' +
+                '<th>CEP</th>' +
+                '<th>Região</th>' +
+                '<th>Referência</th>' +
+                '<th>Ações</th>';
+        }
+
+        if (!tbody) return;
+
+        tbody.innerHTML = lista.map(function(loja, idx) {
+            var stUpper = (loja.status || 'ATIVO').toUpperCase().trim();
+            var badgeClass = stUpper === 'ENCERRADA' ? 'enc' : (stUpper === 'A INAUGURAR' ? 'ina' : 'ok');
+            var uid = loja.uid || ('loja_' + idx);
+            var uidArg = escaparAtributoJs(uid);
+
+            var regCompleta = formatarRegionalComResponsavel(loja.regional, loja.nome);
+            var gerenteProd = obterGerenteProduto(regCompleta);
+            var pInaug = parseDataBR(loja.inauguracao);
+            var pEnc = parseDataBR(loja.encerramento);
+
+            return '<tr data-uid="' + escaparHtmlEmail(uid) + '" ' +
+                'data-status="' + escaparHtmlEmail(stUpper) + '" ' +
+                'data-regiao="' + escaparHtmlEmail(loja.regiao || '') + '" ' +
+                'data-regional="' + escaparHtmlEmail(regCompleta) + '" ' +
+                'data-gerente-produto="' + escaparHtmlEmail(gerenteProd.toLowerCase()) + '" ' +
+                'data-estado="' + escaparHtmlEmail(loja.estado || '') + '" ' +
+                'data-estado2="' + escaparHtmlEmail(loja.estado2 || '') + '" ' +
+                'data-inaug-ano="' + pInaug.ano + '" ' +
+                'data-inaug-mes="' + pInaug.mes + '" ' +
+                'data-inaug-num="' + pInaug.num + '" ' +
+                'data-enc-ano="' + pEnc.ano + '" ' +
+                'data-enc-mes="' + pEnc.mes + '" ' +
+                'data-enc-num="' + pEnc.num + '">' +
+                '<td class="cod">' + escaparHtmlEmail(loja.codigo || '—') + '</td>' +
+                '<td class="nome">' + escaparHtmlEmail(loja.nome || '—') + '</td>' +
+                '<td class="dim">' + escaparHtmlEmail(loja.numero || '—') + '</td>' +
+                '<td class="dim">' + escaparHtmlEmail(loja.inauguracao || '—') + '</td>' +
+                '<td class="dim">' + escaparHtmlEmail(loja.reinauguracao || '—') + '</td>' +
+                '<td class="dim">' + escaparHtmlEmail(loja.encerramento || '—') + '</td>' +
+                '<td class="dim">' + escaparHtmlEmail(loja.loja || (loja.codigo + '-' + loja.nome)) + '</td>' +
+                '<td><span class="vb ' + badgeClass + '">' + escaparHtmlEmail(stUpper) + '</span></td>' +
+                '<td class="dim" style="font-weight:600;">' + escaparHtmlEmail(regCompleta) + '</td>' +
+                '<td class="dim" style="font-weight:600;color:var(--primary);">' + escaparHtmlEmail(gerenteProd) + '</td>' +
+                '<td class="uf">' + escaparHtmlEmail(loja.estado || '—') + '</td>' +
+                '<td class="dim">' + escaparHtmlEmail(loja.cep || '—') + '</td>' +
+                '<td class="dim">' + escaparHtmlEmail(loja.regiao || '—') + '</td>' +
+                '<td class="dim">' + escaparHtmlEmail(loja.referencia || '—') + '</td>' +
+                '<td style="white-space:nowrap;">' +
+                    '<button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja(' + uidArg + ')"><i class="fa-solid fa-pen"></i> Editar</button> ' +
+                    '<button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny(' + uidArg + ')"><i class="fa-solid fa-trash"></i> Excluir</button>' +
+                '</td>' +
+            '</tr>';
+        }).join('');
+    }
+
+    W.obterLojasControladoriaVonny = obterLojas;
+    W.aplicarListaLojasControladoriaVonny = function(novaLista) {
+        var processadas = processarStatusInauguracaoAutomatico(novaLista);
+        salvarLojas(processadas);
+        renderizarTabelaLojas(processadas);
+        W.filtrarLojasVonny();
+    };
+
+    W.filtrarLojasVonny = function() {
+        var getVal = function(id) {
+            var el = $(id);
+            return el ? el.value.toLowerCase().trim() : '';
+        };
+
+        var t = getVal('filtroBusca');
+        var s = getVal('filtroStatus');
+        var r = getVal('filtroRegional');
+        var gp = getVal('filtroGerenteProduto');
+        var u = getVal('filtroEstado');
+        var rm = getVal('filtroRegiao');
+
+        var tipoData = getVal('filtroTipoData') || 'inauguracao';
+        var modoPeriodo = getVal('filtroModoPeriodo') || 'exato';
+        var mesSel = getVal('filtroMes');
+        var anoSel = getVal('filtroAno');
+
+        var resumoInfo = $('vnResumoPeriodoInfo');
+        if (resumoInfo) {
+            if (anoSel || mesSel) {
+                resumoInfo.textContent = (modoPeriodo === 'ate')
+                    ? 'Exibindo todas as unidades acumuladas até o período selecionado.'
+                    : 'Exibindo apenas unidades com data exatamente no período selecionado.';
+            } else {
+                resumoInfo.textContent = '';
+            }
+        }
+
+        var n = 0, qtdAtivo = 0, qtdEnc = 0, qtdIna = 0;
+        var todasLinhas = document.querySelectorAll('#tabelaLojasVonny tbody tr');
+        var totalBase = todasLinhas.length;
+
+        todasLinhas.forEach(function(tr) {
+            var textoTr = tr.innerText.toLowerCase();
+            var a = function(k) { return (tr.getAttribute(k) || '').toLowerCase().trim(); };
+
+            var st = a('data-status');
+            var regional = a('data-regional');
+            var gerenteProduto = a('data-gerente-produto');
+            var regiao = a('data-regiao');
+            var estado = a('data-estado');
+            var estado2 = a('data-estado2');
+
+            var anoLinha = (tipoData === 'encerramento') ? a('data-enc-ano') : a('data-inaug-ano');
+            var mesLinha = (tipoData === 'encerramento') ? a('data-enc-mes') : a('data-inaug-mes');
+            var numLinha = parseInt((tipoData === 'encerramento') ? a('data-enc-num') : a('data-inaug-num'), 10) || 0;
+
+            var okData = true;
+            if (anoSel || mesSel) {
+                if (!anoLinha || numLinha === 0) {
+                    okData = false;
+                } else if (modoPeriodo === 'ate') {
+                    var anoLimite = anoSel ? anoSel : '9999';
+                    var mesLimite = mesSel ? mesSel : '12';
+                    var limiteNum = parseInt(anoLimite + mesLimite, 10);
+                    if (numLinha > limiteNum) okData = false;
+                } else {
+                    if (anoSel && anoLinha !== anoSel) okData = false;
+                    if (mesSel && mesLinha !== mesSel) okData = false;
+                }
+            }
+
+            var okBusca = !t || textoTr.indexOf(t) !== -1;
+            var okStatus = !s || st === s;
+            var okRegional = !r || regional === r;
+            var okGerenteProd = !gp || gerenteProduto === gp;
+            var okRegiao = !rm || regiao === rm;
+            var okEstado = !u || estado === u || estado2 === u;
+
+            var ok = okBusca && okStatus && okRegional && okGerenteProd && okRegiao && okEstado && okData;
+            tr.style.display = ok ? '' : 'none';
+
+            if (ok) {
+                n++;
+                if (st === 'ativo') qtdAtivo++;
+                else if (st === 'encerrada') qtdEnc++;
+                else if (st === 'a inaugurar') qtdIna++;
+            }
+        });
+
+        var setTxt = function(id, val) { var e = $(id); if (e) e.textContent = val; };
+        setTxt('vnContador', n);
+        setTxt('vnTotalBase', totalBase);
+        setTxt('kpiTotalFiltrado', n);
+        setTxt('kpiAtivas', qtdAtivo);
+        setTxt('kpiEncerradas', qtdEnc);
+        setTxt('kpiAInaugurar', qtdIna);
+    };
+
+    W.limparFiltrosLojasVonny = function() {
+        ['filtroBusca', 'filtroStatus', 'filtroRegional', 'filtroGerenteProduto', 'filtroRegiao', 'filtroEstado', 'filtroMes', 'filtroAno'].forEach(function(id) {
+            var e = $(id);
+            if (e) e.value = '';
+        });
+        if ($('filtroTipoData')) $('filtroTipoData').value = 'inauguracao';
+        if ($('filtroModoPeriodo')) $('filtroModoPeriodo').value = 'exato';
+        W.filtrarLojasVonny();
+    };
+
+    garantirInterfaceFiltrosEModais();
+    var lojasAtuais = obterLojas();
+    renderizarTabelaLojas(lojasAtuais);
+
+    document.querySelectorAll('#app-container input, #app-container select').forEach(function(el) {
+        if (!el._vnListenerAttached) {
+            el._vnListenerAttached = true;
+            el.addEventListener('input', W.filtrarLojasVonny);
+            el.addEventListener('change', W.filtrarLojasVonny);
+        }
+    });
+
+    W.filtrarLojasVonny();
+};

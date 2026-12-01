@@ -5,15 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Vonný Cosméticos - Intranet Corporativa</title>
     
-    <!-- Favicon Oficial de Produção (Logo ou ícone padrão da empresa) -->
+    <!-- Favicon Oficial de Produção -->
     <link rel="icon" type="image/png" href="assets/logo.png">
 
     <!-- FontAwesome & Estilos -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="css/style.css">
-
-    <!-- Biblioteca Oficial do Supabase -->
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 
@@ -32,7 +29,7 @@
             <form onsubmit="window.realizarLoginVonny(event)">
                 <div style="margin-bottom:14px;">
                     <label for="vnLoginUsuario" style="display:block;font-size:12px;font-weight:600;margin-bottom:6px;color:var(--text-dark);">Usuário</label>
-                    <input type="text" id="vnLoginUsuario" required autocomplete="username" placeholder="Digite seu usuário" style="width:100%;box-sizing:border-box;padding:10px 12px;background:var(--bg-main);border:1px solid var(--border-color);border-radius:8px;color:var(--text-dark);font-size:14px;">
+                    <input type="text" id="vnLoginUsuario" required autocomplete="username" placeholder="Digite seu usuário ou e-mail" style="width:100%;box-sizing:border-box;padding:10px 12px;background:var(--bg-main);border:1px solid var(--border-color);border-radius:8px;color:var(--text-dark);font-size:14px;">
                 </div>
 
                 <div style="margin-bottom:14px;">
@@ -170,7 +167,8 @@
         </section>
     </main>
 
-    <!-- Scripts de Produção (Sem o homologacao-admin.js) -->
+    <!-- Scripts de Produção (Ordem correta: Supabase -> Env -> Main) -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="js/env.js"></script>
     <script src="js/main.js"></script>
 </body>

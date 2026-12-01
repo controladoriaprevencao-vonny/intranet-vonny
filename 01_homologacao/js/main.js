@@ -1557,6 +1557,11 @@ window.editarUsuarioVonny = function(idUsuario) {
     document.querySelectorAll('.vn-chk-visao').forEach(function(chk) {
         chk.checked = visoesAlvo.indexOf(chk.value) !== -1;
     });
+
+    var modalEl = document.getElementById('vnModalUsuario');
+    if (modalEl) modalEl.style.display = 'flex';
+};
+
 window.salvarUsuarioVonny = function(event) {
     if (event) event.preventDefault();
 
@@ -1663,7 +1668,6 @@ window.salvarUsuarioVonny = function(event) {
         alert('Erro ao comunicar com o servidor.');
     });
 };
-
             window.salvarUsuariosVonny(usuarios);
             window.renderizarUsuariosVonny();
             window.atualizarInterfaceSessaoVonny();
@@ -1680,7 +1684,6 @@ window.salvarUsuarioVonny = function(event) {
                 'USUARIOS'
             );
             window.limparFormularioUsuarioVonny();
-
     var novoId = 'usr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
         var novoUsuario = {
             id: novoId,

@@ -1168,11 +1168,11 @@ function loadModule(moduleName, event) {
                         </p>
                     </div>
                     <div style="display: flex; flex-direction: column; align-items: center; text-align: center; margin: 0 auto;">
-                        <div style="width: 180px; height: auto; max-height: 200px; border-radius: 12px; overflow: hidden; margin-bottom: 6px; box-shadow: 0 6px 20px rgba(0,0,0,0.2);">
-                            <img src="assets/serafim.jpg" alt="Avatar Serafim" style="width: 100%; height: auto; object-fit: contain; display: block;" onerror="this.onerror=null; this.src='assets/serafim.png';">
+                        <div style="width: 180px; height: auto; max-height: 200px; margin-bottom: 6px; background: transparent;">
+                            <img src="assets/serafim-transparente.svg" alt="Avatar Serafim" style="width: 100%; height: auto; object-fit: contain; display: block; background: transparent;">
                         </div>
-                        <span style="font-size: 12px; font-weight: bold; color: var(--text-main); letter-spacing: 0.5px;">SERAFIM</span>
-                        <span style="font-size: 11px; color: var(--text-main); opacity: 0.7;">Será fim das perdas</span>
+                        <span style="font-size: 12px; font-weight: bold; color: var(--text-dark); letter-spacing: 0.5px;">SERAFIM</span>
+                        <span style="font-size: 11px; color: var(--text-dark); opacity: 0.7;">Será fim das perdas</span>
                     </div>
                 </div>
                 ${cardsHtml ? `

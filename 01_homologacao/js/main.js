@@ -819,7 +819,8 @@ window.fixarPontoSalvamentoVonny = function() {
         quantidade: lojasAtuais.length,
         lojas: lojasAtuais
     });
-    if (pontos.length > 50) pontos = pontos.slice(0, 50);
+    var manuais = 0, automaticos = 0;
+    pontos = pontos.filter(function(p){return p && (p.automatico === true ? ++automaticos <= 10 : ++manuais <= 50);});
     window.salvarPontosSalvamentoVonny(pontos);
 
     if (typeof window.renderizarPontosSalvamentoVonny === 'function') {
@@ -2253,3 +2254,30 @@ window.initControladoriaLojasVonny = function() {
 };
 
 /* #endregion */
+
+// Pontos automáticos locais de lojas: a cada minuto, apenas quando há alteração.
+// Não contém senhas, sessões ou contas. Preserva os pontos manuais existentes.
+function vnBackupAutomaticoLojasLocal() {
+    if (!window.usuarioTemVisaoVonny('administrativo') && !window.usuarioTemVisaoVonny('controladoria')) return;
+    try {
+        var raw = localStorage.getItem(window._VN_LOJAS_CUSTOM_KEY);
+        if (!raw) return;
+        var lojas = JSON.parse(raw);
+        if (!Array.isArray(lojas) || !lojas.length) return;
+        var pontos = window.obterPontosSalvamentoVonny();
+        var ultimo = pontos.find(function(p){return p && p.automatico === true;});
+        if (ultimo && JSON.stringify(ultimo.lojas) === JSON.stringify(lojas)) return;
+        var agora = new Date();
+        pontos.unshift({
+            id:'auto_local_'+Date.now()+'_'+Math.random().toString(36).slice(2,8),
+            dataHora:agora.toLocaleDateString('pt-BR')+' '+agora.toLocaleTimeString('pt-BR'),
+            nome:'Backup automático (local)',
+            quantidade:lojas.length,lojas:lojas,automatico:true
+        });
+        var autos=0;
+        pontos=pontos.filter(function(p){return !p || p.automatico!==true || ++autos<=10;});
+        window.salvarPontosSalvamentoVonny(pontos);
+        if(document.getElementById('vnPontosCorpo') && typeof window.renderizarPontosSalvamentoVonny==='function')window.renderizarPontosSalvamentoVonny();
+    } catch(e){console.warn('Backup automático local indisponível; confira o espaço do navegador e exporte um backup manual.');}
+}
+window.setInterval(vnBackupAutomaticoLojasLocal,60000);

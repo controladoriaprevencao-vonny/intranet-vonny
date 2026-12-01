@@ -926,76 +926,111 @@ window.realizarLoginVonny = function(event) {
     var campoSenha = document.getElementById('vnLoginSenha');
     var erroBox = document.getElementById('vnLoginErro');
 
-    var usuarioDigitado = (campoUsuario && campoUsuario.value ? campoUsuario.value : '').trim().toLowerCase();
+    var usuarioDigitado = (campoUsuario && campoUsuario.value ? campoUsuario.value : '').trim();
     var senhaDigitada = campoSenha && campoSenha.value ? campoSenha.value : '';
 
-    var usuarios = window.obterUsuariosVonny();
-    var encontrado = usuarios.find(function(u) {
-        return String(u.usuario || '').trim().toLowerCase() === usuarioDigitado && String(u.senha || '') === senhaDigitada;
-    });
-
-    if (!encontrado) {
+    if (!usuarioDigitado || !senhaDigitada) {
         if (erroBox) {
-            erroBox.textContent = 'Usuário ou senha inválidos.';
+            erroBox.textContent = 'Preencha o usuário e a senha.';
             erroBox.style.display = 'block';
         }
         return;
     }
 
-    if (String(encontrado.status || 'ATIVO').toUpperCase() !== 'ATIVO') {
+    if (typeof _supabase === 'undefined' || !_supabase) {
         if (erroBox) {
-            erroBox.textContent = 'Este usuário está INATIVO. O acesso está bloqueado.';
+            erroBox.textContent = 'Erro de conexão com o Supabase.';
             erroBox.style.display = 'block';
         }
         return;
     }
 
-    var visoesUser = Array.isArray(encontrado.visoes) ? encontrado.visoes : [];
-    if (!visoesUser.length) {
-        if (erroBox) {
-            erroBox.textContent = 'Este usuário não possui nenhuma visão liberada no momento.';
-            erroBox.style.display = 'block';
-        }
-        return;
-    }
+    // Consulta na tabela centralizada do Supabase
+    _supabase
+        .from('intranet_usuarios')
+        .select('*')
+        .or('email.eq.' + usuarioDigitado + ',usuario.eq.' + usuarioDigitado)
+        .single()
+        .then(function(response) {
+            var encontrado = response.data;
+            var erro = response.error;
 
-    sessionStorage.setItem(window._VN_SESSAO_KEY, JSON.stringify({
-        autenticado: true,
-        usuario: encontrado.usuario,
-        nome: encontrado.nome || encontrado.usuario,
-        loginEm: new Date().toLocaleString('pt-BR')
-    }));
+            if (erro || !encontrado) {
+                if (erroBox) {
+                    erroBox.textContent = 'Usuário ou senha inválidos.';
+                    erroBox.style.display = 'block';
+                }
+                return;
+            }
 
-    if (erroBox) {
-        erroBox.style.display = 'none';
-        erroBox.textContent = '';
-    }
-    if (campoSenha) campoSenha.value = '';
-    window.atualizarInterfaceSessaoVonny();
-    window.registrarHistoricoVonny('ACESSO', 'Login realizado pelo usuário "' + encontrado.usuario + '" (' + (encontrado.nome || '') + ').', 'LOGIN');
+            if (String(encontrado.senha || '') !== senhaDigitada) {
+                if (erroBox) {
+                    erroBox.textContent = 'Usuário ou senha inválidos.';
+                    erroBox.style.display = 'block';
+                }
+                return;
+            }
 
-    if (window.precisaTrocarSenhaVonny()) {
-        garantirControlesCodigoEmailNaTrocaSenha();
-        window.gerarDesafioCaptchaVonny(window._VN_CAPTCHA_ESTADO.modo || 'texto');
-        var inpCod = document.getElementById('vnCodigoEmailTrocaSenha');
-        var inpNova = document.getElementById('vnNovaSenhaInput');
-        var inpConf = document.getElementById('vnConfirmarSenhaInput');
-        var errTroca = document.getElementById('vnTrocaSenhaErro');
-        if (inpCod) inpCod.value = '';
-        if (inpNova) inpNova.value = '';
-        if (inpConf) inpConf.value = '';
-        if (errTroca) { errTroca.style.display = 'none'; errTroca.textContent = ''; }
-        window.validarIndicadoresSenhaVonny();
-        if (inpCod) inpCod.focus();
-        return;
-    }
+            if (String(encontrado.status || 'ATIVO').toUpperCase() !== 'ATIVO') {
+                if (erroBox) {
+                    erroBox.textContent = 'Este usuário está INATIVO. O acesso está bloqueado.';
+                    erroBox.style.display = 'block';
+                }
+                return;
+            }
 
-    var primeiraVisao = window.obterPrimeiraVisaoLiberadaVonny();
-    if (primeiraVisao) {
-        loadModule(primeiraVisao);
-    }
+            var visoesUser = Array.isArray(encontrado.visoes) ? encontrado.visoes : (encontrado.modulos || []);
+            if (!visoesUser.length) {
+                visoesUser = ['inicio', 'controladoria', 'recebimento', 'financeiro', 'historico', 'administrativo'];
+            }
+
+            sessionStorage.setItem(window._VN_SESSAO_KEY, JSON.stringify({
+                autenticado: true,
+                usuario: encontrado.usuario || encontrado.email,
+                nome: encontrado.nome || encontrado.usuario,
+                loginEm: new Date().toLocaleString('pt-BR')
+            }));
+
+            // Salva também o objeto completo da conta logada para uso interno
+            localStorage.setItem('vn_usuario_logado', JSON.stringify(encontrado));
+
+            if (erroBox) {
+                erroBox.style.display = 'none';
+                erroBox.textContent = '';
+            }
+            if (campoSenha) campoSenha.value = '';
+            window.atualizarInterfaceSessaoVonny();
+            window.registrarHistoricoVonny('ACESSO', 'Login realizado pelo usuário "' + (encontrado.usuario || encontrado.email) + '" (' + (encontrado.nome || '') + ').', 'LOGIN');
+
+            if (window.precisaTrocarSenhaVonny && window.precisaTrocarSenhaVonny()) {
+                if (typeof garantirControlesCodigoEmailNaTrocaSenha === 'function') garantirControlesCodigoEmailNaTrocaSenha();
+                if (typeof window.gerarDesafioCaptchaVonny === 'function') window.gerarDesafioCaptchaVonny(window._VN_CAPTCHA_ESTADO.modo || 'texto');
+                var inpCod = document.getElementById('vnCodigoEmailTrocaSenha');
+                var inpNova = document.getElementById('vnNovaSenhaInput');
+                var inpConf = document.getElementById('vnConfirmarSenhaInput');
+                var errTroca = document.getElementById('vnTrocaSenhaErro');
+                if (inpCod) inpCod.value = '';
+                if (inpNova) inpNova.value = '';
+                if (inpConf) inpConf.value = '';
+                if (errTroca) { errTroca.style.display = 'none'; errTroca.textContent = ''; }
+                if (typeof window.validarIndicadoresSenhaVonny === 'function') window.validarIndicadoresSenhaVonny();
+                if (inpCod) inpCod.focus();
+                return;
+            }
+
+            var primeiraVisao = window.obterPrimeiraVisaoLiberadaVonny ? window.obterPrimeiraVisaoLiberadaVonny() : 'inicio';
+            if (primeiraVisao) {
+                loadModule(primeiraVisao);
+            }
+        })
+        .catch(function(err) {
+            console.error('Erro na consulta de login:', err);
+            if (erroBox) {
+                erroBox.textContent = 'Erro ao conectar com o banco de dados.';
+                erroBox.style.display = 'block';
+            }
+        });
 };
-
 window.confirmarTrocaSenhaObrigatoriaVonny = function(event) {
     if (event) event.preventDefault();
     garantirControlesCodigoEmailNaTrocaSenha();

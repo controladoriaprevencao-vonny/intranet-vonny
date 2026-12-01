@@ -1718,7 +1718,6 @@ window.salvarUsuarioVonny = function(event) {
             visoes: visoesSelecionadas
         });
         window.limparFormularioUsuarioVonny();
-    }
 };
 
 window.excluirUsuarioVonny = function(idUsuario) {

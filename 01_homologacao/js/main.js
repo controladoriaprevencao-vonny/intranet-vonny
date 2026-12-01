@@ -1640,7 +1640,7 @@ window.salvarUsuarioVonny = function(event) {
         status: status,
         visoes: visoesSelecionadas,
         exigir_troca_senha: exigirTroca
-    };
+ 
 
     if (senhaDigitada) {
         dadosUsuarioSupabase.senha = senhaDigitada;

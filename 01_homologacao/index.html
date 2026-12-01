@@ -1,17 +1,16 @@
-<!DOCTYPE html>
-<html lang="pt-BR" data-theme="dark">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Vonný Cosméticos - Intranet Corporativa</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="css/style.css">
-    const SUPABASE_URL = 'https://ugtfkulvalxmnxfwcoxk.supabase.co';
-const SUPABASE_ANON_KEY = 'sb_publishable_ZrcdM_MqA7aaBAPRiWLfxg_gl1kuVAR'; // Cole a chave longa da tela "Publishable key"
 
-const _supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    <!-- Biblioteca Oficial do Supabase -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <!-- Inicialização do Supabase -->
+    <script>
+        const SUPABASE_URL = 'https://ugtfkulvalxmnxfwcoxk.supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable_ZrcdM_Mqa7aaBAPRiWLfxg_gl1kuVAR';
+        const _supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    </script>
 </head>
-<body>
 
     <div id="vnLoginOverlay" style="position:fixed;inset:0;z-index:99999;background:rgba(12,12,16,0.96);display:flex;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(6px);">
         <div style="width:100%;max-width:400px;background:var(--bg-card);border:1px solid var(--border-color);border-radius:16px;padding:30px 26px;box-shadow:0 20px 50px rgba(0,0,0,0.45);">

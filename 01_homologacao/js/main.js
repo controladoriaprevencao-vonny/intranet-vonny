@@ -2277,7 +2277,7 @@ function vnBackupAutomaticoLojasLocal() {
         var autos=0;
         pontos=pontos.filter(function(p){return !p || p.automatico!==true || ++autos<=10;});
         window.salvarPontosSalvamentoVonny(pontos);
-        if(document.getElementById('vnPontosCorpo') && typeof window.renderizarPontosSalvamentoVonny==='function')window.renderizarPontosSalvamentoVonny();
+        if(document.getElementById('vnPontosSalvamentoCorpo') && typeof window.renderizarPontosSalvamentoVonny==='function')window.renderizarPontosSalvamentoVonny();
     } catch(e){console.warn('Backup automático local indisponível; confira o espaço do navegador e exporte um backup manual.');}
 }
 window.setInterval(vnBackupAutomaticoLojasLocal,60000);

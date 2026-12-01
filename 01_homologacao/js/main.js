@@ -1680,8 +1680,8 @@ window.salvarUsuarioVonny = function(event) {
                 'USUARIOS'
             );
             window.limparFormularioUsuarioVonny();
-    else
-        var novoId = 'usr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+
+    var novoId = 'usr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
         var novoUsuario = {
             id: novoId,
             nome: nome,

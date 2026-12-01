@@ -169,7 +169,18 @@ window.montarEmailBoasVindasSerafimVonny = function(dadosUsuario) {
     var remetente = window._VN_EMAIL_REMETENTE || 'controladoriaprevencao@gmail.com';
     var avatarSrc = obterSrcAvatarSerafimEmail();
 
-    var assunto = 'Boas-vindas à Controladoria / Prevenção de Perdas / Inventários — Vonný Cosméticos';
+    // --- DETECÇÃO DINÂMICA DE AMBIENTE (HOMOLOGAÇÃO vs PRODUÇÃO) ---
+    var urlAtual = window.location.href;
+    var ehHomologacao = urlAtual.includes('01_homologacao');
+
+    var linkIntranet = ehHomologacao 
+        ? 'https://controladoriaprevencao-vonny.github.io/intranet-vonny/01_homologacao/' 
+        : 'https://controladoriaprevencao-vonny.github.io/intranet-vonny/';
+
+    var nomeAmbiente = ehHomologacao ? 'Ambiente de Homologação' : 'Ambiente de Produção';
+    var rotuloBotao = ehHomologacao ? 'Acessar Intranet (Homologação)' : 'Acessar Intranet (Produção)';
+
+    var assunto = 'Boas-vindas à Controladoria / Prevenção de Perdas / Inventários — Vonný Cosméticos (' + (ehHomologacao ? 'Homologação' : 'Produção') + ')';
 
     var blocoAvatarHtml = avatarSrc
         ? '<td valign="top" width="116" align="center" bgcolor="#F5F5F5" class="vonny-email-box" style="padding-right:16px;text-align:center;background-color:#F5F5F5;color:#555555;">' +
@@ -182,7 +193,6 @@ window.montarEmailBoasVindasSerafimVonny = function(dadosUsuario) {
               '<div class="vonny-email-accent" style="font-size:11px;font-weight:700;color:#E4287E;text-transform:uppercase;letter-spacing:0.6px;font-family:Roboto,Arial,sans-serif;">SERAFIM</div>' +
               '<div class="vonny-email-sub" style="font-size:10px;color:#555555;font-family:Roboto,Arial,sans-serif;">Será fim das perdas</div>' +
           '</td>';
-
     var html =
         '<meta name="color-scheme" content="light dark">' +
         '<meta name="supported-color-schemes" content="light dark">' +

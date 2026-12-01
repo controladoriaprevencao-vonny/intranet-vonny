@@ -1557,8 +1557,6 @@ window.editarUsuarioVonny = function(idUsuario) {
     document.querySelectorAll('.vn-chk-visao').forEach(function(chk) {
         chk.checked = visoesAlvo.indexOf(chk.value) !== -1;
     });
-};
-
 window.salvarUsuarioVonny = function(event) {
     if (event) event.preventDefault();
 
@@ -1613,7 +1611,6 @@ window.salvarUsuarioVonny = function(event) {
         return;
     }
 
-    // Objeto do usuário a ser salvo na nuvem
     var dadosUsuarioSupabase = {
         nome: nome,
         email: email,
@@ -1623,13 +1620,11 @@ window.salvarUsuarioVonny = function(event) {
         status: status,
         visoes: visoesSelecionadas,
         exigir_troca_senha: exigirTroca
- 
-    }
+    };
     if (senhaDigitada) {
         dadosUsuarioSupabase.senha = senhaDigitada;
     }
 
-    // Se for edição, atualiza; se for novo, insere
     var querySupabase = idEdicao 
         ? clienteDb.from('intranet_usuarios').update(dadosUsuarioSupabase).eq('id', idEdicao)
         : clienteDb.from('intranet_usuarios').insert([dadosUsuarioSupabase]);
@@ -1644,11 +1639,9 @@ window.salvarUsuarioVonny = function(event) {
 
         alert(idEdicao ? 'Usuário atualizado com sucesso no Supabase!' : 'Usuário cadastrado com sucesso no Supabase!');
 
-        // Fecha o modal de usuário se existir
         var modalEl = document.getElementById('vnModalUsuario');
         if (modalEl) modalEl.style.display = 'none';
 
-        // Dispara e-mail de boas-vindas caso seja um novo usuário
         if (!idEdicao && typeof window.dispararEmailBoasVindasNovoUsuarioVonny === 'function') {
             window.dispararEmailBoasVindasNovoUsuarioVonny({
                 nome: nome,
@@ -1664,11 +1657,13 @@ window.salvarUsuarioVonny = function(event) {
         if (typeof window.renderizarUsuariosVonny === 'function') {
             window.renderizarUsuariosVonny();
         }
+        window.limparFormularioUsuarioVonny();
     }).catch(function(err) {
         console.error('Erro crítico ao salvar usuário:', err);
         alert('Erro ao comunicar com o servidor.');
     });
 };
+
             window.salvarUsuariosVonny(usuarios);
             window.renderizarUsuariosVonny();
             window.atualizarInterfaceSessaoVonny();

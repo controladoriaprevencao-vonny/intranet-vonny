@@ -41,11 +41,11 @@ const modulePaths = {
     'administrativo': ['modules/Administrativo/administrativo.html', 'modules/administrativo.html']
 };
 
-window._VN_HISTORICO_KEY = 'vonny_controladoria_historico_v1';
-window._VN_LOJAS_CUSTOM_KEY = 'vonny_controladoria_lojas_v3';
-window._VN_PONTOS_KEY = 'vonny_controladoria_pontos_salvamento_v1';
-window._VN_USUARIOS_KEY = 'vonny_intranet_usuarios_v1';
-window._VN_SESSAO_KEY = 'vonny_intranet_sessao_v1';
+window._VN_HISTORICO_KEY = 'homologacao:vonny_controladoria_historico_v1';
+window._VN_LOJAS_CUSTOM_KEY = 'homologacao:vonny_controladoria_lojas_v3';
+window._VN_PONTOS_KEY = 'homologacao:vonny_controladoria_pontos_salvamento_v1';
+window._VN_USUARIOS_KEY = 'homologacao:vonny_intranet_usuarios_v1';
+window._VN_SESSAO_KEY = 'homologacao:vonny_intranet_sessao_v1';
 
 window._VN_TODAS_VISOES = ['inicio', 'controladoria', 'recebimento', 'financeiro', 'historico', 'administrativo'];
 window._VN_MASCARA_SENHA_ATIVA = '••••••••';
@@ -1253,11 +1253,7 @@ async function vnInicializar() {
         window.history.replaceState(null, '', window.location.pathname + window.location.search);
         if (!confirm('Abrir o link de acesso recebido por e-mail para definir uma senha? Isso trocará a sessão atual, se houver.')) tokenAcesso = null;
     }
-    // Elimina dados de autenticação legados, sem alterar lojas ou histórico.
-    try {
-        ['vonny_intranet_usuarios_v1','vn_usuario_logado'].forEach(function(k){localStorage.removeItem(k);});
-        ['vonny_intranet_sessao_v1','vn_sessao_ativa_v1'].forEach(function(k){sessionStorage.removeItem(k);});
-    } catch(e) { console.error(e); }
+    // Nunca remover dados legados de produção: os ambientes compartilham a origem do navegador.
     var campo = document.getElementById('vnLoginUsuario');
     if(campo) { campo.placeholder='E-mail cadastrado'; campo.type='email'; }
     window.atualizarInterfaceSessaoVonny();
@@ -1486,10 +1482,90 @@ window.fecharModalRecebimento = function() {
    #region 12. MÓDULO CONTROLADORIA — UNIDADES, CRUD E FILTROS DINÂMICOS
    ========================================================================== */
 
+
+// A produção legada ainda é local ao navegador. Importação exclusivamente de leitura.
+// Preserva alterações de teste: não sobrescreve registros modificados na homologação.
+function vnSincronizarLojasProducaoLocal() {
+    var origem = 'vonny_controladoria_lojas_v3';
+    var destino = window._VN_LOJAS_CUSTOM_KEY;
+    var baseKey = 'homologacao:lojas_ultima_origem_v1';
+    try {
+        var raw = localStorage.getItem(origem);
+        if (!raw) return;
+        var prod = JSON.parse(raw);
+        if (!Array.isArray(prod) || !prod.length || prod.some(function(x){return !x || typeof x.uid !== 'string' || !x.uid;})) return;
+        var atualRaw = localStorage.getItem(destino);
+        var baseRaw = localStorage.getItem(baseKey);
+        if (!atualRaw) {
+            localStorage.setItem(destino, raw);
+            localStorage.setItem(baseKey, raw);
+            return;
+        }
+        if (raw === baseRaw) return;
+        var atual = JSON.parse(atualRaw);
+        var base = baseRaw ? JSON.parse(baseRaw) : [];
+        if (!Array.isArray(atual) || !Array.isArray(base)) return;
+        function indice(lista) { return new Map(lista.filter(function(x){return x && x.uid;}).map(function(x){return [x.uid,x];})); }
+        function comparar(x) {
+            return JSON.stringify(Object.keys(x || {}).filter(function(k){return k !== 'gerente' && k !== 'gerenteProduto';}).sort().map(function(k){return [k,x[k]];}));
+        }
+        var anterior = indice(base), local = indice(atual);
+        var alterou = false;
+        prod.forEach(function(x){
+            var l = local.get(x.uid), a = anterior.get(x.uid);
+            if (!l && !a && !atual.some(function(y){return y.codigo && y.codigo === x.codigo;})) { atual.push(x); alterou = true; }
+            else if (l && a && comparar(l) === comparar(a) && comparar(x) !== comparar(a)) {
+                atual[atual.indexOf(l)] = x; alterou = true;
+            }
+        });
+        if (alterou) localStorage.setItem(destino, JSON.stringify(atual));
+        localStorage.setItem(baseKey, raw);
+    } catch(e) { console.warn('Não foi possível consultar a base local de produção.'); }
+}
+
+// Uma única barra superior, sincronizada com a barra nativa inferior.
+var vnDesligarRolagemSuperior = null;
+function vnInstalarRolagemSuperior() {
+    if (vnDesligarRolagemSuperior) { vnDesligarRolagemSuperior(); vnDesligarRolagemSuperior = null; }
+    var tabela = document.getElementById('tabelaLojasVonny');
+    if (!tabela || !tabela.parentElement) return;
+    var painel = tabela.parentElement;
+    painel.style.overflowX = 'auto';
+    var barra = document.createElement('div');
+    barra.id = 'vnRolagemSuperiorLojas';
+    barra.setAttribute('role','region');
+    barra.setAttribute('aria-label','Rolagem horizontal superior da tabela de unidades');
+    barra.tabIndex = 0;
+    barra.style.cssText = 'overflow-x:scroll;overflow-y:hidden;max-width:100%;height:22px;margin-bottom:5px;border:1px solid var(--border-color);border-radius:6px;background:var(--bg-card);';
+    var trilho = document.createElement('div');
+    trilho.style.height = '1px';
+    barra.appendChild(trilho);
+    painel.parentNode.insertBefore(barra,painel);
+    function ajustar() {
+        if (!painel.isConnected) { if(vnDesligarRolagemSuperior) vnDesligarRolagemSuperior(); return; }
+        barra.style.width = painel.clientWidth + 'px';
+        trilho.style.width = painel.scrollWidth + 'px';
+        barra.hidden = painel.scrollWidth <= painel.clientWidth + 1;
+        barra.scrollLeft = painel.scrollLeft;
+    }
+    function cima(){ if (Math.abs(painel.scrollLeft-barra.scrollLeft)>1) painel.scrollLeft=barra.scrollLeft; }
+    function baixo(){ if (Math.abs(barra.scrollLeft-painel.scrollLeft)>1) barra.scrollLeft=painel.scrollLeft; }
+    barra.addEventListener('scroll',cima,{passive:true});
+    painel.addEventListener('scroll',baixo,{passive:true});
+    var ro = typeof ResizeObserver === 'function' ? new ResizeObserver(ajustar) : null;
+    if(ro){ro.observe(tabela);ro.observe(painel);}
+    var mo = typeof MutationObserver === 'function' ? new MutationObserver(ajustar) : null;
+    if(mo)mo.observe(tabela,{childList:true,subtree:true,attributes:true,attributeFilter:['style','class']});
+    window.addEventListener('resize',ajustar);
+    vnDesligarRolagemSuperior = function(){ if(ro)ro.disconnect();if(mo)mo.disconnect();window.removeEventListener('resize',ajustar);painel.removeEventListener('scroll',baixo);barra.removeEventListener('scroll',cima);barra.remove(); };
+    ajustar();
+}
+
 window.initControladoriaLojasVonny = function() {
+    vnSincronizarLojasProducaoLocal();
     var W = window;
     var $ = function(id) { return document.getElementById(id); };
-    var STORAGE_LOJAS = window._VN_LOJAS_CUSTOM_KEY || 'vonny_controladoria_lojas_v7';
+    var STORAGE_LOJAS = window._VN_LOJAS_CUSTOM_KEY || 'homologacao:vonny_controladoria_lojas_v7';
 
     function salvarLojas(lista) {
         try {
@@ -2163,6 +2239,7 @@ window.initControladoriaLojasVonny = function() {
     garantirInterfaceFiltrosEModais();
     var lojasAtuais = obterLojas();
     renderizarTabelaLojas(lojasAtuais);
+    vnInstalarRolagemSuperior();
 
     document.querySelectorAll('#app-container input, #app-container select').forEach(function(el) {
         if (!el._vnListenerAttached) {

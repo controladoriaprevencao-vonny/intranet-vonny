@@ -16,6 +16,7 @@ function obterClienteSupabase() {
     return null;
 }
 
+
 /* ==========================================================================
    #region 1. CONFIGURAÇÕES GLOBAIS E CONSTANTES
    ========================================================================== */
@@ -60,6 +61,7 @@ window._VN_ROTULOS_VISAO = {
     'administrativo': 'Administrativo'
 };
 
+
 /* #endregion */
 
 /* ==========================================================================
@@ -78,6 +80,7 @@ function escaparAtributoJs(val) {
     return escaparHtmlEmail(JSON.stringify(String(val == null ? '' : val)));
 }
 
+// Convites e recuperação são enviados pelo Supabase Auth, não pelo navegador.
 window.reenviarEmailUsuarioVonny = function() {
     alert('Use Authentication > Users no Supabase para enviar o convite ou a recuperação.');
 };
@@ -88,6 +91,7 @@ window.reenviarEmailUsuarioVonny = function() {
    #region 4. CONTAS, SESSÃO, PERMISSÕES E FORÇA DE SENHA
    ========================================================================== */
 
+// O banco é a fonte de verdade dos perfis. Cache apenas em memória.
 var vnConta = null;
 var vnUsuarios = [];
 var vnRecuperacao = false;
@@ -152,6 +156,7 @@ window.estaAutenticadoVonny = function() {
 
 window.precisaTrocarSenhaVonny = function() { return vnRecuperacao; };
 
+
 window.usuarioTemVisaoVonny = function(moduloOuChave) {
     if (window.precisaTrocarSenhaVonny()) return false;
     var conta = window.obterContaLogadaVonny();
@@ -182,6 +187,7 @@ window.obterPrimeiraVisaoLiberadaVonny = function() {
 
 window.avaliarForcaSenhaVonny = function(senhaNova, contaOuSenhaAtual) {
     var s = String(senhaNova || '');
+
     var checks = {
         tamanho: s.length >= 12,
         maiuscula: /[A-Z]/.test(s),
@@ -217,7 +223,7 @@ window.validarIndicadoresSenhaVonny = function() {
     setRegra('vnRegraMinusc', res.minuscula, 'Pelo menos 1 letra minúscula (a–z)');
     setRegra('vnRegraNumero', res.numero, 'Pelo menos 1 número (0–9)');
     setRegra('vnRegraEspecial', res.especial, 'Pelo menos 1 caractere especial (!@#$%&*...)');
-    var regraAntiga = document.getElementById('vnRegraDiferente');
+var regraAntiga = document.getElementById('vnRegraDiferente');
     if (regraAntiga) regraAntiga.style.display = 'none';
 
     return res;
@@ -229,6 +235,7 @@ window.validarIndicadoresSenhaVonny = function() {
    #region 5. CAPTCHA ANTI-ROBÔ E CÓDIGO DE VERIFICAÇÃO POR E-MAIL
    ========================================================================== */
 
+// A recuperação de senha usa o link assinado do Supabase Auth.
 function garantirControlesCodigoEmailNaTrocaSenha() {
     ['vnBlocoCodigoEmailTrocaSenha','vnBlocoCaptchaTrocaSenha','vnTrocaEmailDestino'].forEach(function(id) {
         var el = document.getElementById(id); if (el) el.remove();
@@ -256,12 +263,14 @@ window.atualizarInterfaceSessaoVonny = function() {
         loginOverlay.style.display = autenticado ? 'none' : 'flex';
     }
     if (trocaOverlay) {
+        
         trocaOverlay.style.display = precisaTrocar ? 'flex' : 'none';
         if (precisaTrocar) {
             garantirControlesCodigoEmailNaTrocaSenha();
             var sub = document.getElementById('vnTrocaSenhaSubtitulo');
             if (sub && conta) {
-                sub.textContent = 'Olá, ' + (conta.nome || conta.usuario) + '! Defina sua nova senha segura.';
+sub.textContent = 'Olá, ' + (conta.nome || conta.usuario) + '! Defina sua nova senha segura.';
+
             }
             window.validarIndicadoresSenhaVonny();
         }
@@ -295,9 +304,10 @@ window.realizarLoginVonny = async function(event) {
     var campoSenha = document.getElementById('vnLoginSenha');
     var email = (campoUsuario ? campoUsuario.value : '').trim().toLowerCase();
     var password = campoSenha ? campoSenha.value : '';
+    // Atalho de usuário apenas em homologação. A senha continua validada pelo Auth.
     var ehHomologacao = window.location.pathname.split('/').includes('01_homologacao');
     if (ehHomologacao && email === 'admin') {
-        email = 'admin@vonny.com.br';
+        email = 'admin@vonny.com.br'; // Ajuste para o e-mail da conta de teste no Supabase.
     }
     if (!email.includes('@') || !password) {
         vnErro('vnLoginErro', 'Informe seu e-mail cadastrado e sua senha.'); return;
@@ -320,7 +330,6 @@ window.realizarLoginVonny = async function(event) {
         vnErro('vnLoginErro', 'Não foi possível carregar seu perfil. Procure o administrador.');
     } finally { if (campoSenha) campoSenha.value = ''; vnSessaoEmRestauracao = false; }
 };
-
 window.confirmarTrocaSenhaObrigatoriaVonny = async function(event) {
     if (event) event.preventDefault();
     if (!vnConta || !vnRecuperacao) return;
@@ -340,7 +349,6 @@ window.confirmarTrocaSenhaObrigatoriaVonny = async function(event) {
         alert('Senha alterada com sucesso.');
     } catch (e) { console.error(e); vnErro('vnTrocaSenhaErro', 'Não foi possível alterar a senha. Solicite outro link.'); }
 };
-
 window.sairLoginVonny = async function() {
     try {
         var db = obterClienteSupabase();
@@ -348,13 +356,13 @@ window.sairLoginVonny = async function() {
         vnLimparSessao();
     } catch (e) { console.error(e); alert('Não foi possível encerrar a sessão. Tente novamente.'); }
 };
-
 /* #endregion */
-
 /* ==========================================================================
    #region 7. GERENCIAMENTO DE USUÁRIOS
    ========================================================================== */
 
+
+// Não gerar, recuperar ou revelar senhas de terceiros no navegador.
 function vnAdministrarCredenciais() { alert('Gerencie senhas e convites em Authentication > Users no Supabase.'); }
 window.bloquearCopiaSenhaMascaradaVonny = function() {};
 window.ocultarCaixaSenhaTemporariaVonny = function() { var el=document.getElementById('vnCaixaSenhaTemp'); if(el) el.style.display='none'; };
@@ -440,7 +448,6 @@ window.salvarUsuarioVonny = async function(event) {
         alert('Perfil atualizado no Supabase.');
     } catch(e) { console.error(e); alert('Falha ao atualizar perfil: '+(e.message || 'erro desconhecido')); }
 };
-
 window.excluirUsuarioVonny = async function(id) {
     if (!window.usuarioTemVisaoVonny('administrativo') || id === vnConta.id) return;
     if (!confirm('Desativar este usuário? A conta continuará no Auth, mas perderá o acesso à intranet.')) return;
@@ -491,7 +498,9 @@ window.renderizarUsuariosVonny = async function() {
             '<td style="padding:9px 12px;">' + badgesVisoes + '</td>' +
             '<td style="padding:9px 12px;white-space:nowrap;">' +
                 '<button type="button" onclick="window.editarUsuarioVonny(' + idArg + ')" style="padding:4px 9px;background:#3B82F6;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:5px;">Editar</button>' +
+
                 '<button type="button" onclick="window.excluirUsuarioVonny(' + idArg + ')" style="padding:4px 9px;color:#EF4444;cursor:pointer;">Desativar</button>' +
+
             '</td>' +
         '</tr>';
     }).join('');
@@ -599,7 +608,8 @@ window.exportarBackupVonny = function() {
             : JSON.parse(localStorage.getItem(window._VN_LOJAS_CUSTOM_KEY) || '[]');
         var pontosAtuais = window.obterPontosSalvamentoVonny();
         var historicoAtual = JSON.parse(localStorage.getItem(window._VN_HISTORICO_KEY) || '[]');
-        var usuariosAtuais = [];
+var usuariosAtuais = []; // Perfis e senhas não fazem parte do backup local.
+
 
         var agora = new Date();
         var dataArq = agora.toISOString().slice(0, 10);
@@ -609,7 +619,8 @@ window.exportarBackupVonny = function() {
             lojas: lojasAtuais,
             pontosSalvamento: pontosAtuais,
             historico: historicoAtual,
-            usuarios: usuariosAtuais
+usuarios: usuariosAtuais
+
         };
 
         var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -1149,6 +1160,7 @@ function toggleTheme() {
 }
 
 async function vnInicializar() {
+    // Elimina dados de autenticação legados, sem alterar lojas ou histórico.
     try {
         ['vonny_intranet_usuarios_v1','vn_usuario_logado'].forEach(function(k){localStorage.removeItem(k);});
         ['vonny_intranet_sessao_v1','vn_sessao_ativa_v1'].forEach(function(k){sessionStorage.removeItem(k);});
@@ -1179,8 +1191,546 @@ else window.addEventListener('load', vnInicializar, {once:true});
 /* #endregion */
 
 /* ==========================================================================
-   #region 11. MODAL DE EDIÇÃO E CADASTRO DE LOJAS / UNIDADES
+   #region 11. MÓDULO RECEBIMENTO & VISUALIZADOR DE PLANILHAS
    ========================================================================== */
+
+window.irParaLojasRecebimento = function() {
+    var menu = document.getElementById('recebimento-menu');
+    var lojas = document.getElementById('recebimento-lojas');
+    var vis = document.getElementById('recebimento-visualizar');
+    var avarias = document.getElementById('recebimento-avarias');
+    var breadcrumb = document.getElementById('recebimentoBreadcrumb');
+    if (menu) menu.style.display = 'none';
+    if (vis) vis.style.display = 'none';
+    if (avarias) avarias.style.display = 'none';
+    if (lojas) lojas.style.display = 'flex';
+    if (breadcrumb) breadcrumb.innerHTML = '<i class="fa-solid fa-folder-tree"></i> Caminho: <span>Lojas</span> &gt; <span>Recebimento</span> &gt; <span>Recebimento de Mercadorias</span>';
+};
+
+window.voltarParaMenuRecebimento = function() {
+    var menu = document.getElementById('recebimento-menu');
+    var lojas = document.getElementById('recebimento-lojas');
+    var avarias = document.getElementById('recebimento-avarias');
+    var vis = document.getElementById('recebimento-visualizar');
+    if (lojas) lojas.style.display = 'none';
+    if (avarias) avarias.style.display = 'none';
+    if (vis) vis.style.display = 'none';
+    if (menu) menu.style.display = 'block';
+    var breadcrumb = document.getElementById('recebimentoBreadcrumb');
+    if (breadcrumb) breadcrumb.innerHTML = '<i class="fa-solid fa-folder-tree"></i> Caminho: <span>Lojas</span> &gt; <span>Recebimento</span>';
+};
+
+window.voltarParaLojasRecebimento = function() {
+    if (window._recVisTimer) clearTimeout(window._recVisTimer);
+    var vis = document.getElementById('recebimento-visualizar');
+    var iframe = document.getElementById('recVisIframe');
+    if (iframe) iframe.src = '';
+    if (vis) vis.style.display = 'none';
+    window.irParaLojasRecebimento();
+};
+
+window.irParaAvariasRecebimento = function() {
+    var menu = document.getElementById('recebimento-menu');
+    var avarias = document.getElementById('recebimento-avarias');
+    var breadcrumb = document.getElementById('recebimentoBreadcrumb');
+    if (menu) menu.style.display = 'none';
+    if (avarias) avarias.style.display = 'flex';
+    if (breadcrumb) breadcrumb.innerHTML = '<i class="fa-solid fa-folder-tree"></i> Caminho: <span>Lojas</span> &gt; <span>Recebimento</span> &gt; <span>Avarias / Vencimentos / Furtos</span>';
+};
+
+window.filtrarCardsRecebimento = function() {
+    var v = function(id) { var e = document.getElementById(id); return e ? e.value.toLowerCase().trim() : ''; };
+    var termo = v('filtroBusca');
+    var regSel = v('filtroRegional');
+    var regiaoMacroSel = v('filtroRegiaoMacro');
+    var gerSel = v('filtroGerente');
+    var estSel = v('filtroEstado');
+
+    var cards = document.getElementsByClassName('loja-item');
+
+    for (var i = 0; i < cards.length; i++) {
+        var card = cards[i];
+        var textoCard = card.innerText.toLowerCase();
+        var regional = (card.getAttribute('data-regional') || '').toLowerCase().trim();
+        var regiaoMacro = (card.getAttribute('data-regiao') || '').toLowerCase().trim();
+        var gerente = (card.getAttribute('data-gerente') || '').toLowerCase().trim();
+        var estado = (card.getAttribute('data-estado') || '').toLowerCase().trim();
+
+        var matchBusca = (termo === "" || textoCard.indexOf(termo) > -1);
+        var matchReg = (regSel === "" || regional === regSel);
+        var matchRegiaoMacro = (regiaoMacroSel === "" || regiaoMacro === regiaoMacroSel);
+        var matchGer = (gerSel === "" || gerente === gerSel);
+        var matchEst = (estSel === "" || estado === estSel);
+
+        card.style.display = (matchBusca && matchReg && matchRegiaoMacro && matchGer && matchEst) ? "flex" : "none";
+    }
+};
+
+window.limparFiltrosRecebimento = function() {
+    ['filtroBusca', 'filtroRegional', 'filtroRegiaoMacro', 'filtroGerente', 'filtroEstado'].forEach(function(id) {
+        var e = document.getElementById(id);
+        if (e) e.value = '';
+    });
+    window.filtrarCardsRecebimento();
+};
+
+window.abrirRecebimentoLoja = function(btn) {
+    if (!btn) return;
+    if (window._recVisTimer) clearTimeout(window._recVisTimer);
+
+    var cod = (btn.getAttribute('data-loja') || '').trim();
+    var nome = btn.getAttribute('data-nome') || cod;
+    var regional = btn.getAttribute('data-regional') || '';
+    var uf = btn.getAttribute('data-uf') || '';
+    var editor = btn.getAttribute('data-editor') || '#';
+
+    var elLojas = document.getElementById('recebimento-lojas');
+    var elVis = document.getElementById('recebimento-visualizar');
+    var elTitulo = document.getElementById('recVisTitulo');
+    var elLinkEditor = document.getElementById('recVisLinkEditor');
+    var elBotaoAbrir = document.getElementById('recVisBotaoAbrir');
+    var elBreadcrumb = document.getElementById('recebimentoBreadcrumb');
+    var iframe = document.getElementById('recVisIframe');
+    var aviso = document.getElementById('recVisAviso');
+    var loading = document.getElementById('recVisLoading');
+
+    if (elLojas) elLojas.style.display = 'none';
+    if (elVis) elVis.style.display = 'flex';
+    if (elTitulo) elTitulo.textContent = nome + ' (' + regional + ' | UF: ' + uf + ')';
+    if (elLinkEditor) elLinkEditor.href = editor;
+    if (elBotaoAbrir) elBotaoAbrir.href = editor;
+    if (elBreadcrumb) {
+        elBreadcrumb.innerHTML = '<i class="fa-solid fa-folder-tree"></i> Caminho: <span>Lojas</span> &gt; <span>Recebimento</span> &gt; <span>' + escaparHtmlEmail(nome) + '</span>';
+    }
+
+    if (aviso) aviso.style.display = 'none';
+    if (iframe) {
+        iframe.style.visibility = 'hidden';
+        iframe.style.display = 'none';
+        iframe.onload = function() {
+            if (window._recVisTimer) clearTimeout(window._recVisTimer);
+            if (loading) loading.style.display = 'none';
+            iframe.style.visibility = 'visible';
+        };
+        iframe.onerror = function() {
+            if (window._recVisTimer) clearTimeout(window._recVisTimer);
+            if (loading) loading.style.display = 'none';
+            iframe.style.display = 'none';
+            if (aviso) aviso.style.display = 'flex';
+        };
+        iframe.src = '';
+    }
+    if (loading) loading.style.display = 'flex';
+
+    window._recVisTimer = setTimeout(function() {
+        if (loading && loading.style.display !== 'none') {
+            loading.style.display = 'none';
+            if (iframe && iframe.src && iframe.src !== window.location.href) {
+                iframe.style.visibility = 'visible';
+            } else if (aviso) {
+                aviso.style.display = 'flex';
+            }
+        }
+    }, 8000);
+
+    buscarHtmlComFallback(['modules/Recebimento/recebimento-links.json', 'modules/recebimento-links.json'])
+        .then(function(textoJson) {
+            var mapa = JSON.parse(textoJson);
+            var pubUrl = (mapa && mapa[cod] ? String(mapa[cod]) : '').trim();
+            if (pubUrl && iframe) {
+                iframe.style.display = 'block';
+                iframe.src = pubUrl;
+            } else {
+                if (window._recVisTimer) clearTimeout(window._recVisTimer);
+                if (loading) loading.style.display = 'none';
+                if (aviso) aviso.style.display = 'flex';
+            }
+        })
+        .catch(function(err) {
+            console.error('Erro ao carregar recebimento-links.json:', err);
+            if (window._recVisTimer) clearTimeout(window._recVisTimer);
+            if (loading) loading.style.display = 'none';
+            if (aviso) aviso.style.display = 'flex';
+        });
+
+    window.registrarHistoricoVonny('ACESSO', 'Abriu planilha de recebimento da loja ' + nome + ' (' + cod + ').', cod);
+};
+
+window.abrirModalRecebimento = function(nomeLoja, regional, uf, urlPlanilha) {
+    var elNome = document.getElementById('modalLojaNome');
+    var elDet = document.getElementById('modalLojaDetalhes');
+    var elLink = document.getElementById('modalLinkPlanilha');
+    var elModal = document.getElementById('modalRecebimento');
+    if (elNome) elNome.innerText = nomeLoja;
+    if (elDet) elDet.innerText = regional + ' | UF: ' + uf;
+    if (elLink) elLink.href = urlPlanilha;
+    if (elModal) elModal.style.display = 'flex';
+};
+
+window.fecharModalRecebimento = function() {
+    var elModal = document.getElementById('modalRecebimento');
+    if (elModal) elModal.style.display = 'none';
+};
+
+/* #endregion */
+
+/* ==========================================================================
+   #region 12. MÓDULO CONTROLADORIA — UNIDADES, CRUD E FILTROS DINÂMICOS
+   ========================================================================== */
+
+window.initControladoriaLojasVonny = function() {
+    var W = window;
+    var $ = function(id) { return document.getElementById(id); };
+    var STORAGE_LOJAS = window._VN_LOJAS_CUSTOM_KEY || 'vonny_controladoria_lojas_v7';
+
+    function salvarLojas(lista) {
+        try {
+            localStorage.setItem(STORAGE_LOJAS, JSON.stringify(Array.isArray(lista) ? lista : []));
+        } catch (e) {
+            console.error('Erro ao salvar lista de lojas:', e);
+        }
+    }
+
+    function formatarRegionalComResponsavel(regTexto, nomeLoja) {
+        var lojaUpper = String(nomeLoja || '').toUpperCase();
+        var regLower = String(regTexto || '').toLowerCase();
+
+        if (lojaUpper.indexOf('SALVADOR') !== -1 || regLower.indexOf('3') !== -1 || regLower.indexOf('joão') !== -1 || regLower.indexOf('joao') !== -1) {
+            return 'Regional 3 - João';
+        }
+        if (regLower.indexOf('2') !== -1 || regLower.indexOf('wagner') !== -1 || regLower.indexOf('anderson') !== -1) {
+            return 'Regional 2 - Wagner';
+        }
+        return 'Regional 1 - Luciana';
+    }
+
+    function obterResponsavelRegional(regCompleta) {
+        if (regCompleta.indexOf('Regional 3') !== -1) return 'João';
+        if (regCompleta.indexOf('Regional 2') !== -1) return 'Wagner';
+        return 'Luciana';
+    }
+
+    function obterGerenteProduto(regCompleta) {
+        if (regCompleta.indexOf('Regional 1') !== -1) return 'Anderson';
+        if (regCompleta.indexOf('Regional 2') !== -1) return 'Clodes';
+        return '—';
+    }
+
+    function parseDataBR(str) {
+        var m = (str || '').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+        if (!m) return { ano: '', mes: '', num: 0, dateObj: null };
+        var ano = m[3], mes = m[2], dia = m[1];
+        return {
+            ano: ano,
+            mes: mes,
+            num: parseInt(ano + mes, 10),
+            dateObj: new Date(parseInt(ano, 10), parseInt(mes, 10) - 1, parseInt(dia, 10))
+        };
+    }
+
+    function processarStatusInauguracaoAutomatico(lista) {
+        var hoje = new Date();
+        hoje.setHours(0, 0, 0, 0);
+
+        return lista.map(function(loja) {
+            var stUpper = (loja.status || 'ATIVO').toUpperCase().trim();
+            if (stUpper === 'A INAUGURAR' && loja.inauguracao) {
+                var p = parseDataBR(loja.inauguracao);
+                if (p.dateObj && p.dateObj <= hoje) {
+                    loja.status = 'ATIVO';
+                }
+            }
+            return loja;
+        });
+    }
+
+    function obterLojas() {
+        var padrao37 = [
+            { uid: "l_b001", codigo: "B001", nome: "ARICANDUVA", numero: "01", inauguracao: "30/10/2019", reinauguracao: "", encerramento: "", loja: "B001-ARICANDUVA", status: "ATIVO", regional: "Regional 2 - Wagner", estado: "SÃO PAULO", estado2: "SP", cep: "03490-000", regiao: "SUDESTE", referencia: "VILA CALIFÓRNIA" },
+            { uid: "l_b002", codigo: "B002", nome: "SÃO JOSÉ DOS CAMPOS", numero: "02", inauguracao: "30/07/2020", reinauguracao: "", encerramento: "", loja: "B002-SÃO JOSÉ DOS CAMPOS", status: "ATIVO", regional: "Regional 2 - Wagner", estado: "SÃO PAULO", estado2: "SP", cep: "12237-823", regiao: "SUDESTE", referencia: "PALMEIRAS DE SÃO JOSÉ" },
+            { uid: "l_b003", codigo: "B003", nome: "OSASCO", numero: "03", inauguracao: "01/09/2021", reinauguracao: "", encerramento: "01/03/2025", loja: "B003-OSASCO", status: "ENCERRADA", regional: "Regional 2 - Wagner", estado: "SÃO PAULO", estado2: "SP", cep: "06013-003", regiao: "SUDESTE", referencia: "CENTRO" },
+            { uid: "l_b004e", codigo: "B004E", nome: "SANTO AMARO", numero: "4E", inauguracao: "28/09/2021", reinauguracao: "", encerramento: "17/04/2023", loja: "B004E-SANTO AMARO", status: "ENCERRADA", regional: "Regional 2 - Wagner", estado: "SÃO PAULO", estado2: "SP", cep: "", regiao: "SUDESTE", referencia: "SANTO AMARO" },
+            { uid: "l_b004", codigo: "B004", nome: "RAGUEB CHOHFI", numero: "04", inauguracao: "12/07/2023", reinauguracao: "", encerramento: "30/04/2024", loja: "B004-RAGUEB CHOHFI", status: "ENCERRADA", regional: "Regional 2 - Wagner", estado: "SÃO PAULO", estado2: "SP", cep: "", regiao: "SUDESTE", referencia: "PARQUE BOA ESPERANÇA" },
+            { uid: "l_b005e", codigo: "B005E", nome: "GUARULHOS", numero: "5E", inauguracao: "20/10/2021", reinauguracao: "02/05/2023", encerramento: "05/08/2023", loja: "B005E-GUARULHOS", status: "ENCERRADA", regional: "Regional 2 - Wagner", estado: "SÃO PAULO", estado2: "SP", cep: "", regiao: "SUDESTE", referencia: "CENTRO" },
+            { uid: "l_b006", codigo: "B006", nome: "SÃO BERNARDO DO CAMPO", numero: "06", inauguracao: "30/11/2021", reinauguracao: "", encerramento: "", loja: "B006-SÃO BERNARDO DO CAMPO", status: "ATIVO", regional: "Regional 2 - Wagner", estado: "SÃO PAULO", estado2: "SP", cep: "09710-000", regiao: "SUDESTE", referencia: "CENTRO" },
+            { uid: "l_b007", codigo: "B007", nome: "PINHEIROS", numero: "07", inauguracao: "02/05/2022", reinauguracao: "", encerramento: "", loja: "B007-PINHEIROS", status: "ATIVO", regional: "Regional 2 - Wagner", estado: "SÃO PAULO", estado2: "SP", cep: "05405-250", regiao: "SUDESTE", referencia: "PINHEIROS" },
+            { uid: "l_b008", codigo: "B008", nome: "CARAPICUÍBA", numero: "08", inauguracao: "16/02/2022", reinauguracao: "", encerramento: "", loja: "B008-CARAPICUÍBA", status: "ATIVO", regional: "Regional 2 - Wagner", estado: "SÃO PAULO", estado2: "SP", cep: "06311-000", regiao: "SUDESTE", referencia: "CENTRO" },
+            { uid: "l_b009", codigo: "B009", nome: "TATUAPÉ", numero: "09", inauguracao: "23/03/2022", reinauguracao: "", encerramento: "", loja: "B009-TATUAPÉ", status: "ATIVO", regional: "Regional 2 - Wagner", estado: "SÃO PAULO", estado2: "SP", cep: "03307-005", regiao: "SUDESTE", referencia: "TATUAPÉ" },
+            { uid: "l_b010", codigo: "B010", nome: "BRÁS", numero: "10", inauguracao: "25/10/2022", reinauguracao: "", encerramento: "", loja: "B010-BRÁS", status: "ATIVO", regional: "Regional 2 - Wagner", estado: "SÃO PAULO", estado2: "SP", cep: "03001-000", regiao: "SUDESTE", referencia: "BRAS" },
+            { uid: "l_b011", codigo: "B011", nome: "SÃO MIGUEL", numero: "11", inauguracao: "22/11/2022", reinauguracao: "", encerramento: "", loja: "B011-SÃO MIGUEL", status: "ATIVO", regional: "Regional 2 - Wagner", estado: "SÃO PAULO", estado2: "SP", cep: "08010-090", regiao: "SUDESTE", referencia: "SAO MIGUEL PAULISTA" },
+            { uid: "l_b012", codigo: "B012", nome: "BRÁS II", numero: "12", inauguracao: "25/04/2023", reinauguracao: "", encerramento: "", loja: "B012-BRÁS II", status: "ATIVO", regional: "Regional 2 - Wagner", estado: "SÃO PAULO", estado2: "SP", cep: "03012-020", regiao: "SUDESTE", referencia: "BRAS" },
+            { uid: "l_b013", codigo: "B013", nome: "FLORIANOPOLIS", numero: "13", inauguracao: "21/11/2023", reinauguracao: "", encerramento: "", loja: "B013-FLORIANOPOLIS", status: "ATIVO", regional: "Regional 1 - Luciana", estado: "SANTA CATARINA", estado2: "SC", cep: "88010-010", regiao: "SUL", referencia: "CENTRO" },
+            { uid: "l_b014", codigo: "B014", nome: "BLUMENAU", numero: "14", inauguracao: "23/11/2023", reinauguracao: "", encerramento: "01/03/2025", loja: "B014-BLUMENAU", status: "ENCERRADA", regional: "Regional 1 - Luciana", estado: "SANTA CATARINA", estado2: "SC", cep: "89010-003", regiao: "SUL", referencia: "CENTRO" },
+            { uid: "l_b015", codigo: "B015", nome: "PORTO ALEGRE", numero: "15", inauguracao: "30/11/2023", reinauguracao: "", encerramento: "", loja: "B015-PORTO ALEGRE", status: "ATIVO", regional: "Regional 1 - Luciana", estado: "RIO GRANDE DO SUL", estado2: "RS", cep: "90020-011", regiao: "SUL", referencia: "CENTRO HISTORICO" },
+            { uid: "l_b016", codigo: "B016", nome: "BALNEÁRIO CAMBORIÚ", numero: "16", inauguracao: "03/01/2024", reinauguracao: "", encerramento: "", loja: "B016-BALNEÁRIO CAMBORIÚ", status: "ATIVO", regional: "Regional 1 - Luciana", estado: "SANTA CATARINA", estado2: "SC", cep: "88330-053", regiao: "SUL", referencia: "CENTRO" },
+            { uid: "l_b017", codigo: "B017", nome: "SAO LEOPOLDO", numero: "17", inauguracao: "12/03/2024", reinauguracao: "", encerramento: "", loja: "B017-SAO LEOPOLDO", status: "ATIVO", regional: "Regional 1 - Luciana", estado: "RIO GRANDE DO SUL", estado2: "RS", cep: "93020-190", regiao: "SUL", referencia: "CENTRO" },
+            { uid: "l_b018", codigo: "B018", nome: "SÃO BERNARDO DO CAMPO 2", numero: "18", inauguracao: "03/09/2024", reinauguracao: "", encerramento: "", loja: "B018-SÃO BERNARDO DO CAMPO 2", status: "ATIVO", regional: "Regional 2 - Wagner", estado: "SÃO PAULO", estado2: "SP", cep: "09710-012", regiao: "SUDESTE", referencia: "CENTRO" },
+            { uid: "l_b019", codigo: "B019", nome: "GOIANIA", numero: "19", inauguracao: "03/12/2024", reinauguracao: "", encerramento: "", loja: "B019-GOIANIA", status: "ATIVO", regional: "Regional 1 - Luciana", estado: "GOIAS", estado2: "GO", cep: "74505-010", regiao: "CENTRO-OESTE", referencia: "SET CAMPINAS" },
+            { uid: "l_b020", codigo: "B020", nome: "PORTO ALEGRE 2", numero: "20", inauguracao: "03/12/2024", reinauguracao: "", encerramento: "", loja: "B020-PORTO ALEGRE 2", status: "ATIVO", regional: "Regional 1 - Luciana", estado: "RIO GRANDE DO SUL", estado2: "RS", cep: "90030-002", regiao: "SUL", referencia: "CENTRO HISTORICO" },
+            { uid: "l_b021", codigo: "B021", nome: "PORTO ALEGRE 3", numero: "21", inauguracao: "25/03/2025", reinauguracao: "", encerramento: "", loja: "B021-PORTO ALEGRE 3", status: "ATIVO", regional: "Regional 1 - Luciana", estado: "RIO GRANDE DO SUL", estado2: "RS", cep: "90020-015", regiao: "SUL", referencia: "CENTRO HISTORICO" },
+            { uid: "l_b022", codigo: "B022", nome: "CURITIBA", numero: "22", inauguracao: "04/02/2025", reinauguracao: "", encerramento: "", loja: "B022-CURITIBA", status: "ATIVO", regional: "Regional 1 - Luciana", estado: "PARANÁ", estado2: "PR", cep: "80020-080", regiao: "SUL", referencia: "CENTRO" },
+            { uid: "l_b023", codigo: "B023", nome: "PORTO ALEGRE 4", numero: "23", inauguracao: "22/07/2025", reinauguracao: "", encerramento: "", loja: "B023-PORTO ALEGRE 4", status: "ATIVO", regional: "Regional 1 - Luciana", estado: "RIO GRANDE DO SUL", estado2: "RS", cep: "90030-001", regiao: "SUL", referencia: "CENTRO HISTORICO" },
+            { uid: "l_b024", codigo: "B024", nome: "FORTALEZA", numero: "24", inauguracao: "08/10/2025", reinauguracao: "", encerramento: "", loja: "B024-FORTALEZA", status: "ATIVO", regional: "Regional 1 - Luciana", estado: "CEARÁ", estado2: "CE", cep: "60176-065", regiao: "NORDESTE", referencia: "PAPICU" },
+            { uid: "l_b025", codigo: "B025", nome: "SALVADOR", numero: "25", inauguracao: "04/03/2026", reinauguracao: "", encerramento: "", loja: "B025-SALVADOR", status: "ATIVO", regional: "Regional 3 - João", estado: "BAHIA", estado2: "BA", cep: "41820-021", regiao: "NORDESTE", referencia: "CAMINHO DAS ARVORES" },
+            { uid: "l_b026", codigo: "B026", nome: "SALVADOR 2", numero: "26", inauguracao: "16/12/2025", reinauguracao: "", encerramento: "", loja: "B026-SALVADOR 2", status: "ATIVO", regional: "Regional 3 - João", estado: "BAHIA", estado2: "BA", cep: "41505-220", regiao: "NORDESTE", referencia: "CASSANGE" },
+            { uid: "l_b027", codigo: "B027", nome: "OLINDA", numero: "27", inauguracao: "28/04/2026", reinauguracao: "", encerramento: "", loja: "B027-OLINDA", status: "ATIVO", regional: "Regional 1 - Luciana", estado: "PERNAMBUCO", estado2: "PE", cep: "53130-645", regiao: "NORDESTE", referencia: "CASA CAIADA" },
+            { uid: "l_b028", codigo: "B028", nome: "MARINGA", numero: "28", inauguracao: "28/10/2025", reinauguracao: "", encerramento: "", loja: "B028-MARINGA", status: "ATIVO", regional: "Regional 1 - Luciana", estado: "PARANÁ", estado2: "PR", cep: "87013-120", regiao: "SUL", referencia: "ZONA 01" },
+            { uid: "l_b029", codigo: "B029", nome: "NATAL", numero: "29", inauguracao: "05/05/2026", reinauguracao: "", encerramento: "", loja: "B029-NATAL", status: "ATIVO", regional: "Regional 1 - Luciana", estado: "RIO GRANDE DO NORTE", estado2: "RN", cep: "59015-900", regiao: "NORDESTE", referencia: "TIROL" },
+            { uid: "l_b030", codigo: "B030", nome: "AV PAULISTA", numero: "30", inauguracao: "18/06/2026", reinauguracao: "", encerramento: "", loja: "B030-AV PAULISTA", status: "ATIVO", regional: "Regional 2 - Wagner", estado: "SÃO PAULO", estado2: "SP", cep: "01311-200", regiao: "SUDESTE", referencia: "AV. PAULISTA" },
+            { uid: "l_b031", codigo: "B031", nome: "FORTALEZA 2", numero: "31", inauguracao: "11/06/2026", reinauguracao: "", encerramento: "", loja: "B031-FORTALEZA 2", status: "ATIVO", regional: "Regional 1 - Luciana", estado: "CEARÁ", estado2: "CE", cep: "60025-100", regiao: "NORDESTE", referencia: "CENTRO" },
+            { uid: "l_b032", codigo: "B032", nome: "SALVADOR 3", numero: "32", inauguracao: "25/09/2026", reinauguracao: "", encerramento: "", loja: "B032-SALVADOR 3", status: "ATIVO", regional: "Regional 3 - João", estado: "BAHIA", estado2: "BA", cep: "40140-400", regiao: "NORDESTE", referencia: "SHOPPING BARRA" },
+            { uid: "l_b033", codigo: "B033", nome: "RECIFE", numero: "33", inauguracao: "01/01/2030", reinauguracao: "", encerramento: "", loja: "B033-RECIFE", status: "A INAUGURAR", regional: "Regional 1 - Luciana", estado: "PERNAMBUCO", estado2: "PE", cep: "50110-000", regiao: "NORDESTE", referencia: "SHOPPING TACARUNA" },
+            { uid: "l_b034", codigo: "B034", nome: "SALVADOR 4", numero: "34", inauguracao: "15/10/2026", reinauguracao: "", encerramento: "", loja: "B034-SALVADOR 4", status: "ATIVO", regional: "Regional 3 - João", estado: "BAHIA", estado2: "BA", cep: "40285-600", regiao: "NORDESTE", referencia: "BONOCÔ" },
+            { uid: "l_b035", codigo: "B035", nome: "FORTALEZA 3", numero: "35", inauguracao: "29/10/2026", reinauguracao: "", encerramento: "", loja: "B035-FORTALEZA 3", status: "ATIVO", regional: "Regional 1 - Luciana", estado: "CEARÁ", estado2: "CE", cep: "60355-512", regiao: "NORDESTE", referencia: "RIO MAR KENNEDY" },
+            { uid: "l_b036", codigo: "B036", nome: "FORTALEZA 4", numero: "36", inauguracao: "11/11/2026", reinauguracao: "", encerramento: "", loja: "B036-FORTALEZA 4", status: "ATIVO", regional: "Regional 1 - Luciana", estado: "CEARÁ", estado2: "CE", cep: "60020-030", regiao: "NORDESTE", referencia: "CENTRO II" },
+            { uid: "l_b037", codigo: "B037", nome: "FORTALEZA 5", numero: "37", inauguracao: "01/01/2030", reinauguracao: "", encerramento: "", loja: "B037-FORTALEZA 5", status: "A INAUGURAR", regional: "Regional 1 - Luciana", estado: "CEARÁ", estado2: "CE", cep: "60740-020", regiao: "NORDESTE", referencia: "PARANGABA" }
+        ];
+
+        try {
+            var raw = localStorage.getItem(STORAGE_LOJAS);
+            if (raw) {
+                var parsed = JSON.parse(raw);
+                if (Array.isArray(parsed) && parsed.length > 0) {
+                    var processadas = parsed.map(function(item) {
+                        var regFormatada = formatarRegionalComResponsavel(item.regional, item.nome);
+                        item.regional = regFormatada;
+                        item.gerente = obterResponsavelRegional(regFormatada);
+                        item.gerenteProduto = obterGerenteProduto(regFormatada);
+                        return item;
+                    });
+                    return processarStatusInauguracaoAutomatico(processadas);
+                }
+            }
+        } catch (e) {}
+
+        var padraoProc = padrao37.map(function(item) {
+            item.gerente = obterResponsavelRegional(item.regional);
+            item.gerenteProduto = obterGerenteProduto(item.regional);
+            return item;
+        });
+        var finalPadrao = processarStatusInauguracaoAutomatico(padraoProc);
+        salvarLojas(finalPadrao);
+        return finalPadrao;
+    }
+
+    W.atualizarGerenteProdutoNoModal = function() {
+        var selReg = $('vnNovaLojaRegional');
+        var campoGp = $('vnNovaLojaGerenteProd');
+        if (selReg && campoGp) {
+            campoGp.value = obterGerenteProduto(selReg.value);
+        }
+    };
+
+    function garantirInterfaceFiltrosEModais() {
+        var selRegional = $('filtroRegional');
+        if (selRegional) {
+            var valorAtual = selRegional.value;
+            selRegional.innerHTML =
+                '<option value="">Todas as Regionais</option>' +
+                '<option value="Regional 1 - Luciana">Regional 1 - Luciana</option>' +
+                '<option value="Regional 2 - Wagner">Regional 2 - Wagner</option>' +
+                '<option value="Regional 3 - João">Regional 3 - João</option>';
+            selRegional.value = valorAtual;
+        }
+
+        var containerFiltros = selRegional ? selRegional.closest('div') : null;
+        if (containerFiltros && !$('filtroGerenteProduto')) {
+            var divGp = document.createElement('div');
+            divGp.style.cssText = 'display:flex;flex-direction:column;gap:4px;';
+            divGp.innerHTML =
+                '<label style="font-size:11px;font-weight:600;opacity:0.8;">Gerente de Produto</label>' +
+                '<select id="filtroGerenteProduto" style="padding:8px 10px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;font-size:13px;">' +
+                    '<option value="">Todos os Gerentes</option>' +
+                    '<option value="anderson">Anderson</option>' +
+                    '<option value="clodes">Clodes</option>' +
+                '</select>';
+            containerFiltros.parentNode.insertBefore(divGp, containerFiltros.nextSibling);
+        }
+
+        var topoAcoes = document.querySelector('.section-title') || document.querySelector('#app-container');
+        if (topoAcoes && !$('vnBtnIncluirLojaNova')) {
+            var barraBtn = document.createElement('div');
+            barraBtn.style.cssText = 'margin: 12px 0; display:flex; gap:10px; flex-wrap:wrap;';
+            barraBtn.innerHTML =
+                '<button type="button" id="vnBtnIncluirLojaNova" onclick="window.abrirModalIncluirLojaVonny()" style="padding:9px 16px;background:var(--primary);color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:13px;display:flex;align-items:center;gap:6px;">' +
+                    '<i class="fa-solid fa-plus"></i> Incluir Nova Unidade' +
+                '</button>';
+            topoAcoes.parentNode.insertBefore(barraBtn, topoAcoes.nextSibling);
+        }
+
+        if ($('vnModalNovaLojaOverlay')) {
+            $('vnModalNovaLojaOverlay').remove();
+        }
+
+        var modalDiv = document.createElement('div');
+        modalDiv.id = 'vnModalNovaLojaOverlay';
+        modalDiv.style.cssText = 'display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.65);z-index:9999;align-items:center;justify-content:center;padding:15px;';
+        modalDiv.innerHTML =
+            '<div style="background:var(--bg-card);border:1px solid var(--border-color);border-radius:12px;width:100%;max-width:680px;padding:24px;box-shadow:0 10px 30px rgba(0,0,0,0.4);max-height:92vh;overflow-y:auto;">' +
+                '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;border-bottom:1px solid var(--border-color);padding-bottom:12px;">' +
+                    '<h3 id="vnModalLojaTitulo" style="margin:0;font-size:18px;color:var(--primary);"><i class="fa-solid fa-store"></i> Incluir Nova Unidade</h3>' +
+                    '<button type="button" onclick="window.fecharModalIncluirLojaVonny()" style="background:none;border:none;font-size:18px;cursor:pointer;color:inherit;"><i class="fa-solid fa-xmark"></i></button>' +
+                '</div>' +
+                '<form id="vnFormIncluirLoja" onsubmit="window.salvarNovaLojaVonny(event)" style="display:flex;flex-direction:column;gap:12px;">' +
+                    '<input type="hidden" id="vnNovaLojaUid">' +
+                    '<div style="display:grid;grid-template-columns:1fr 1fr 2fr;gap:10px;">' +
+                        '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                            '<label style="font-size:12px;font-weight:600;">Código *</label>' +
+                            '<input type="text" id="vnNovaLojaCod" placeholder="Ex: B038" required style="padding:8px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;">' +
+                        '</div>' +
+                        '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                            '<label style="font-size:12px;font-weight:600;">Número *</label>' +
+                            '<input type="text" id="vnNovaLojaNum" placeholder="Ex: 38" required style="padding:8px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;">' +
+                        '</div>' +
+                        '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                            '<label style="font-size:12px;font-weight:600;">Nome da Unidade *</label>' +
+                            '<input type="text" id="vnNovaLojaNome" placeholder="Ex: FORTALEZA 6" required style="padding:8px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;">' +
+                        '</div>' +
+                    '</div>' +
+                    '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">' +
+                        '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                            '<label style="font-size:12px;font-weight:600;">Status</label>' +
+                            '<select id="vnNovaLojaStatus" style="padding:8px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;">' +
+                                '<option value="ATIVO">ATIVO</option>' +
+                                '<option value="A INAUGURAR">A INAUGURAR</option>' +
+                                '<option value="ENCERRADA">ENCERRADA</option>' +
+                            '</select>' +
+                        '</div>' +
+                        '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                            '<label style="font-size:12px;font-weight:600;">Regional / Responsável</label>' +
+                            '<select id="vnNovaLojaRegional" onchange="window.atualizarGerenteProdutoNoModal()" style="padding:8px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;">' +
+                                '<option value="Regional 1 - Luciana">Regional 1 - Luciana</option>' +
+                                '<option value="Regional 2 - Wagner">Regional 2 - Wagner</option>' +
+                                '<option value="Regional 3 - João">Regional 3 - João</option>' +
+                            '</select>' +
+                        '</div>' +
+                        '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                            '<label style="font-size:12px;font-weight:600;">Gerente de Produto</label>' +
+                            '<input type="text" id="vnNovaLojaGerenteProd" readonly style="padding:8px;border-radius:6px;border:1px solid var(--border-color);background:rgba(255,255,255,0.05);color:var(--primary);font-weight:600;">' +
+                        '</div>' +
+                    '</div>' +
+                    '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">' +
+                        '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                            '<label style="font-size:12px;font-weight:600;">Data Inauguração</label>' +
+                            '<input type="text" id="vnNovaLojaInaug" placeholder="DD/MM/AAAA" style="padding:8px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;">' +
+                        '</div>' +
+                        '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                            '<label style="font-size:12px;font-weight:600;">Data Reinauguração</label>' +
+                            '<input type="text" id="vnNovaLojaReinaug" placeholder="DD/MM/AAAA" style="padding:8px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;">' +
+                        '</div>' +
+                        '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                            '<label style="font-size:12px;font-weight:600;">Data Encerramento</label>' +
+                            '<input type="text" id="vnNovaLojaEnc" placeholder="DD/MM/AAAA" style="padding:8px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;">' +
+                        '</div>' +
+                    '</div>' +
+                    '<div style="display:grid;grid-template-columns:2fr 1fr 1.5fr;gap:10px;">' +
+                        '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                            '<label style="font-size:12px;font-weight:600;">Estado (Nome Completo)</label>' +
+                            '<input type="text" id="vnNovaLojaEstado" placeholder="Ex: CEARÁ" style="padding:8px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;">' +
+                        '</div>' +
+                        '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                            '<label style="font-size:12px;font-weight:600;">Sigla (UF)</label>' +
+                            '<input type="text" id="vnNovaLojaUF" placeholder="Ex: CE" maxlength="2" style="padding:8px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;">' +
+                        '</div>' +
+                        '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                            '<label style="font-size:12px;font-weight:600;">Região Macro</label>' +
+                            '<select id="vnNovaLojaRegiao" style="padding:8px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;">' +
+                                '<option value="">Selecione...</option>' +
+                                '<option value="NORTE">NORTE</option>' +
+                                '<option value="NORDESTE">NORDESTE</option>' +
+                                '<option value="CENTRO-OESTE">CENTRO-OESTE</option>' +
+                                '<option value="SUDESTE">SUDESTE</option>' +
+                                '<option value="SUL">SUL</option>' +
+                            '</select>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div style="display:grid;grid-template-columns:1fr 2fr;gap:10px;">' +
+                        '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                            '<label style="font-size:12px;font-weight:600;">CEP</label>' +
+                            '<input type="text" id="vnNovaLojaCep" placeholder="00000-000" style="padding:8px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;">' +
+                        '</div>' +
+                        '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                            '<label style="font-size:12px;font-weight:600;">Referência / Bairro</label>' +
+                            '<input type="text" id="vnNovaLojaRef" placeholder="Ex: CENTRO / SHOPPING" style="padding:8px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;">' +
+                        '</div>' +
+                    '</div>' +
+                    '<div style="display:flex;justify-content:flex-end;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border-color);">' +
+                        '<button type="button" onclick="window.fecharModalIncluirLojaVonny()" style="padding:8px 16px;background:none;border:1px solid var(--border-color);border-radius:6px;cursor:pointer;color:inherit;">Cancelar</button>' +
+                        '<button type="submit" style="padding:8px 20px;background:var(--primary);color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;"><i class="fa-solid fa-check"></i> Salvar Unidade</button>' +
+                    '</div>' +
+                '</form>' +
+            '</div>';
+        document.body.appendChild(modalDiv);
+
+        if (!$('vnBarraFiltroInauguracao')) {
+            var refContainer = selRegional ? selRegional.closest('div').parentNode : null;
+            if (refContainer) {
+                var divDatas = document.createElement('div');
+                divDatas.id = 'vnBarraFiltroInauguracao';
+                divDatas.style.cssText = 'display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-top:12px;padding-top:12px;border-top:1px solid var(--border-color);width:100%;';
+                divDatas.innerHTML =
+                    '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                        '<label style="font-size:11px;font-weight:600;opacity:0.8;">Tipo de Data</label>' +
+                        '<select id="filtroTipoData" style="padding:8px 10px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;font-size:13px;">' +
+                            '<option value="inauguracao">Data de Inauguração</option>' +
+                            '<option value="encerramento">Data de Encerramento</option>' +
+                        '</select>' +
+                    '</div>' +
+                    '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                        '<label style="font-size:11px;font-weight:600;opacity:0.8;">Modo de Período</label>' +
+                        '<select id="filtroModoPeriodo" style="padding:8px 10px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;font-size:13px;">' +
+                            '<option value="exato">Apenas no mês/ano selecionado</option>' +
+                            '<option value="ate">Desde o começo até este período</option>' +
+                        '</select>' +
+                    '</div>' +
+                    '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                        '<label style="font-size:11px;font-weight:600;opacity:0.8;">Mês</label>' +
+                        '<select id="filtroMes" style="padding:8px 10px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;font-size:13px;">' +
+                            '<option value="">Todos os Meses</option>' +
+                            '<option value="01">Janeiro</option>' +
+                            '<option value="02">Fevereiro</option>' +
+                            '<option value="03">Março</option>' +
+                            '<option value="04">Abril</option>' +
+                            '<option value="05">Maio</option>' +
+                            '<option value="06">Junho</option>' +
+                            '<option value="07">Julho</option>' +
+                            '<option value="08">Agosto</option>' +
+                            '<option value="09">Setembro</option>' +
+                            '<option value="10">Outubro</option>' +
+                            '<option value="11">Novembro</option>' +
+                            '<option value="12">Dezembro</option>' +
+                        '</select>' +
+                    '</div>' +
+                    '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                        '<label style="font-size:11px;font-weight:600;opacity:0.8;">Ano</label>' +
+                        '<select id="filtroAno" style="padding:8px 10px;border-radius:6px;border:1px solid var(--border-color);background:var(--bg-main);color:inherit;font-size:13px;">' +
+                            '<option value="">Todos os Anos</option>' +
+                            '<option value="2019">2019</option>' +
+                            '<option value="2020">2020</option>' +
+                            '<option value="2021">2021</option>' +
+                            '<option value="2022">2022</option>' +
+                            '<option value="2023">2023</option>' +
+                            '<option value="2024">2024</option>' +
+                            '<option value="2025">2025</option>' +
+                            '<option value="2026">2026</option>' +
+                            '<option value="2030">2030</option>' +
+                        '</select>' +
+                    '</div>' +
+                    '<div id="vnResumoPeriodoInfo" style="font-size:12px;opacity:0.8;padding-bottom:8px;"></div>';
+
+                refContainer.appendChild(divDatas);
+            }
+        }
+
+        document.querySelectorAll('#app-container button').forEach(function(btn) {
+            if ((btn.textContent || '').toLowerCase().indexOf('limpar filtro') !== -1) {
+                btn.onclick = function(e) {
+                    if (e) e.preventDefault();
+                    W.limparFiltrosLojasVonny();
+                };
+            }
+        });
+    }
 
     W.abrirModalIncluirLojaVonny = function() {
         var overlay = $('vnModalNovaLojaOverlay');
@@ -1322,15 +1872,12 @@ else window.addEventListener('load', vnInicializar, {once:true});
         W.filtrarLojasVonny();
     };
 
-/* ==========================================================================
-   #region 12. RENDERIZAÇÃO E FILTRAGEM DE LOJAS
-   ========================================================================== */
-
     function renderizarTabelaLojas(lista) {
         var tbody = document.querySelector('#tabelaLojasVonny tbody');
         var theadTr = document.querySelector('#tabelaLojasVonny thead tr');
         
         if (theadTr) {
+            // Limpa o cabeçalho antigo para recriar na ordem correta exata
             theadTr.innerHTML = 
                 '<th>No LOJA</th>' +
                 '<th>LOCAL</th>' +
@@ -1519,3 +2066,5 @@ else window.addEventListener('load', vnInicializar, {once:true});
 
     W.filtrarLojasVonny();
 };
+
+/* #endregion */

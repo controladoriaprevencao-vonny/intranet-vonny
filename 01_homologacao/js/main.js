@@ -60,7 +60,9 @@ const VN_VISOES_CHAVES=new Set(VN_CATALOGO_VISOES.map(x=>x[1]));
 const VN_VISOES_LABELS=Object.fromEntries(VN_CATALOGO_VISOES.map(x=>[x[1],x[2]]));
 const vnGruposVisoes=Object.fromEntries([['controladoria','Controladoria'],['recebimento','Recebimento'],['auditoria','Auditoria']].map(([k,n])=>[k,VN_CATALOGO_VISOES.filter(x=>x[0]===n).map(x=>x[1])]));
 
-function vnExpandirVisoes(visoes){var v=new Set(visoes||[]);['controladoria','recebimento'].forEach(g=>{if(v.has(g))vnGruposVisoes[g].forEach(k=>v.add(k));});return v;}
+// Aliases históricos cobrem apenas as visões originais, nunca permissões novas.
+const VN_ALIASES_LEGADOS={controladoria:['controladoria-agenda','controladoria-unidades'],recebimento:['recebimento-mercadorias','recebimento-avarias']};
+function vnExpandirVisoes(visoes){var v=new Set(visoes||[]);Object.entries(VN_ALIASES_LEGADOS).forEach(([g,keys])=>{if(v.has(g))keys.forEach(k=>v.add(k));});return v;}
 window._VN_MASCARA_SENHA_ATIVA = '••••••••';
 window._VN_SENHA_EDITADA_NO_FORM = false;
 window._VN_SENHAS_TEMP_REVELADAS_TABELA = {};

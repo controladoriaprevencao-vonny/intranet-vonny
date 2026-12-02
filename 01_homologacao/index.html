@@ -11,6 +11,7 @@
     <!-- FontAwesome & Estilos -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/vonny-brand.css?v=20261202-v1">
 
     <!-- Biblioteca Oficial do Supabase -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -136,10 +137,10 @@
         </div>
 
         <div class="sidebar-footer" style="opacity:1;text-align:left;">
-            <button class="theme-toggle" id="themeBtn" onclick="toggleTheme()" style="width:100%;justify-content:center;">
-                <i class="fa-solid fa-sun" id="themeIcon"></i>
-                <span id="themeText">Modo Claro</span>
-            </button>
+            <label for="vnThemeSelect" style="display:block;font-size:11px;font-weight:700;margin:0 0 5px;color:var(--text-dark);">APARÊNCIA</label>
+            <select id="vnThemeSelect" class="theme-toggle" onchange="vnAplicarTema(this.value)" style="width:100%;">
+                <option value="dark">Modo Escuro</option><option value="light">Modo Claro</option><option value="vonny">Padrão Vonný</option>
+            </select>
             <button class="theme-toggle" id="btnSairVonny" onclick="window.sairLoginVonny()" style="width:100%;justify-content:center;margin-top:8px;border-color:rgba(239,68,68,0.45);color:#EF4444;">
                 <i class="fa-solid fa-right-from-bracket"></i>
                 <span>Sair</span>
@@ -174,7 +175,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="js/env.js"></script>
     <!-- Login exclusivo pelo Supabase Auth; script legado não deve alterar a produção. -->
-    <script src="js/auditoria-deposito.js?v=20261202-v2-ordenacao"></script>
-    <script src="js/main.js?v=20261202-homol-deposito-perdas"></script>
+    <script src="js/auditoria-deposito.js?v=20261202-v3-central"></script>
+    <script src="js/main.js?v=20261202-homol-brand"></script>
 </body>
 </html>

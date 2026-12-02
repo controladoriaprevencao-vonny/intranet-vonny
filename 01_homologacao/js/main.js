@@ -1262,6 +1262,16 @@ function loadModule(moduleName, event) {
             document.getElementById('app-container').innerHTML = html;
             document.querySelectorAll('#app-container [data-vn-visao]').forEach(el=>{if(!window.usuarioTemVisaoVonny(el.dataset.vnVisao))el.remove();});
             
+            if (moduleName === 'controladoria') {
+                const badge=document.getElementById('vnTotalUnidadesCard');
+                if(badge&&window.usuarioTemVisaoVonny('controladoria-unidades')){
+                    obterClienteSupabase().rpc('vn_lojas_estado').then(r=>{
+                        if(!badge.isConnected)return;
+                        if(r.error||!r.data?.inicializado||!Array.isArray(r.data.lojas)){badge.textContent='Total indisponível';return;}
+                        const total=r.data.lojas.length;badge.textContent=total+' '+(total===1?'Unidade':'Unidades');
+                    }).catch(()=>{if(badge.isConnected)badge.textContent='Total indisponível';});
+                }
+            }
             if (moduleName === 'controladoria-unidades' && typeof window.initControladoriaLojasVonny === 'function') {
                 window.initControladoriaLojasVonny();
             }

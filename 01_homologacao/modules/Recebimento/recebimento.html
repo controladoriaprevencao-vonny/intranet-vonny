@@ -21,7 +21,7 @@
     <div class="grid-cards">
         <!-- PASTA 1: RECEBIMENTO DE MERCADORIAS -->
         <div class="card" style="padding: 24px; cursor: pointer; display: flex; flex-direction: column; justify-content: space-between;"
-             onclick="document.getElementById('recebimento-menu').style.display='none'; document.getElementById('recebimento-avarias').style.display='none'; document.getElementById('recebimento-visualizar').style.display='none'; document.getElementById('recebimento-lojas').style.display='flex'; document.getElementById('recebimentoBreadcrumb').innerHTML='<i class=\'fa-solid fa-folder-tree\'></i> Caminho: <span>Lojas</span> &gt; <span>Recebimento</span> &gt; <span>Recebimento de Mercadorias</span>';">
+             data-vn-visao="recebimento-mercadorias" onclick="window.irParaLojasRecebimento()">
             <div>
                 <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 12px;">
                     <i class="fa-solid fa-folder-open" style="color: #E4287E; font-size: 24px;"></i>
@@ -40,7 +40,7 @@
 
         <!-- PASTA 2: AVARIAS / VENCIMENTOS / FURTOS -->
         <div class="card" style="padding: 24px; cursor: pointer; display: flex; flex-direction: column; justify-content: space-between;"
-             onclick="document.getElementById('recebimento-menu').style.display='none'; document.getElementById('recebimento-lojas').style.display='none'; document.getElementById('recebimento-visualizar').style.display='none'; document.getElementById('recebimento-avarias').style.display='flex'; document.getElementById('recebimentoBreadcrumb').innerHTML='<i class=\'fa-solid fa-folder-tree\'></i> Caminho: <span>Lojas</span> &gt; <span>Recebimento</span> &gt; <span>Avarias / Vencimentos / Furtos</span>';">
+             data-vn-visao="recebimento-avarias" onclick="window.irParaAvariasRecebimento()">
             <div>
                 <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 12px;">
                     <i class="fa-solid fa-folder" style="color: #E4287E; font-size: 24px;"></i>
@@ -60,7 +60,7 @@
 </div>
 
 <!-- TELA 2: LISTAGEM DE LOJAS DE RECEBIMENTO -->
-<div id="recebimento-lojas" style="display: none; flex-direction: column;">
+<div id="recebimento-lojas" data-vn-visao="recebimento-mercadorias" style="display: none; flex-direction: column;">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
         <button type="button" class="btn-voltar"
                 onclick="document.getElementById('recebimento-lojas').style.display='none'; document.getElementById('recebimento-avarias').style.display='none'; document.getElementById('recebimento-visualizar').style.display='none'; document.getElementById('recebimento-menu').style.display='block'; document.getElementById('recebimentoBreadcrumb').innerHTML='<i class=\'fa-solid fa-folder-tree\'></i> Caminho: <span>Lojas</span> &gt; <span>Recebimento</span>';">
@@ -746,7 +746,7 @@
 </div>
 
 <!-- TELA 3: VISUALIZAÇÃO DA PLANILHA -->
-<div id="recebimento-visualizar" style="display: none; flex-direction: column; height: 100%;">
+<div id="recebimento-visualizar" data-vn-visao="recebimento-mercadorias" style="display: none; flex-direction: column; height: 100%;">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 12px; flex-wrap: wrap;">
         <div style="display: flex; align-items: center; gap: 12px;">
             <button type="button" class="btn-voltar"
@@ -788,7 +788,7 @@
 </div>
 
 <!-- TELA 4: PASTA DE AVARIAS / VENCIMENTOS / FURTOS -->
-<div id="recebimento-avarias" style="display: none; flex-direction: column;">
+<div id="recebimento-avarias" data-vn-visao="recebimento-avarias" style="display: none; flex-direction: column;">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
         <button type="button" class="btn-voltar"
                 onclick="document.getElementById('recebimento-lojas').style.display='none'; document.getElementById('recebimento-avarias').style.display='none'; document.getElementById('recebimento-visualizar').style.display='none'; document.getElementById('recebimento-menu').style.display='block'; document.getElementById('recebimentoBreadcrumb').innerHTML='<i class=\'fa-solid fa-folder-tree\'></i> Caminho: <span>Lojas</span> &gt; <span>Recebimento</span>';">

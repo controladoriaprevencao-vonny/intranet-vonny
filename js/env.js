@@ -12,4 +12,4 @@ window._VN_ENV = {
 };
 
 // Preencher exclusivamente com o projeto de produção antes do merge.
-window._VN_PRODUCAO_SUPABASE = {url:'',publishableKey:''};
+window._VN_PRODUCAO_SUPABASE = {url:'https://jbpckngsrpkkiibpevwb.supabase.co',publishableKey:"sb_publishable_emCh4HSBG2t-IKhCEieFDQ_cMo-bHEE"};

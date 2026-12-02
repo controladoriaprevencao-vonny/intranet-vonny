@@ -10,3 +10,6 @@ window._VN_ENV = {
     sufixoRodapeEmail: '',
     nomeBackupPrefixo: 'backup_vonny_controladoria_'
 };
+
+// Preencher exclusivamente com o projeto de produção antes do merge.
+window._VN_PRODUCAO_SUPABASE = {url:'',publishableKey:''};

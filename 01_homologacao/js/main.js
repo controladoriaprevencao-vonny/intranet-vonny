@@ -30,7 +30,8 @@ const titles = {
     'auditoria': 'Auditoria',
     'auditoria-lojas': 'Auditoria de unidades',
     'auditoria-administracao': 'Administração da Auditoria',
-    'auditoria-deposito-perdas': 'Auditoria de Depósitos de Perdas',
+    'auditoria-deposito-perdas': 'Auditoria de Depósito Individual',
+    'auditoria-depositos-multiplos': 'Auditoria de Múltiplos Depósitos',
     'auditoria-usuarios': 'Auditoria de usuários excluídos',
     'historico': 'Histórico de Acessos e Ações',
     'administrativo': 'Administrativo — Usuários, Visões e Backup'
@@ -52,7 +53,7 @@ window._VN_USUARIOS_KEY = 'homologacao:vonny_intranet_usuarios_v1';
 window._VN_SESSAO_KEY = 'homologacao:vonny_intranet_sessao_v1';
 
 window._VN_TODAS_VISOES = ['inicio', 'controladoria', 'recebimento', 'auditoria', 'historico', 'administrativo'];
-const vnGruposVisoes={controladoria:['controladoria-agenda','controladoria-unidades'],recebimento:['recebimento-mercadorias','recebimento-avarias'],auditoria:['auditoria-lojas','auditoria-usuarios','auditoria-deposito-perdas']};
+const vnGruposVisoes={controladoria:['controladoria-agenda','controladoria-unidades'],recebimento:['recebimento-mercadorias','recebimento-avarias'],auditoria:['auditoria-lojas','auditoria-usuarios','auditoria-deposito-perdas','auditoria-depositos-multiplos']};
 function vnExpandirVisoes(visoes){var v=new Set(visoes||[]);['controladoria','recebimento'].forEach(g=>{if(v.has(g))vnGruposVisoes[g].forEach(k=>v.add(k));});return v;}
 window._VN_MASCARA_SENHA_ATIVA = '••••••••';
 window._VN_SENHA_EDITADA_NO_FORM = false;
@@ -65,7 +66,7 @@ window._VN_ROTULOS_VISAO = {
     'financeiro': 'Financeiro (legado)',
     'controladoria-agenda':'Controladoria · Agenda', 'controladoria-unidades':'Controladoria · Unidades',
     'recebimento-mercadorias':'Recebimento · Mercadorias', 'recebimento-avarias':'Recebimento · Avarias',
-    'auditoria-deposito-perdas':'Auditoria · Depósitos de Perdas', 'auditoria-lojas':'Auditoria · Unidades', 'auditoria-usuarios':'Auditoria · Usuários excluídos',
+    'auditoria-deposito-perdas':'Auditoria · Depósito Individual', 'auditoria-depositos-multiplos':'Auditoria · Múltiplos Depósitos', 'auditoria-lojas':'Auditoria · Unidades', 'auditoria-usuarios':'Auditoria · Usuários excluídos',
     'historico': 'Histórico',
     'administrativo': 'Administrativo'
 };
@@ -195,7 +196,7 @@ window.usuarioTemVisaoVonny = function(chave) {
     var v=vnExpandirVisoes(conta.visoes);
     if(chave==='auditoria-administracao')return v.has('auditoria-lojas')||v.has('auditoria-usuarios');
     if(vnGruposVisoes[chave])return vnGruposVisoes[chave].some(k=>v.has(k));
-    return ['inicio','historico','administrativo','controladoria-agenda','controladoria-unidades','recebimento-mercadorias','recebimento-avarias','auditoria-lojas','auditoria-usuarios','auditoria-deposito-perdas'].includes(chave)&&v.has(chave);
+    return ['inicio','historico','administrativo','controladoria-agenda','controladoria-unidades','recebimento-mercadorias','recebimento-avarias','auditoria-lojas','auditoria-usuarios','auditoria-deposito-perdas','auditoria-depositos-multiplos'].includes(chave)&&v.has(chave);
 };
 
 window.obterPrimeiraVisaoLiberadaVonny = function() {
@@ -1250,7 +1251,7 @@ function loadModule(moduleName, event) {
         return;
     }
 
-    if(moduleName==='auditoria-deposito-perdas'){if(typeof window.vnAbrirAuditoriaDeposito==='function')window.vnAbrirAuditoriaDeposito();return;}
+    if(moduleName==='auditoria-deposito-perdas'||moduleName==='auditoria-depositos-multiplos'){if(typeof window.vnAbrirAuditoriaDeposito==='function')window.vnAbrirAuditoriaDeposito(moduleName==='auditoria-depositos-multiplos');return;}
     if(moduleName==='auditoria'||moduleName.startsWith('auditoria-')){vnAbrirAuditoria(moduleName);return;}
     if(!Object.prototype.hasOwnProperty.call(modulePaths,moduleName))return;
     const caminhos = modulePaths[moduleName];
@@ -1292,14 +1293,15 @@ async function vnAbrirAuditoria(chave){
     el('h2',titles[chave]||'Auditoria',box);
     if(chave==='auditoria'||chave==='auditoria-administracao'){
         const meta={
-            'auditoria-deposito-perdas':['Auditoria de Depósitos de Perdas','Importe relatórios SAP, compare lojas e investigue desvios.','fa-chart-column'],
+            'auditoria-deposito-perdas':['Auditoria de Depósito Individual','Selecione um depósito, importe o SAP e consulte seu histórico exclusivo.','fa-chart-column'],
+            'auditoria-depositos-multiplos':['Auditoria de Múltiplos Depósitos','Analise uma extração com vários depósitos e compare os saldos.','fa-layer-group'],
             'auditoria-administracao':['Administração','Consulte os históricos de unidades e usuários excluídos.','fa-shield-halved'],
             'auditoria-lojas':['Auditoria de unidades','Acompanhe inclusões, alterações e exclusões de lojas.','fa-store'],
             'auditoria-usuarios':['Auditoria de usuários excluídos','Consulte os registros de contas removidas.','fa-user-clock']
         };
         if(chave==='auditoria-administracao'){var back=el('button','Voltar para Auditoria',box);back.type='button';back.className='vn-brand-btn';back.style.marginTop='12px';back.onclick=()=>loadModule('auditoria');}
         var grid=el('div','',box);grid.className='vn-audit-grid';
-        (chave==='auditoria'?['auditoria-deposito-perdas','auditoria-administracao']:['auditoria-lojas','auditoria-usuarios']).filter(k=>window.usuarioTemVisaoVonny(k)).forEach(k=>{
+        (chave==='auditoria'?['auditoria-deposito-perdas','auditoria-depositos-multiplos','auditoria-administracao']:['auditoria-lojas','auditoria-usuarios']).filter(k=>window.usuarioTemVisaoVonny(k)).forEach(k=>{
             var card=el('button','',grid);card.type='button';card.className='vn-audit-card';card.onclick=()=>loadModule(k);
             var ico=el('span','',card);ico.className='vn-audit-icon';var i=el('i','',ico);i.className='fa-solid '+meta[k][2];i.setAttribute('aria-hidden','true');
             var copy=el('span','',card);copy.className='vn-audit-copy';el('strong',meta[k][0],copy);el('small',meta[k][1],copy);

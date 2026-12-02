@@ -30,8 +30,8 @@
 
             <form onsubmit="window.realizarLoginVonny(event)">
                 <div style="margin-bottom:14px;">
-                    <label for="vnLoginUsuario" style="display:block;font-size:12px;font-weight:600;margin-bottom:6px;color:var(--text-dark);">Usuário</label>
-                    <input type="text" id="vnLoginUsuario" required autocomplete="username" placeholder="Digite seu usuário" style="width:100%;box-sizing:border-box;padding:10px 12px;background:var(--bg-main);border:1px solid var(--border-color);border-radius:8px;color:var(--text-dark);font-size:14px;">
+                    <label for="vnLoginUsuario" style="display:block;font-size:12px;font-weight:600;margin-bottom:6px;color:var(--text-dark);">E-mail</label>
+                    <input type="email" id="vnLoginUsuario" required autocomplete="username" placeholder="Digite seu e-mail" style="width:100%;box-sizing:border-box;padding:10px 12px;background:var(--bg-main);border:1px solid var(--border-color);border-radius:8px;color:var(--text-dark);font-size:14px;">
                 </div>
 
                 <div style="margin-bottom:14px;">
@@ -168,7 +168,7 @@
 
    <!-- Scripts da Aplicação -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="js/env.js"></script>
+    <script src="js/env.js?v=20261202-producao"></script>
     <!-- Login exclusivo pelo Supabase Auth; script legado não deve alterar a produção. -->
     <script src="js/main.js?v=20261202-producao"></script>
 </body>

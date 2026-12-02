@@ -1,0 +1,19 @@
+/* Padrão Vonný — tokens inspirados no site institucional, não manual oficial. */
+:root{--vn-brand:#E73582;--vn-brand-action:#B91E63;--vn-brand-hover:#A41955;--vn-brand-soft:#FCE5F0;--vn-brand-radius:12px;--text-main:var(--text-dark)}
+[data-theme="vonny"]{--primary:#B91E63;--magenta:#E73582;--pink-vivid:#E73582;--pink-light:#FCE5F0;--bg-main:#FFF;--bg-card:#F8F6F7;--text-dark:#353238;--border-color:#E7DDE2;--header-bg:#B91E63;--header-text:#FFF;color-scheme:light}
+[data-theme="vonny"] aside{background:#fff;border-right:1px solid var(--border-color)}
+[data-theme="vonny"] .nav-links li a.active,[data-theme="vonny"] .nav-links li a:hover{background:var(--pink-light);color:var(--primary)}
+[data-theme="vonny"] .card{background:#fff;box-shadow:0 3px 14px #4820390a}
+[data-theme="vonny"] .welcome-hero{background:#FFF7FB}
+[data-theme="vonny"] .btn-action{background:var(--vn-brand-action);color:#fff}
+.vn-brand-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:auto;max-width:100%;min-height:38px;padding:9px 16px;border:1px solid var(--border-color);border-radius:9px;background:var(--bg-card);color:var(--text-dark);font-size:13px;font-weight:700;cursor:pointer}
+.vn-brand-btn:hover{border-color:var(--primary);color:var(--primary)}
+.vn-brand-btn:disabled{opacity:.5;cursor:not-allowed}
+.vn-brand-btn:focus-visible,.vn-audit-card:focus-visible{outline:3px solid var(--primary);outline-offset:3px}
+.vn-audit-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;margin-top:18px}
+.vn-audit-card{display:flex;align-items:center;gap:15px;text-align:left;min-height:130px;padding:20px;width:100%;border:1px solid var(--border-color);border-radius:14px;background:var(--bg-main);color:var(--text-dark);cursor:pointer;transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
+.vn-audit-card:hover{transform:translateY(-2px);border-color:var(--primary);box-shadow:0 6px 20px #E7358218}
+.vn-audit-icon{display:flex;align-items:center;justify-content:center;width:48px;height:48px;flex:0 0 48px;border-radius:12px;background:var(--pink-light);color:var(--primary);font-size:21px}
+.vn-audit-copy{flex:1;min-width:0}.vn-audit-copy strong{display:block;font-size:15px;margin-bottom:6px}.vn-audit-copy small{display:block;font-size:12px;line-height:1.55;opacity:.84}
+.vn-audit-arrow{color:var(--primary);font-size:14px}
+@media(prefers-reduced-motion:reduce){.vn-audit-card{transition:none}.vn-audit-card:hover{transform:none}}

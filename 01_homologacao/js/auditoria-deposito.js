@@ -3,6 +3,23 @@
 "use strict";
 const DEPOSITOS={"0010":"Recebimento","0020":"Disponível Loja","0030":"DevForn(avaria)","0035":"DevForn(falta)","0040":"Investigação","0050":"Perdas e Avarias","0060":"Baixas","0070":"Avaria Loja","0090":"Reposição","EM_TRANSITO":"Em trânsito"};
 const depositoNome=c=>c==="EM_TRANSITO"?"Em trânsito (sem depósito físico)":c+" — "+(DEPOSITOS[c]||"Não cadastrado");
+const VN_GUIA_DEPOSITOS=[["0010","Recebimento","Produtos que chegam à loja e estão em processo de recebimento.","Acompanhar saldos pendentes de conferência e conclusão do recebimento."],["0020","Disponível Loja","Produtos apropriados para venda, expostos na loja ou no estoque.","Saldo é estoque disponível, não perda. Investigar divergências com inventário e vendas."],["0030","DevForn(avaria)","Mercadorias avariadas no ato da entrega, direcionadas durante a conferência. A loja comunica o fornecedor, que orienta a devolução ou ajuste. Também recebe automaticamente produtos com validade abaixo de oito meses, conforme a regra informada; pode haver negociação entre Compras e fornecedor para venda promocional, com retorno ao 0020 quando autorizado.","Verificar tratativas do fornecedor, validades e negociações autorizadas; não classificar automaticamente como perda."],["0035","DevForn(falta)","Lançamento dos produtos não entregues que geraram falta no recebimento.","Conferir divergências da entrega, documentação e resolução com fornecedor."],["0040","Investigação","Produtos trocados pelos clientes aguardando investigação do líder. Após análise, podem seguir ao 0020 (em condição de venda), 0050 (perda) ou 0070 (tratativa com fornecedor).","Acompanhar itens pendentes de conclusão e destino definido."],["0050","Perdas e Avarias","Produtos identificados como avariados na loja, perdas identificadas em contagens, furtos, perdas não identificadas e outras perdas.","Único depósito classificado como perdas nesta auditoria. Saldo não é necessariamente perda ocorrida no período."],["0060","Baixas","Trocas negociadas com fornecedor de produtos já existentes na loja, não no ato da entrega. Sem emissão de nota fiscal quando o fornecedor não a solicita, conforme processo informado.","Acompanhar tratativa e evidências; não interpretar o saldo como perda automática ou como orientação fiscal."],["0070","Avaria Loja","Produtos vencidos ou com defeito de fábrica identificados na loja, com tratativa, não no recebimento.","Verificar conclusão da tratativa e destino dos itens."],["0090","Reposição","Depósito de uma determinada loja que funciona como ponto de distribuição, semelhante a um CD, para redistribuir produtos a outras lojas.","Acompanhar saldos de reposição e transferências; não classificar como perda."],["EM_TRANSITO","Em trânsito","Categoria lógica para linhas sem depósito físico e com estoque em trânsito positivo na coluna I.","Acompanhar movimentações em trânsito separadamente, sem somar ao saldo disponível."]];
+window.vnAbrirGuiaDepositos=function(){
+ if(!window.usuarioTemVisaoVonny('auditoria')||document.getElementById('vnGuiaDepositos'))return;
+ const dlg=document.createElement('dialog');dlg.id='vnGuiaDepositos';dlg.style.cssText='margin:auto;width:min(94vw,900px);max-height:85vh;overflow:auto;box-sizing:border-box;padding:22px;border:1px solid var(--border-color);border-radius:14px;background:var(--bg-card);color:var(--text-dark);';
+ const el=(tag,t,p)=>{const e=document.createElement(tag);if(t!==null)e.textContent=t;p.appendChild(e);return e;};
+ const h=el('h2','Informações dos depósitos',dlg);h.id='vnGuiaDepositosTitulo';h.style.color='var(--primary)';dlg.setAttribute('aria-labelledby',h.id);
+ const b=el('button','Fechar',dlg);b.type='button';b.className='vn-brand-btn';b.style.cssText='float:right;margin:8px 0;';b.onclick=()=>dlg.close();
+ el('p','Somente o depósito 0050 é de perdas. Os demais representam estoques, processos ou tratativas diferentes.',dlg).style.cssText='font-size:13px;line-height:1.6;margin:10px 0 18px;';
+ for(const [codigo,nome,descricao,analise] of VN_GUIA_DEPOSITOS){
+   const d=el('details',null,dlg);d.style.cssText='clear:both;border:1px solid var(--border-color);border-radius:9px;padding:12px;margin:8px 0;';
+   const label=el('summary',(codigo==='EM_TRANSITO'?'':codigo+' — ')+nome,d);label.style.cssText='cursor:pointer;font-weight:700;color:var(--primary);';
+   el('p',descricao,d).style.cssText='font-size:13px;line-height:1.6;margin:10px 0;';
+   el('p','Foco da auditoria: '+analise,d).style.cssText='font-size:12px;line-height:1.6;';
+ }
+ el('p','Fonte: orientações operacionais fornecidas em 02/12/2026. Os focos de auditoria são sugestões de acompanhamento, não regras automáticas de perda.',dlg).style.cssText='font-size:12px;opacity:.8;margin:14px 0;';
+ dlg.addEventListener('close',()=>dlg.remove(),{once:true});document.getElementById('app-container').appendChild(dlg);dlg.showModal();
+};
 const fields=[["material","Material"],["descricao","Texto breve material"],["centro","Centro"],["deposito","Depósito"],["descDeposito","Descrição do depósito"],["quantidade","Utilização livre"],["valor","Val.utiliz.livre"],["grupo","Grupo de mercadorias"],["transito","Estoque em trânsito"],["lote","Lote"]];
 const norm=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
 const str=v=>String(v??"").trim();
@@ -65,7 +82,7 @@ window.vnAbrirAuditoriaDeposito=function(multi=false){
  const button=(text,parent,fn)=>{const b=el('button',text,parent);b.type='button';b.className='vn-brand-btn';b.style.margin='4px';b.onclick=fn;return b;};
  const num=n=>n.toLocaleString("pt-BR",{maximumFractionDigits:3});
  const money=n=>n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
- const head=panel();button("← Auditoria",head,()=>window.loadModule("auditoria"));el("h2",multi?"Auditoria de Múltiplos Depósitos":"Auditoria de Depósito Individual",head,"color:var(--primary);margin:12px 0 6px;");
+ const head=panel();button("← Auditoria",head,()=>window.loadModule("auditoria"));button("Informações dos depósitos",head,()=>window.vnAbrirGuiaDepositos());el("h2",multi?"Auditoria de Múltiplos Depósitos":"Auditoria de Depósito Individual",head,"color:var(--primary);margin:12px 0 6px;");
  el("p",multi?"Importe um relatório SAP (.xlsx) com pelo menos dois depósitos cadastrados. O histórico múltiplo é independente dos históricos individuais.":"Selecione o depósito antes de importar o relatório SAP (.xlsx). Cada depósito possui histórico próprio e recupera a última base automaticamente. Saldo não equivale a perda no período.",head,"font-size:13px;line-height:1.6;");
  const scopeLabel=el("label",multi?"Tipo de relatório":"Depósito a auditar",head,"display:block;font-size:13px;font-weight:700;margin-top:12px;");const scopeSelect=el("select",null,scopeLabel,"display:block;width:100%;max-width:480px;margin:5px 0;padding:10px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-card);color:var(--text-dark);");if(multi){scopeSelect.add(new Option("Múltiplos depósitos","MULTI"));scopeSelect.disabled=true;}else{scopeSelect.add(new Option("Selecione um depósito",""));Object.keys(DEPOSITOS).forEach(c=>scopeSelect.add(new Option(depositoNome(c),c)));scopeSelect.value="0050";}const scope=()=>scopeSelect.value;
  const input=el("input",null,head);input.type="file";input.accept=".xlsx";input.style.margin="10px 0";el("p","Excel até 50 MB • gravação em lotes • sujeito à capacidade disponível do banco e do computador.",head,"font-size:12px;opacity:.8;");const status=el("p","Nenhum arquivo importado.",head,"font-size:13px;");
@@ -256,7 +273,7 @@ window.vnAbrirAuditoriaDeposito=function(multi=false){
   const total=filtered.reduce((a,r)=>({q:a.q+r.quantidade,v:a.v+r.valor,t:a.t+r.transito}),{q:0,v:0,t:0});
   const f=Math.max(1.1,Number(fator.value)||2),m=Math.max(0,Number(minimo.value)||0);
   const alerts=gaps(context,f,m).filter(r=>!centro.value||r.centro===centro.value);
-  cards.replaceChildren();kpi("Saldo no depósito",num(total.q),"Utilização livre");kpi("Valor acumulado",money(total.v),"Val.utiliz.livre");kpi("Lojas",num(new Set(filtered.map(r=>r.centro)).size),"Centros no filtro");kpi("Materiais",num(new Set(filtered.map(r=>r.material)).size),"Materiais distintos");kpi("Alertas comparativos",num(alerts.length),"Investigar, não concluir erro");kpi("Em trânsito",num(total.t),"Saldo informado pelo SAP");
+  cards.replaceChildren();kpi("Saldo no depósito",num(total.q),"Utilização livre; não é perda automaticamente");kpi("Valor acumulado",money(total.v),"Val.utiliz.livre");kpi("Lojas",num(new Set(filtered.map(r=>r.centro)).size),"Centros no filtro");kpi("Materiais",num(new Set(filtered.map(r=>r.material)).size),"Materiais distintos");kpi("Alertas comparativos",num(alerts.length),"Investigar, não concluir erro");kpi("Em trânsito",num(total.t),"Saldo informado pelo SAP");if((multi&&!dep.value)||dep.value==="0050"){const perdas=filtered.reduce((acc,r)=>r.deposito==="0050"?{q:acc.q+r.quantidade,v:acc.v+r.valor}:acc,{q:0,v:0});kpi("Saldo de perdas • 0050",num(perdas.q),"Apenas depósito 0050");kpi("Valor de perdas • 0050",money(perdas.v),"Saldo valorizado, não perda do período");}
   dashboard.hidden=!(showDash||showAttention);results.hidden=showDash||showAttention; if(showDash)drawDash(filtered,alerts);if(showAttention)drawAttention(filtered,alerts); const v=mode.value;title.textContent=mode.selectedOptions[0].text;
   if(v==="gaps")draw(["Depósito","Centro","Material","Descrição","Qtd.","Mediana pares","Excesso","Múltiplo","Outras lojas","Valor (R$)"],alerts.map(a=>[depositoNome(a.deposito),a.centro,a.material,a.descricao,a.quantidade,a.mediana,a.excesso,Number(a.razao.toFixed(2)),a.pares,Number(a.valor.toFixed(2))]));
   else if(["lojas","produtos","grupos"].includes(v)){
@@ -285,7 +302,7 @@ window.vnAbrirAuditoriaDeposito=function(multi=false){
  function drawAttention(rows,alerts){
   dashboard.replaceChildren();
   el("h3","Painel de atenção • prioridades de auditoria",dashboard,"color:var(--primary);margin-bottom:10px;");
-  el("p","Saldo da extração selecionada. Quantidades e valores elevados não comprovam novas perdas.",dashboard,"font-size:13px;margin-bottom:14px;");
+  el("p","Atenção operacional: somente 0050 é depósito de perdas. Os demais saldos devem ser avaliados conforme sua finalidade; valores elevados não comprovam erro nem perda nova.",dashboard,"font-size:13px;margin-bottom:14px;");
   const grid=el("div",null,dashboard,"display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:14px;");
   const pairs=aggregate(rows,r=>JSON.stringify([r.deposito,r.centro,r.material]));
   function mini(title,items,metric,format){
@@ -297,7 +314,8 @@ window.vnAbrirAuditoriaDeposito=function(multi=false){
    if(!body.childNodes.length)el("p","Sem registros positivos.",c,"font-size:12px;");
   }
   mini("Maior saldo por loja e material",pairs,a=>a.quantidade,num);
-  mini("Maior impacto financeiro por loja e material",pairs,a=>a.valor,money);
+  mini("Maior valor de estoque por loja e material",pairs,a=>a.valor,money);
+  if(rows.some(r=>r.deposito==="0050")){const perdas=pairs.filter(r=>r.deposito==="0050");mini("0050 • maiores saldos de perdas",perdas,a=>a.quantidade,num);mini("0050 • maior valor de perdas",perdas,a=>a.valor,money);}
   mini("Maiores excessos acima da mediana",alerts,a=>a.excesso,num);
   const h=panel();dashboard.appendChild(h);
   el("h4","Histórico de presença e crescimento",h);
@@ -349,7 +367,7 @@ window.vnAbrirAuditoriaDeposito=function(multi=false){
   chart("Top 10 grupos • saldo",aggregate(rows,r=>r.grupo),a=>grupoNome(a.chave),a=>a.quantidade,num);
   const counts=new Map();alerts.forEach(a=>counts.set(a.centro,(counts.get(a.centro)||0)+1));
   chart("Alertas comparativos por loja",[...counts].map(([centro,n])=>({centro,n})),a=>a.centro,a=>a.n,num);
-  el("p","Os gráficos respeitam os filtros atuais. Saldos positivos exibidos nos rankings; não representam perdas ocorridas no período.",dashboard,"font-size:12px;margin-top:14px;opacity:.8;");
+  el("p","Os gráficos respeitam os filtros atuais. Somente 0050 é depósito de perdas; os demais são estoques ou processos distintos. Os saldos não representam perdas ocorridas no período.",dashboard,"font-size:12px;margin-top:14px;opacity:.8;");
  }
  (async()=>{busy=true;refreshManagement();scopeSelect.disabled=true;input.disabled=true;try{catalogo=await rpc("vn_deposito_grupos");await loadHistory();}catch(e){if(active())status.textContent="Não foi possível recuperar a base: "+e.message;}finally{busy=false;scopeSelect.disabled=multi;input.disabled=!scope();refreshManagement();}})();
 };

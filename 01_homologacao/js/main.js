@@ -557,7 +557,7 @@ window.salvarUsuarioVonny = async function(event) {
             vnFecharCadastroSalvo();
             alert('Usuário cadastrado com sucesso. ' + vnMensagemEmail(resposta.emailStatus));
             await window.renderizarUsuariosVonny();
-            window.registrarHistoricoVonny('ACESSO','Cadastrou perfil de '+novoPerfil.usuario,'USUARIOS');
+            window.registrarHistoricoVonny('ADICIONAR','Cadastrou perfil de '+novoPerfil.usuario,'USUARIOS');
         } catch(e) {
             alert(e.message || 'Não foi possível cadastrar. Confira o Supabase antes de repetir.');
         } finally {
@@ -806,19 +806,41 @@ window.registrarHistoricoVonny = function(tipo, detalhe, lojaRef) {
     }
 };
 
+const vnTiposHistoricoPadrao=['ACESSO','ADICIONAR','EDITAR','EXCLUIR','SALVAMENTO'];
+function vnTipoHistorico(item){return String(item.tipo||'ACESSO').trim().toUpperCase()||'ACESSO';}
+function vnTiposHistorico(lista){return [...new Set([...vnTiposHistoricoPadrao,...lista.map(vnTipoHistorico)])];}
+function vnHistoricoSelecao(lista,estado){for(const t of vnTiposHistorico(lista))if(!estado.has(t))estado.set(t,t!=='ACESSO');return estado;}
+function vnHistoricoFiltrar(lista,estado,busca){return lista.filter(item=>estado.get(vnTipoHistorico(item))===true&&(!busca||[item.dataHora,vnTipoHistorico(item),item.loja,item.detalhe].join(' ').toLowerCase().includes(busca)));}
+var vnHistoricoTiposSelecionados=new Map();
+function vnAtualizarBotaoTiposHist(lista){
+    vnHistoricoSelecao(lista,vnHistoricoTiposSelecionados);
+    const b=document.getElementById('vnFiltroTipoHist');if(!b)return;
+    const tipos=vnTiposHistorico(lista),n=tipos.filter(t=>vnHistoricoTiposSelecionados.get(t)).length;
+    b.textContent='Tipos de histórico ('+n+'/'+tipos.length+')';
+}
+window.vnAbrirTiposHistorico=function(){
+    if(!document.getElementById('vnHistoricoCorpo')||!window.usuarioTemVisaoVonny('historico')||document.getElementById('vnTiposHistDialog'))return;
+    const lista=JSON.parse(localStorage.getItem(window._VN_HISTORICO_KEY)||'[]'),tipos=vnTiposHistorico(lista);
+    vnHistoricoSelecao(lista,vnHistoricoTiposSelecionados);
+    const dlg=document.createElement('dialog');dlg.id='vnTiposHistDialog';dlg.className='vn-admin-dialog';dlg.style.cssText='margin:auto;width:min(92vw,440px);max-height:85vh;overflow:auto;padding:22px;box-sizing:border-box;background:var(--bg-card);color:var(--text-dark);border:1px solid var(--border-color);border-radius:14px;';
+    const el=(tag,t,p)=>{const e=document.createElement(tag);if(t!==null)e.textContent=t;p.appendChild(e);return e;};
+    const btn=(t,p,fn)=>{const b=el('button',t,p);b.type='button';b.className='vn-brand-btn';b.onclick=fn;return b;};
+    const h=el('h3','Tipos de histórico',dlg);h.id='vnTiposHistTitulo';h.style.color='var(--primary)';dlg.setAttribute('aria-labelledby',h.id);
+    el('p','Selecione os tipos que deseja visualizar. Nenhum registro será apagado.',dlg).style.cssText='font-size:13px;margin:8px 0 14px;';
+    const bar=el('div',null,dlg);bar.style.cssText='display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;';
+    const checks=tipos.map(t=>{const l=el('label',null,dlg);l.style.cssText='display:flex;gap:9px;align-items:center;padding:9px;border-bottom:1px solid var(--border-color);';const c=el('input',null,l);c.type='checkbox';c.checked=vnHistoricoTiposSelecionados.get(t);el('span',t,l);return [t,c];});
+    btn('Todos',bar,()=>checks.forEach(([,c])=>c.checked=true));btn('Nenhum',bar,()=>checks.forEach(([,c])=>c.checked=false));btn('Padrão',bar,()=>checks.forEach(([t,c])=>c.checked=t!=='ACESSO'));
+    const foot=el('div',null,dlg);foot.style.cssText='display:flex;justify-content:flex-end;gap:8px;margin-top:16px;';
+    btn('Cancelar',foot,()=>dlg.close());const apply=btn('Aplicar filtros',foot,()=>{for(const [t,c] of checks)vnHistoricoTiposSelecionados.set(t,c.checked);dlg.close();window.renderizarHistoricoVonny();});apply.style.cssText='background:var(--vn-brand-action,#B91E63);color:#fff;';
+    dlg.addEventListener('close',()=>dlg.remove(),{once:true});document.getElementById('app-container').appendChild(dlg);dlg.showModal();
+};
 window.renderizarHistoricoVonny = function() {
     var corpo = document.getElementById('vnHistoricoCorpo');
     if (!corpo) return;
-    var filtroTipo = (document.getElementById('vnFiltroTipoHist') || { value: '' }).value;
     var busca = ((document.getElementById('vnBuscaHist') || { value: '' }).value || '').toLowerCase().trim();
     var lista = JSON.parse(localStorage.getItem(window._VN_HISTORICO_KEY) || '[]');
-
-    var filtrada = lista.filter(function(item) {
-        var okTipo = !filtroTipo || item.tipo === filtroTipo;
-        var texto = ((item.dataHora || '') + ' ' + (item.tipo || '') + ' ' + (item.loja || '') + ' ' + (item.detalhe || '')).toLowerCase();
-        var okBusca = !busca || texto.indexOf(busca) !== -1;
-        return okTipo && okBusca;
-    });
+    vnAtualizarBotaoTiposHist(lista);
+    var filtrada=vnHistoricoFiltrar(lista,vnHistoricoTiposSelecionados,busca);
 
     if (!filtrada.length) {
         corpo.innerHTML = '<tr><td colspan="4" style="padding:18px;text-align:center;opacity:0.7;">Nenhum registro encontrado no histórico.</td></tr>';
@@ -1250,6 +1272,7 @@ function loadModule(moduleName, event) {
     document.getElementById('header-title').innerText = titles[moduleName] || titles[navKey] || 'Intranet Corporativa';
 
     if (moduleName === 'historico') {
+        vnHistoricoTiposSelecionados=new Map();
         document.getElementById('app-container').innerHTML = `
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
                 <div class="section-title" style="margin-bottom:0;border-bottom:none;padding-bottom:0;">
@@ -1262,14 +1285,7 @@ function loadModule(moduleName, event) {
             <div style="border-bottom:2px solid var(--pink-light);margin-bottom:16px;"></div>
             <div style="background:var(--bg-card);border:1px solid var(--border-color);border-radius:10px;padding:14px;margin-bottom:16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;">
                 <input type="text" id="vnBuscaHist" oninput="window.renderizarHistoricoVonny()" placeholder="Buscar loja, ação ou descrição..." style="flex:1;min-width:200px;padding:8px 12px;background:var(--bg-main);border:1px solid var(--border-color);border-radius:6px;color:inherit;font-size:13px;">
-                <select id="vnFiltroTipoHist" onchange="window.renderizarHistoricoVonny()" style="padding:8px 12px;background:var(--bg-main);border:1px solid var(--border-color);border-radius:6px;color:inherit;font-size:13px;">
-                    <option value="">Todas as ações</option>
-                    <option value="ACESSO">Acessos</option>
-                    <option value="ADICIONAR">Adições</option>
-                    <option value="EDITAR">Alterações</option>
-                    <option value="EXCLUIR">Exclusões</option>
-                    <option value="SALVAMENTO">Pontos de Salvamento</option>
-                </select>
+                <button type="button" id="vnFiltroTipoHist" class="vn-brand-btn" onclick="window.vnAbrirTiposHistorico()" aria-haspopup="dialog">Tipos de histórico</button>
                 <button type="button" onclick="window.limparHistoricoVonny()" style="padding:8px 14px;background:var(--primary);color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:13px;font-weight:500;">
                     <i class="fa-solid fa-trash"></i> Limpar Histórico
                 </button>
@@ -1440,7 +1456,13 @@ async function vnAbrirAuditoria(chave){
             var ico=el('span','',card);ico.className='vn-audit-icon';var i=el('i','',ico);i.className='fa-solid '+meta[k][2];i.setAttribute('aria-hidden','true');
             var copy=el('span','',card);copy.className='vn-audit-copy';el('strong',meta[k][0],copy);el('small',meta[k][1],copy);
             var arrow=el('i','',card);arrow.className='fa-solid fa-chevron-right vn-audit-arrow';arrow.setAttribute('aria-hidden','true');
-        });return;
+        });
+        if(chave==='auditoria'){
+            var card=el('button','',grid);card.type='button';card.className='vn-audit-card';card.onclick=()=>window.vnAbrirGuiaDepositos();
+            var ico=el('span','',card);ico.className='vn-audit-icon';var i=el('i','',ico);i.className='fa-solid fa-book-open';i.setAttribute('aria-hidden','true');
+            var copy=el('span','',card);copy.className='vn-audit-copy';el('strong','Informações dos depósitos',copy);el('small','Consulte a finalidade de cada depósito SAP e os cuidados na interpretação dos saldos.',copy);
+            var arrow=el('i','',card);arrow.className='fa-solid fa-chevron-right vn-audit-arrow';arrow.setAttribute('aria-hidden','true');
+        }return;
     }
     var voltar=el('button','Voltar para Auditoria',box);voltar.className='btn-voltar';voltar.onclick=()=>loadModule('auditoria-administracao');
     var status=el('p','Consultando registros do Supabase...',box);

@@ -76,9 +76,9 @@ window.vnAbrirAuditoriaDeposito=function(multi=false){
  const permissao=multi?"auditoria-depositos-multiplos":"auditoria-deposito-perdas";
  if(!window.usuarioTemVisaoVonny(permissao))return;
  const app=document.getElementById("app-container");app.replaceChildren();
- const root=document.createElement("section");root.style.cssText="max-width:1600px;margin:auto;display:flex;flex-direction:column;gap:14px;";app.appendChild(root);
+ const root=document.createElement("section");root.style.cssText="width:100%;max-width:1600px;min-width:0;box-sizing:border-box;margin:auto;display:flex;flex-direction:column;gap:14px;";app.appendChild(root);
  const el=(tag,text,parent,css)=>{const e=document.createElement(tag);if(text!==null)e.textContent=text;if(css)e.style.cssText=css;parent.appendChild(e);return e;};
- const panel=(parent=root)=>el("div",null,parent,"background:var(--bg-card);border:1px solid var(--border-color);border-radius:12px;padding:16px;");
+ const panel=(parent=root)=>el("div",null,parent,"background:var(--bg-card);border:1px solid var(--border-color);border-radius:12px;padding:16px;min-width:0;box-sizing:border-box;");
  const button=(text,parent,fn)=>{const b=el('button',text,parent);b.type='button';b.className='vn-brand-btn';b.style.margin='4px';b.onclick=fn;return b;};
  const num=n=>n.toLocaleString("pt-BR",{maximumFractionDigits:3});
  const money=n=>n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
@@ -181,7 +181,7 @@ window.vnAbrirAuditoriaDeposito=function(multi=false){
   if(!confirm("Excluir a importação "+record.arquivo+" do histórico "+(multi?"MÚLTIPLOS DEPÓSITOS":depositoNome(chosen))+"? Ela deixará de participar dos relatórios e será preservada em Importações excluídas."))return;
   lockManagement(true);let done=false;
   try{if(await rpc("vn_deposito_gerenciar",{escopo:chosen,ref:record.id,acao:"EXCLUIR"})!==true)throw Error("Exclusão não confirmada.");
-    done=true;clearData();historyItems=[];history.replaceChildren();await loadHistory();
+    done=true;window.registrarHistoricoVonny?.("EXCLUIR","Importação arquivada: "+record.arquivo+" • "+chosen,"AUDITORIA DE DEPÓSITOS");clearData();historyItems=[];history.replaceChildren();await loadHistory();
     if(active())status.textContent="Importação excluída e arquivada. "+status.textContent;
   }catch(e){if(active())status.textContent=(done?"Exclusão confirmada; falha ao atualizar a lista: ":"Exclusão não confirmada: ")+e.message;}
   finally{lockManagement(false);}
@@ -206,7 +206,7 @@ window.vnAbrirAuditoriaDeposito=function(multi=false){
       if(!admin()||busy||scope()!==chosen||!confirm("Restaurar "+a.arquivo+" ao histórico original?"))return;
       lockManagement(true);close.disabled=true;tbody.querySelectorAll("button").forEach(b=>b.disabled=true);let done=false;
       try{if(await rpc("vn_deposito_gerenciar",{escopo:chosen,ref:a.id,acao:"RESTAURAR"})!==true)throw Error("Restauração não confirmada.");
-       done=true;await loadHistory(a.id);if(active())status.textContent="Importação restaurada. "+status.textContent;dlg.close();
+       done=true;window.registrarHistoricoVonny?.("RESTAURAR","Importação restaurada: "+a.arquivo+" • "+chosen,"AUDITORIA DE DEPÓSITOS");await loadHistory(a.id);if(active())status.textContent="Importação restaurada. "+status.textContent;dlg.close();
       }catch(e){notice.textContent=(done?"Restauração confirmada; recarregue a página: ":"Restauração não confirmada: ")+e.message;if(done)btn.remove();}
       finally{lockManagement(false);close.disabled=false;tbody.querySelectorAll("button").forEach(b=>b.disabled=false);}
     });
@@ -235,6 +235,7 @@ window.vnAbrirAuditoriaDeposito=function(multi=false){
    if(!confirm("Salvar "+num(found[0].rows.length)+" linhas no histórico "+(multi?"MÚLTIPLOS DEPÓSITOS":depositoNome(scope()))+" de HOMOLOGAÇÃO?\n"+num(transito)+" linhas em trânsito sem depósito físico.\n"+num(omitidas)+" linhas inválidas não serão somadas; consulte Qualidade dos dados.\nA importação anterior será preservada.")){status.textContent="Importação cancelada; base anterior preservada.";return;}
    etapa("Preparando gravação em lotes no Supabase...",0);
    const id=await salvarBase(scope(),file.name,found[0]);
+   window.registrarHistoricoVonny?.("ADICIONAR","Importação SAP confirmada: "+file.name+" • "+scope()+" • "+num(found[0].rows.length)+" linhas.","AUDITORIA DE DEPÓSITOS");
    etapa("Importação confirmada. Preparando os indicadores...");
    await loadHistory(id,found[0]);
  }catch(e){status.textContent="Importação não confirmada: "+(e.message||"Falha na leitura.")+" • base anterior preservada.";}finally{fecharLoading();busy=false;input.value="";input.disabled=!scope();scopeSelect.disabled=multi;history.disabled=history.options.length<=1;refreshManagement();}};

@@ -54,7 +54,7 @@
             </button>
         </div>
         <span style="font-size: 13px; opacity: 0.8; font-weight: 500;">
-            <i class="fa-solid fa-circle-check" style="color: #10B981;"></i> Status: Sincronizado com Planilha Oficial (<span id="vnTotalBase">37</span> Unidades)
+            <i class="fa-solid fa-database" style="color:var(--primary);"></i> Base de homologação (<span id="vnTotalBase">0</span> Unidades)
             &nbsp;|&nbsp; Exibindo: <strong id="vnContador">37</strong>
         </span>
     </div>
@@ -64,7 +64,7 @@
         <div class="vn-kpi-card" style="border-left: 4px solid var(--primary);">
             <span class="vn-kpi-label">Quantidade de Lojas (Filtro)</span>
             <span class="vn-kpi-valor" id="kpiTotalFiltrado" style="color: var(--primary);">37</span>
-            <span class="vn-kpi-sub" id="kpiTotalSub">Base completa (37 unidades)</span>
+            <span class="vn-kpi-sub" id="kpiTotalSub">Base central de testes</span>
         </div>
         <div class="vn-kpi-card" style="border-left: 4px solid #10B981;">
             <span class="vn-kpi-label">Lojas Ativas</span>
@@ -240,7 +240,7 @@
         if (kpiAInaugurar) kpiAInaugurar.textContent = aInaugurar;
 
         if (!lista.length) {
-            tbody.innerHTML = '<tr><td colspan="14" style="padding:16px;text-align:center;opacity:0.7;">Nenhuma unidade encontrada nos filtros.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="18" style="padding:16px;text-align:center;opacity:0.7;">Nenhuma unidade encontrada nos filtros.</td></tr>';
             return;
         }
 

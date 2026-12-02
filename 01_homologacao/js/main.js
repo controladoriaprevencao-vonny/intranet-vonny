@@ -1570,7 +1570,7 @@ function vnSincronizarLojasProducaoLocal() {
     } catch(e) { console.warn('Não foi possível consultar a base local de produção.'); }
 }
 
-// Uma única barra superior, sincronizada com a barra nativa inferior.
+// Barra superior sempre visível, com controle horizontal sincronizado.
 var vnDesligarRolagemSuperior = null;
 function vnInstalarRolagemSuperior() {
     if (vnDesligarRolagemSuperior) { vnDesligarRolagemSuperior(); vnDesligarRolagemSuperior = null; }
@@ -1580,31 +1580,39 @@ function vnInstalarRolagemSuperior() {
     painel.style.overflowX = 'auto';
     var barra = document.createElement('div');
     barra.id = 'vnRolagemSuperiorLojas';
-    barra.setAttribute('role','region');
-    barra.setAttribute('aria-label','Rolagem horizontal superior da tabela de unidades');
-    barra.tabIndex = 0;
-    barra.style.cssText = 'overflow-x:scroll;overflow-y:hidden;max-width:100%;height:22px;margin-bottom:5px;border:1px solid var(--border-color);border-radius:6px;background:var(--bg-card);';
-    var trilho = document.createElement('div');
-    trilho.style.height = '1px';
-    barra.appendChild(trilho);
+    barra.style.cssText = 'box-sizing:border-box;max-width:100%;padding:7px 12px 9px;margin-bottom:7px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-card);';
+    var rotulo=document.createElement('label');
+    rotulo.htmlFor='vnControleRolagemLojas';
+    rotulo.textContent='↔  ROLAGEM HORIZONTAL — arraste para ver mais colunas';
+    rotulo.style.cssText='display:block;font-size:11px;font-weight:700;letter-spacing:.3px;color:var(--text-main,var(--text-color,inherit));margin-bottom:4px;';
+    var controle=document.createElement('input');
+    controle.type='range';controle.id='vnControleRolagemLojas';controle.min='0';controle.max='0';controle.step='1';controle.value='0';
+    controle.setAttribute('aria-label','Rolagem horizontal da tabela de unidades');
+    var estilo=document.createElement('style');
+    estilo.textContent='#vnControleRolagemLojas{appearance:none;-webkit-appearance:none;display:block;width:100%;height:30px;margin:0;cursor:ew-resize;background:transparent;outline-offset:3px}#vnControleRolagemLojas::-webkit-slider-runnable-track{height:18px;border-radius:10px;background:#70747d;border:1px solid #a3a7af;box-sizing:border-box}#vnControleRolagemLojas::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:var(--vn-thumb-width,60px);height:26px;margin-top:-5px;background:#e83b84;border:2px solid #fff;border-radius:9px;box-sizing:border-box;box-shadow:0 1px 4px #0005}#vnControleRolagemLojas::-moz-range-track{height:16px;border-radius:10px;background:#70747d;border:1px solid #a3a7af}#vnControleRolagemLojas::-moz-range-thumb{width:var(--vn-thumb-width,60px);height:22px;background:#e83b84;border:2px solid #fff;border-radius:9px;box-shadow:0 1px 4px #0005}#vnControleRolagemLojas:focus-visible{outline:2px solid #e83b84;border-radius:5px}';
+    barra.append(estilo,rotulo,controle);
     painel.parentNode.insertBefore(barra,painel);
     function ajustar() {
         if (!painel.isConnected) { if(vnDesligarRolagemSuperior) vnDesligarRolagemSuperior(); return; }
-        barra.style.width = painel.clientWidth + 'px';
-        trilho.style.width = painel.scrollWidth + 'px';
-        barra.hidden = painel.scrollWidth <= painel.clientWidth + 1;
-        barra.scrollLeft = painel.scrollLeft;
+        var max=Math.max(0,painel.scrollWidth-painel.clientWidth);
+        barra.hidden=max<=1;
+        barra.style.width=painel.clientWidth+'px';
+        controle.max=String(max);
+        controle.style.setProperty('--vn-thumb-width',Math.max(44,Math.round(controle.clientWidth*painel.clientWidth/Math.max(1,painel.scrollWidth)))+'px');
+        controle.value=String(Math.min(max,Math.round(painel.scrollLeft)));
     }
-    function cima(){ if (Math.abs(painel.scrollLeft-barra.scrollLeft)>1) painel.scrollLeft=barra.scrollLeft; }
-    function baixo(){ if (Math.abs(barra.scrollLeft-painel.scrollLeft)>1) barra.scrollLeft=painel.scrollLeft; }
-    barra.addEventListener('scroll',cima,{passive:true});
+    function cima(){painel.scrollLeft=Number(controle.value);}
+    function baixo(){controle.value=String(Math.round(painel.scrollLeft));}
+    function teclado(e){var step=e.key==='ArrowLeft'?-80:e.key==='ArrowRight'?80:0;if(step){e.preventDefault();painel.scrollLeft+=step;baixo();}}
+    controle.addEventListener('input',cima);
+    controle.addEventListener('keydown',teclado);
     painel.addEventListener('scroll',baixo,{passive:true});
     var ro = typeof ResizeObserver === 'function' ? new ResizeObserver(ajustar) : null;
     if(ro){ro.observe(tabela);ro.observe(painel);}
     var mo = typeof MutationObserver === 'function' ? new MutationObserver(ajustar) : null;
     if(mo)mo.observe(tabela,{childList:true,subtree:true,attributes:true,attributeFilter:['style','class']});
     window.addEventListener('resize',ajustar);
-    vnDesligarRolagemSuperior = function(){ if(ro)ro.disconnect();if(mo)mo.disconnect();window.removeEventListener('resize',ajustar);painel.removeEventListener('scroll',baixo);barra.removeEventListener('scroll',cima);barra.remove(); };
+    vnDesligarRolagemSuperior=function(){if(ro)ro.disconnect();if(mo)mo.disconnect();window.removeEventListener('resize',ajustar);painel.removeEventListener('scroll',baixo);controle.removeEventListener('input',cima);controle.removeEventListener('keydown',teclado);barra.remove();};
     ajustar();
 }
 

@@ -65,6 +65,10 @@ window.vnAbrirAuditoriaDeposito=function(multi=false){
  let imported=null,filtered=[],currentExport=[],catalogo={},busy=false,showDash=false,showAttention=false,selectedRecord=null,historyItems=[];
  controls.hidden=true;results.hidden=true;
  const historyLabel=el("label","Histórico de importações",head,"display:block;font-size:12px;font-weight:700;margin-top:12px;");const history=el("select",null,historyLabel,"display:block;width:100%;max-width:650px;padding:9px;background:var(--bg-card);color:var(--text-dark);border:1px solid var(--border-color);border-radius:8px;margin-top:5px;");history.disabled=true;
+ const management=el("div",null,head,"display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;");
+ const deleteButton=button("Excluir importação selecionada",management,()=>manageDelete());deleteButton.style.cssText+=";color:#B91C1C;border-color:#B91C1C;";deleteButton.disabled=true;
+ const archiveButton=button("Importações excluídas",management,()=>openArchive());archiveButton.disabled=true;
+ management.hidden=!window.usuarioTemVisaoVonny("administrativo");
  const dashboardButton=button("Dashboards",head,()=>{showDash=!showDash;showAttention=false;dashboardButton.textContent=showDash?"Voltar à tabela":"Dashboards";attentionButton.textContent="Painel de atenção";render();});dashboardButton.disabled=true;
  const attentionButton=button("Painel de atenção",head,()=>{showAttention=!showAttention;showDash=false;attentionButton.textContent=showAttention?"Voltar à tabela":"Painel de atenção";dashboardButton.textContent="Dashboards";render();});attentionButton.disabled=true;
  const dashboard=panel();dashboard.hidden=true;dashboard.className="vn-loss-dashboard";
@@ -84,14 +88,59 @@ window.vnAbrirAuditoriaDeposito=function(multi=false){
  function fill(select,values,preferred){select.replaceChildren(new Option("Todos",""));[...new Set(values)].sort(vnAuditCollator.compare).forEach(v=>select.add(new Option(select===grupo?grupoNome(v):select===dep?depositoNome(v):v||"(vazio)",v)));if(values.includes(preferred))select.value=preferred;}
  async function rpc(name,args={}){const r=await obterClienteSupabase().rpc(name,args);if(r.error)throw Error(r.error.message);return r.data;}
  function active(){return root.isConnected&&window.usuarioTemVisaoVonny(permissao);}
+ function admin(){return active()&&window.usuarioTemVisaoVonny("administrativo");}
+ function refreshManagement(){management.hidden=!admin();deleteButton.disabled=!admin()||busy||!scope()||!selectedRecord||selectedRecord.id!==history.value;archiveButton.disabled=!admin()||busy||!scope();}
+ function clearData(){imported=null;selectedRecord=null;filtered=[];currentExport=[];controls.hidden=true;results.hidden=true;dashboard.hidden=true;dashboard.replaceChildren();table.replaceChildren();cards.replaceChildren();dashboardButton.disabled=true;attentionButton.disabled=true;}
+ function lockManagement(value){busy=value;input.disabled=value||!scope();scopeSelect.disabled=multi||value;history.disabled=value||history.options.length<=1;refreshManagement();}
+ async function manageDelete(){
+  if(!admin()||busy||!selectedRecord||selectedRecord.id!==history.value)return;
+  const record=selectedRecord,chosen=scope();
+  if(!confirm("Excluir a importação "+record.arquivo+" do histórico "+(multi?"MÚLTIPLOS DEPÓSITOS":depositoNome(chosen))+"? Ela deixará de participar dos relatórios e será preservada em Importações excluídas."))return;
+  lockManagement(true);let done=false;
+  try{if(await rpc("vn_deposito_gerenciar",{escopo:chosen,ref:record.id,acao:"EXCLUIR"})!==true)throw Error("Exclusão não confirmada.");
+    done=true;clearData();historyItems=[];history.replaceChildren();await loadHistory();
+    if(active())status.textContent="Importação excluída e arquivada. "+status.textContent;
+  }catch(e){if(active())status.textContent=(done?"Exclusão confirmada; falha ao atualizar a lista: ":"Exclusão não confirmada: ")+e.message;}
+  finally{lockManagement(false);}
+ }
+ async function openArchive(){
+  if(!admin()||busy||!scope())return;
+  const chosen=scope();lockManagement(true);
+  try{
+   const items=await rpc("vn_deposito_excluidas",{escopo:chosen});if(!admin()||chosen!==scope())return;
+   const dlg=el("dialog",null,root,"margin:auto;width:min(92vw,850px);max-height:80vh;overflow:auto;padding:22px;border:1px solid var(--border-color);border-radius:14px;background:var(--bg-card);color:var(--text-dark);");
+   const close=button("Fechar",dlg,()=>dlg.close());close.style.float="right";
+   el("h3","Importações excluídas",dlg,"color:var(--primary);margin-bottom:10px;");
+   el("p",(multi?"Múltiplos depósitos":depositoNome(chosen))+" • arquivos arquivados, não incluídos nos indicadores. Até 100 registros recentes.",dlg,"font-size:13px;margin-bottom:14px;");
+   const notice=el("p","",dlg);
+   const wrap=el("div",null,dlg,"overflow:auto;");
+   const t=el("table",null,wrap,"width:100%;border-collapse:collapse;font-size:12px;");
+   const hr=el("tr",null,el("thead",null,t));["Arquivo","Importado em","Excluído em","Linhas","Ação"].forEach(v=>el("th",v,hr,"text-align:center;padding:8px;"));
+   const tbody=el("tbody",null,t);const date=v=>new Date(v).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"});
+   if(!items.length)notice.textContent="Nenhuma importação excluída neste histórico.";
+   for(const a of items){const tr=el("tr",null,tbody);[a.arquivo,date(a.criado_em),date(a.excluido_em),num(a.linhas)].forEach(v=>el("td",v,tr,"text-align:center;padding:8px;border-top:1px solid var(--border-color);"));
+    const td=el("td",null,tr,"text-align:center;padding:8px;");const btn=button("Restaurar",td,async()=>{
+      if(!admin()||busy||scope()!==chosen||!confirm("Restaurar "+a.arquivo+" ao histórico original?"))return;
+      lockManagement(true);close.disabled=true;tbody.querySelectorAll("button").forEach(b=>b.disabled=true);let done=false;
+      try{if(await rpc("vn_deposito_gerenciar",{escopo:chosen,ref:a.id,acao:"RESTAURAR"})!==true)throw Error("Restauração não confirmada.");
+       done=true;await loadHistory(a.id);if(active())status.textContent="Importação restaurada. "+status.textContent;dlg.close();
+      }catch(e){notice.textContent=(done?"Restauração confirmada; recarregue a página: ":"Restauração não confirmada: ")+e.message;if(done)btn.remove();}
+      finally{lockManagement(false);close.disabled=false;tbody.querySelectorAll("button").forEach(b=>b.disabled=false);}
+    });
+   }
+   dlg.addEventListener("cancel",e=>{if(busy)e.preventDefault();});
+   dlg.addEventListener("close",()=>dlg.remove(),{once:true});dlg.showModal();
+  }catch(e){status.textContent="Não foi possível consultar as excluídas: "+e.message;}
+  finally{lockManagement(false);}
+ }
  function useData(record){if(!active())return;if(record.escopo!==scope())return;selectedRecord=record;imported=record.dados;imported.rows=imported.rows.map(r=>({...r,grupo:grupoCodigo(r.grupo)}));fill(dep,imported.rows.map(r=>r.deposito),multi?"":scope());dep.disabled=!multi;fill(centro,imported.rows.map(r=>r.centro));fill(grupo,imported.rows.map(r=>r.grupo));controls.hidden=false;dashboardButton.disabled=false;attentionButton.disabled=false;status.textContent=record.arquivo+" • "+new Date(record.criado_em).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})+" • "+num(imported.rows.length)+" linhas válidas • "+num(imported.issues.length)+" ocorrências • Salvo no Supabase";render();}
- async function loadHistory(id){const chosen=scope();if(!chosen)return;const items=await rpc("vn_deposito_historico_escopo",{escopo:chosen});if(!active()||chosen!==scope())return;historyItems=items;history.replaceChildren(new Option("Selecione uma importação",""));for(const a of items)history.add(new Option(new Date(a.criado_em).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})+" — "+a.arquivo+" ("+num(a.linhas)+" linhas)",a.id));history.disabled=!items.length;if(items.length){history.value=id&&items.some(a=>a.id===id)?id:items[0].id;const rec=await rpc("vn_deposito_abrir_escopo",{escopo:scope(),ref:history.value});if(rec)useData(rec);}else status.textContent="Nenhuma importação salva neste histórico. Importe o primeiro Excel.";}
- history.onchange=async()=>{if(!history.value||busy)return;busy=true;history.disabled=true;input.disabled=true;scopeSelect.disabled=true;try{const rec=await rpc("vn_deposito_abrir_escopo",{escopo:scope(),ref:history.value});if(!rec)throw Error("Importação não encontrada.");useData(rec);}catch(e){status.textContent=e.message;}finally{busy=false;history.disabled=false;input.disabled=!scope();scopeSelect.disabled=multi;}};
+ async function loadHistory(id){const chosen=scope();if(!chosen)return;const items=await rpc("vn_deposito_historico_escopo",{escopo:chosen});if(!active()||chosen!==scope())return;historyItems=items;history.replaceChildren(new Option("Selecione uma importação",""));for(const a of items)history.add(new Option(new Date(a.criado_em).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})+" — "+a.arquivo+" ("+num(a.linhas)+" linhas)",a.id));history.disabled=!items.length;if(items.length){history.value=id&&items.some(a=>a.id===id)?id:items[0].id;const rec=await rpc("vn_deposito_abrir_escopo",{escopo:scope(),ref:history.value});if(rec)useData(rec);}else{clearData();status.textContent="Nenhuma importação salva neste histórico. Importe o primeiro Excel.";}refreshManagement();}
+ history.onchange=async()=>{if(busy)return;if(!history.value){clearData();refreshManagement();return;}busy=true;refreshManagement();history.disabled=true;input.disabled=true;scopeSelect.disabled=true;try{const rec=await rpc("vn_deposito_abrir_escopo",{escopo:scope(),ref:history.value});if(!rec)throw Error("Importação não encontrada.");useData(rec);}catch(e){status.textContent=e.message;}finally{busy=false;history.disabled=false;input.disabled=!scope();scopeSelect.disabled=multi;refreshManagement();}};
  
- scopeSelect.onchange=async()=>{if(busy)return;busy=true;scopeSelect.disabled=true;input.disabled=true;history.disabled=true;imported=null;selectedRecord=null;historyItems=[];history.replaceChildren();controls.hidden=true;results.hidden=true;dashboard.hidden=true;cards.replaceChildren();dashboardButton.disabled=true;attentionButton.disabled=true;status.textContent=scope()?"Consultando histórico do depósito...":"Selecione um depósito antes de importar.";try{if(scope())await loadHistory();}catch(e){status.textContent=e.message;}finally{busy=false;scopeSelect.disabled=multi;input.disabled=!scope();}};
+ scopeSelect.onchange=async()=>{if(busy)return;busy=true;refreshManagement();scopeSelect.disabled=true;input.disabled=true;history.disabled=true;imported=null;selectedRecord=null;historyItems=[];history.replaceChildren();controls.hidden=true;results.hidden=true;dashboard.hidden=true;cards.replaceChildren();dashboardButton.disabled=true;attentionButton.disabled=true;status.textContent=scope()?"Consultando histórico do depósito...":"Selecione um depósito antes de importar.";try{if(scope())await loadHistory();}catch(e){status.textContent=e.message;}finally{busy=false;scopeSelect.disabled=multi;input.disabled=!scope();refreshManagement();}};
  let library;
  function lib(){return library||(library=import("https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs").catch(e=>{library=null;throw Error("Não foi possível carregar o leitor de Excel. Confira a conexão.");}));}
- input.onchange=async()=>{const file=input.files?.[0];if(!file||busy||!scope())return;busy=true;input.disabled=true;history.disabled=true;scopeSelect.disabled=true;status.textContent="Lendo planilha...";
+ input.onchange=async()=>{const file=input.files?.[0];if(!file||busy||!scope())return;busy=true;refreshManagement();input.disabled=true;history.disabled=true;scopeSelect.disabled=true;status.textContent="Lendo planilha...";
  try{
    if(!/\.xlsx$/i.test(file.name)||file.size>20*1024*1024)throw Error("Selecione um .xlsx de até 20 MB.");
    const XLSX=await lib();const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellFormula:false,sheetRows:50002});
@@ -103,7 +152,7 @@ window.vnAbrirAuditoriaDeposito=function(multi=false){
    status.textContent="Gravando no Supabase...";
    const id=await rpc("vn_deposito_salvar_escopo",{escopo:scope(),arquivo:file.name,dados:found[0]});
    await loadHistory(id);
- }catch(e){status.textContent="Importação não confirmada: "+(e.message||"Falha na leitura.")+" • base anterior preservada.";}finally{busy=false;input.value="";input.disabled=!scope();scopeSelect.disabled=multi;history.disabled=history.options.length<=1;}};
+ }catch(e){status.textContent="Importação não confirmada: "+(e.message||"Falha na leitura.")+" • base anterior preservada.";}finally{busy=false;input.value="";input.disabled=!scope();scopeSelect.disabled=multi;history.disabled=history.options.length<=1;refreshManagement();}};
  function kpi(label,value,detail){const c=panel(cards);el("div",label,c,"font-size:11px;font-weight:700;text-transform:uppercase;opacity:.8");el("div",value,c,"font-weight:800;font-size:23px;color:var(--primary);margin:8px 0;");el("div",detail,c,"font-size:11px;opacity:.75");}
  const ordenacaoPorVisao=new Map();
  function draw(headers,rows,details){
@@ -234,6 +283,6 @@ window.vnAbrirAuditoriaDeposito=function(multi=false){
   chart("Alertas comparativos por loja",[...counts].map(([centro,n])=>({centro,n})),a=>a.centro,a=>a.n,num);
   el("p","Os gráficos respeitam os filtros atuais. Saldos positivos exibidos nos rankings; não representam perdas ocorridas no período.",dashboard,"font-size:12px;margin-top:14px;opacity:.8;");
  }
- (async()=>{busy=true;scopeSelect.disabled=true;input.disabled=true;try{catalogo=await rpc("vn_deposito_grupos");await loadHistory();}catch(e){if(active())status.textContent="Não foi possível recuperar a base: "+e.message;}finally{busy=false;scopeSelect.disabled=multi;input.disabled=!scope();}})();
+ (async()=>{busy=true;refreshManagement();scopeSelect.disabled=true;input.disabled=true;try{catalogo=await rpc("vn_deposito_grupos");await loadHistory();}catch(e){if(active())status.textContent="Não foi possível recuperar a base: "+e.message;}finally{busy=false;scopeSelect.disabled=multi;input.disabled=!scope();refreshManagement();}})();
 };
 })();

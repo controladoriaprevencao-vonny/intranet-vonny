@@ -208,7 +208,7 @@
                 <i class="fa-solid fa-users-gear"></i> Cadastro de Usuários e Visões Permitidas
             </h3>
             <p style="margin: 0; font-size: 12px; opacity: 0.75;">
-                Cadastre quem pode acessar o sistema, defina nome, e-mail, cargo e departamento, gere senha inicial e marque as visões permitidas. Senhas ativas aparecem como marcador simbólico sem revelar o tamanho real.
+                Cadastre quem pode acessar o sistema, defina nome, e-mail, cargo, departamento e visões permitidas. Cada novo usuário recebe um link individual para definir sua própria senha.
             </p>
         </div>
         <button type="button" onclick="window.limparFormularioUsuarioVonny()"
@@ -219,7 +219,6 @@
 
     <form id="vnFormUsuario" onsubmit="window.salvarUsuarioVonny(event)">
         <input type="hidden" id="vnUserIdEdicao" value="">
-        <input type="hidden" id="vnSenhaTempPendente" value="">
         <div class="vn-user-grid">
             <div class="vn-user-field">
                 <label for="vnUserNome">Nome</label>
@@ -242,28 +241,6 @@
                 <input type="text" id="vnUserLogin" required placeholder="Ex.: maria.silva">
             </div>
             <div class="vn-user-field">
-                <label for="vnUserSenha" id="vnLabelSenhaUsuario">Senha inicial / temporária</label>
-                <div class="vn-senha-row">
-                    <input type="password" id="vnUserSenha" autocomplete="new-password" placeholder="Defina ou gere uma senha" oninput="window.aoDigitarSenhaFormularioVonny()" oncopy="return window.bloquearCopiaSenhaMascaradaVonny(event)" oncut="return window.bloquearCopiaSenhaMascaradaVonny(event)">
-                    <button type="button" class="vn-btn-gerar-senha" onclick="window.gerarSenhaSeguraUsuarioVonny()" title="Gerar senha temporária segura">
-                        <i class="fa-solid fa-key"></i> Gerar Senha
-                    </button>
-                </div>
-                <span id="vnHintSenhaUsuario" class="vn-senha-status-hint">Nenhuma senha definida ainda.</span>
-                <div id="vnCaixaSenhaTemp" class="vn-temp-senha-box">
-                    <div class="vn-temp-senha-topo">
-                        <span><i class="fa-solid fa-eye"></i> Senha temporária (visível até a troca)</span>
-                        <button type="button" onclick="window.ocultarCaixaSenhaTemporariaVonny()" style="background:none;border:none;color:inherit;cursor:pointer;font-size:12px;line-height:1;" title="Ocultar caixa">&times;</button>
-                    </div>
-                    <div class="vn-temp-senha-linha">
-                        <code id="vnTextoSenhaTemp" class="vn-temp-senha-valor"></code>
-                        <button type="button" id="vnBtnCopiarSenhaTemp" class="vn-btn-copiar-senha" onclick="window.copiarSenhaTemporariaVonny()">
-                            <i class="fa-regular fa-copy"></i> Copiar
-                        </button>
-                    </div>
-                </div>
-            </div>
-            <div class="vn-user-field">
                 <label for="vnUserStatus">Status do acesso</label>
                 <select id="vnUserStatus">
                     <option value="ATIVO">ATIVO (Liberado)</option>
@@ -272,11 +249,8 @@
             </div>
         </div>
 
-        <div style="margin-bottom: 12px;">
-            <label class="vn-visao-check" style="font-weight: 600;">
-                <input type="checkbox" id="vnUserTrocaObrigatoria" checked>
-                Exigir alteração de senha no 1º acesso (ao usar senha padrão/gerada, o sistema pede a troca ao entrar)
-            </label>
+        <div id="vnHintSenhaUsuario" role="note" style="margin-bottom:12px;padding:10px 12px;border:1px solid var(--border-color);border-radius:7px;font-size:12px;color:inherit;">
+            O usuário receberá um link individual por e-mail para definir sua senha. Cadastros inativos devem ser ativados antes do envio.
         </div>
 
         <div style="font-size: 12px; font-weight: 600; margin-bottom: 6px;">Visões que este usuário PODE ver:</div>

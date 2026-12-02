@@ -29,3 +29,7 @@
 .vn-upload-dialog .vn-upload-caption{font-size:11px;opacity:.8}
 @keyframes vn-upload-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
 @media(prefers-reduced-motion:reduce){.vn-upload-mascot{animation:none}}
+
+/* Cartões e gráficos responsivos da Auditoria */
+.vn-audit-kpi,.vn-audit-chart{min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere;}
+.vn-audit-kpi{font-variant-numeric:tabular-nums;}

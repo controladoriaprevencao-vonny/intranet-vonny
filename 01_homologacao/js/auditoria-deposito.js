@@ -5,7 +5,7 @@ const DEPOSITOS={"0010":"Recebimento","0020":"Disponível Loja","0030":"DevForn(
 const depositoNome=c=>c==="EM_TRANSITO"?"Em trânsito (sem depósito físico)":c+" — "+(DEPOSITOS[c]||"Não cadastrado");
 const VN_GUIA_DEPOSITOS=[["0010","Recebimento","Produtos que chegam à loja e estão em processo de recebimento.","Acompanhar saldos pendentes de conferência e conclusão do recebimento."],["0020","Disponível Loja","Produtos apropriados para venda, expostos na loja ou no estoque.","Saldo é estoque disponível, não perda. Investigar divergências com inventário e vendas."],["0030","DevForn(avaria)","Mercadorias avariadas no ato da entrega, direcionadas durante a conferência. A loja comunica o fornecedor, que orienta a devolução ou ajuste. Também recebe automaticamente produtos com validade abaixo de oito meses, conforme a regra informada; pode haver negociação entre Compras e fornecedor para venda promocional, com retorno ao 0020 quando autorizado.","Verificar tratativas do fornecedor, validades e negociações autorizadas; não classificar automaticamente como perda."],["0035","DevForn(falta)","Lançamento dos produtos não entregues que geraram falta no recebimento.","Conferir divergências da entrega, documentação e resolução com fornecedor."],["0040","Investigação","Produtos trocados pelos clientes aguardando investigação do líder. Após análise, podem seguir ao 0020 (em condição de venda), 0050 (perda) ou 0070 (tratativa com fornecedor).","Acompanhar itens pendentes de conclusão e destino definido."],["0050","Perdas e Avarias","Produtos identificados como avariados na loja, perdas identificadas em contagens, furtos, perdas não identificadas e outras perdas.","Único depósito classificado como perdas nesta auditoria. Saldo não é necessariamente perda ocorrida no período."],["0060","Baixas","Trocas negociadas com fornecedor de produtos já existentes na loja, não no ato da entrega. Sem emissão de nota fiscal quando o fornecedor não a solicita, conforme processo informado.","Acompanhar tratativa e evidências; não interpretar o saldo como perda automática ou como orientação fiscal."],["0070","Avaria Loja","Produtos vencidos ou com defeito de fábrica identificados na loja, com tratativa, não no recebimento.","Verificar conclusão da tratativa e destino dos itens."],["0090","Reposição","Depósito de uma determinada loja que funciona como ponto de distribuição, semelhante a um CD, para redistribuir produtos a outras lojas.","Acompanhar saldos de reposição e transferências; não classificar como perda."],["EM_TRANSITO","Em trânsito","Categoria lógica para linhas sem depósito físico e com estoque em trânsito positivo na coluna I.","Acompanhar movimentações em trânsito separadamente, sem somar ao saldo disponível."]];
 window.vnAbrirGuiaDepositos=function(){
- if(!window.usuarioTemVisaoVonny('auditoria')||document.getElementById('vnGuiaDepositos'))return;
+ if(!window.usuarioTemVisaoVonny('conhecendo-vonny')||document.getElementById('vnGuiaDepositos'))return;
  const dlg=document.createElement('dialog');dlg.id='vnGuiaDepositos';dlg.style.cssText='margin:auto;width:min(94vw,900px);max-height:85vh;overflow:auto;box-sizing:border-box;padding:22px;border:1px solid var(--border-color);border-radius:14px;background:var(--bg-card);color:var(--text-dark);';
  const el=(tag,t,p)=>{const e=document.createElement(tag);if(t!==null)e.textContent=t;p.appendChild(e);return e;};
  const h=el('h2','Informações dos depósitos',dlg);h.id='vnGuiaDepositosTitulo';h.style.color='var(--primary)';dlg.setAttribute('aria-labelledby',h.id);
@@ -82,7 +82,7 @@ window.vnAbrirAuditoriaDeposito=function(multi=false){
  const button=(text,parent,fn)=>{const b=el('button',text,parent);b.type='button';b.className='vn-brand-btn';b.style.margin='4px';b.onclick=fn;return b;};
  const num=n=>n.toLocaleString("pt-BR",{maximumFractionDigits:3});
  const money=n=>n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
- const head=panel();button("← Auditoria",head,()=>window.loadModule("auditoria"));button("Informações dos depósitos",head,()=>window.vnAbrirGuiaDepositos());el("h2",multi?"Auditoria de Múltiplos Depósitos":"Auditoria de Depósito Individual",head,"color:var(--primary);margin:12px 0 6px;");
+ const head=panel();button("← Auditoria",head,()=>window.loadModule("auditoria"));el("h2",multi?"Auditoria de Múltiplos Depósitos":"Auditoria de Depósito Individual",head,"color:var(--primary);margin:12px 0 6px;");
  el("p",multi?"Importe um relatório SAP (.xlsx) com pelo menos dois depósitos cadastrados. O histórico múltiplo é independente dos históricos individuais.":"Selecione o depósito antes de importar o relatório SAP (.xlsx). Cada depósito possui histórico próprio e recupera a última base automaticamente. Saldo não equivale a perda no período.",head,"font-size:13px;line-height:1.6;");
  const scopeLabel=el("label",multi?"Tipo de relatório":"Depósito a auditar",head,"display:block;font-size:13px;font-weight:700;margin-top:12px;");const scopeSelect=el("select",null,scopeLabel,"display:block;width:100%;max-width:480px;margin:5px 0;padding:10px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-card);color:var(--text-dark);");if(multi){scopeSelect.add(new Option("Múltiplos depósitos","MULTI"));scopeSelect.disabled=true;}else{scopeSelect.add(new Option("Selecione um depósito",""));Object.keys(DEPOSITOS).forEach(c=>scopeSelect.add(new Option(depositoNome(c),c)));scopeSelect.value="0050";}const scope=()=>scopeSelect.value;
  const input=el("input",null,head);input.type="file";input.accept=".xlsx";input.style.margin="10px 0";el("p","Excel até 50 MB • gravação em lotes • sujeito à capacidade disponível do banco e do computador.",head,"font-size:12px;opacity:.8;");const status=el("p","Nenhum arquivo importado.",head,"font-size:13px;");
@@ -106,7 +106,7 @@ window.vnAbrirAuditoriaDeposito=function(multi=false){
    worker.postMessage(file);
   });
  }
- const controls=panel(), cards=el("div",null,root,"display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;"), results=panel();
+ const controls=panel(), cards=el("div",null,root,"display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:12px;min-width:0;"), results=panel();
  let imported=null,filtered=[],currentExport=[],catalogo={},busy=false,showDash=false,showAttention=false,selectedRecord=null,historyItems=[];
  controls.hidden=true;results.hidden=true;
  const historyLabel=el("label","Histórico de importações",head,"display:block;font-size:12px;font-weight:700;margin-top:12px;");const history=el("select",null,historyLabel,"display:block;width:100%;max-width:650px;padding:9px;background:var(--bg-card);color:var(--text-dark);border:1px solid var(--border-color);border-radius:8px;margin-top:5px;");history.disabled=true;
@@ -123,6 +123,7 @@ window.vnAbrirAuditoriaDeposito=function(multi=false){
  const fator=control("Múltiplo da mediana","input");fator.type="number";fator.min="1.1";fator.step="0.1";fator.value="2";fator.title="Quantidade da loja dividida pela mediana do mesmo material nas demais lojas com saldo positivo.";
  const minimo=control("Diferença mínima (unidades)","input");minimo.type="number";minimo.min="0";minimo.step="1";minimo.value="5";minimo.title="Excesso absoluto mínimo de unidades acima da mediana. Ambos os critérios precisam ser atendidos.";
  const mode=control("Exibir","select");[["gaps","Alertas fora do padrão"],["lojas","Ranking de lojas"],["produtos","Ranking de materiais"],["grupos","Ranking de grupos"],["depositos","Ranking de depósitos"],["transito","Estoque em trânsito"],["qualidade","Qualidade dos dados"],["base","Base detalhada"]].forEach(([v,t])=>mode.add(new Option(t,v)));
+ const clear=button("Limpar filtros",controls,()=>{dep.value=multi?"":scope();centro.value="";grupo.value="";busca.value="";fator.value="2";minimo.value="5";mode.value="gaps";render();});clear.style.margin="12px 0 0";
  const rule=el("p","Exemplo: mediana 4, múltiplo 2x e mínimo 5 → alerta a partir de 9 unidades. Exigimos 3 outras lojas com saldo positivo do material. Saldo ausente não é zero. Alertas são indícios, não prova de erro.",controls,"font-size:12px;opacity:.8;margin-top:12px;");
  const title=el("h3","",results);const tableBox=el("div",null,results,"overflow:auto;max-height:650px;");
  const table=el("table",null,tableBox,"border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap;");
@@ -237,7 +238,7 @@ window.vnAbrirAuditoriaDeposito=function(multi=false){
    etapa("Importação confirmada. Preparando os indicadores...");
    await loadHistory(id,found[0]);
  }catch(e){status.textContent="Importação não confirmada: "+(e.message||"Falha na leitura.")+" • base anterior preservada.";}finally{fecharLoading();busy=false;input.value="";input.disabled=!scope();scopeSelect.disabled=multi;history.disabled=history.options.length<=1;refreshManagement();}};
- function kpi(label,value,detail){const c=panel(cards);el("div",label,c,"font-size:11px;font-weight:700;text-transform:uppercase;opacity:.8");el("div",value,c,"font-weight:800;font-size:23px;color:var(--primary);margin:8px 0;");el("div",detail,c,"font-size:11px;opacity:.75");}
+ function kpi(label,value,detail){const c=panel(cards);c.classList.add("vn-audit-kpi");el("div",label,c,"font-size:11px;font-weight:700;text-transform:uppercase;opacity:.8");const v=el("div",value,c,"font-weight:800;font-size:clamp(16px,1.4vw,23px);color:var(--primary);margin:8px 0;line-height:1.25;overflow-wrap:anywhere;white-space:normal;");v.title=value;el("div",detail,c,"font-size:11px;opacity:.75;overflow-wrap:anywhere;");}
  const ordenacaoPorVisao=new Map();
  function draw(headers,rows,details){
   const chave=mode.value,ordem=ordenacaoPorVisao.get(chave);
@@ -353,20 +354,45 @@ window.vnAbrirAuditoriaDeposito=function(multi=false){
  }
  function drawDash(rows,alerts){
   dashboard.replaceChildren();el("h3","Dashboards • base selecionada",dashboard,"margin:0 0 12px;color:var(--primary);");
-  const grid=el("div",null,dashboard,"display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:14px;");
+  const grid=el("div",null,dashboard,"display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:14px;min-width:0;");
+  const palette=["#E73582","#8B5CF6","#0E7490","#D97706","#16805A","#64748B","#BE185D","#2563EB"];
+  const sorted=(data,value)=>data.filter(a=>value(a)>0).sort((a,b)=>value(b)-value(a));
   function chart(title,data,label,value,format){
-   const c=panel(grid);el("h4",title,c,"margin-bottom:12px;");
-   const top=data.filter(a=>value(a)>0).sort((a,b)=>value(b)-value(a)).slice(0,10),max=Math.max(1,...top.map(value));
-   for(const a of top){const line=el("div",null,c,"margin:9px 0;");const caption=el("div",null,line,"display:flex;justify-content:space-between;gap:10px;font-size:12px;margin-bottom:4px;");el("span",label(a),caption,"overflow-wrap:anywhere;");el("strong",format(value(a)),caption,"white-space:nowrap;");const track=el("div",null,line,"height:9px;background:var(--pink-light);border-radius:8px;overflow:hidden;");el("div",null,track,"height:100%;background:var(--primary);border-radius:8px;width:"+100*value(a)/max+"%;");}
+   const c=panel(grid);c.classList.add("vn-audit-chart");el("h4",title,c,"margin-bottom:12px;");
+   const top=sorted(data,value).slice(0,10),max=Math.max(1,...top.map(value));
+   for(const a of top){const line=el("div",null,c,"margin:9px 0;");const caption=el("div",null,line,"display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;font-size:12px;margin-bottom:4px;");el("span",label(a),caption,"overflow-wrap:anywhere;min-width:0;");el("strong",format(value(a)),caption,"overflow-wrap:anywhere;");const track=el("div",null,line,"height:9px;background:var(--pink-light);border-radius:8px;overflow:hidden;");el("div",null,track,"height:100%;background:var(--primary);border-radius:8px;width:"+100*value(a)/max+"%;");}
    if(!top.length)el("p","Sem valores positivos neste filtro.",c,"font-size:12px;");
   }
-  if(multi)chart("Valor acumulado por depósito",aggregate(rows,r=>r.deposito),a=>depositoNome(a.chave),a=>a.valor,money);
-  chart("Top 10 lojas • valor acumulado",aggregate(rows,r=>r.centro),a=>a.chave,a=>a.valor,money);
-  chart("Top 10 materiais • valor acumulado",aggregate(rows,r=>r.material),a=>a.material+" · "+a.descricao,a=>a.valor,money);
-  chart("Top 10 lojas • estoque em trânsito",aggregate(rows,r=>r.centro),a=>a.chave,a=>a.transito,num);
-  chart("Top 10 grupos • saldo",aggregate(rows,r=>r.grupo),a=>grupoNome(a.chave),a=>a.quantidade,num);
+  function donut(title,data,label,value,format){
+   const c=panel(grid);c.classList.add("vn-audit-chart");el("h4",title,c,"margin-bottom:12px;");
+   const positive=sorted(data,value),total=positive.reduce((sum,x)=>sum+value(x),0);
+   if(!total){el("p","Sem valores positivos neste filtro.",c);return;}
+   const parts=positive.slice(0,7).map(x=>({name:label(x),v:value(x)}));const rest=positive.slice(7).reduce((sum,x)=>sum+value(x),0);if(rest>0)parts.push({name:"Outros",v:rest});
+   let offset=0;const gradient=parts.map((x,i)=>{const start=offset;offset+=x.v/total*100;return palette[i]+" "+start+"% "+offset+"%";}).join(",");
+   const ring=el("div",null,c,"width:min(100%,180px);aspect-ratio:1;margin:10px auto 18px;border-radius:50%;display:grid;place-items:center;background:conic-gradient("+gradient+");");
+   const center=el("div",null,ring,"width:66%;height:66%;border-radius:50%;background:var(--bg-card);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;box-sizing:border-box;padding:9px;");
+   el("span","Total positivo",center,"font-size:10px;");el("strong",format(total),center,"font-size:12px;overflow-wrap:anywhere;max-width:100%;");
+   parts.forEach((x,i)=>{const line=el("div",null,c,"display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:7px;align-items:center;margin:7px 0;font-size:12px;");el("span",null,line,"width:10px;height:10px;border-radius:3px;background:"+palette[i]);el("span",x.name,line,"overflow-wrap:anywhere;");el("strong",(100*x.v/total).toLocaleString("pt-BR",{maximumFractionDigits:1})+"%",line);line.title=format(x.v);});
+   el("p","Participação dos valores positivos; negativos ficam fora da distribuição.",c,"font-size:11px;opacity:.75;margin-top:10px;");
+  }
+  function columns(title,data,label,value,format){
+   const c=panel(grid);c.classList.add("vn-audit-chart");el("h4",title,c,"margin-bottom:12px;");
+   const top=sorted(data,value).slice(0,10),max=Math.max(1,...top.map(value));
+   if(!top.length){el("p","Sem valores positivos neste filtro.",c);return;}
+   const wrap=el("div",null,c,"overflow:auto;");const plot=el("div",null,wrap,"display:grid;grid-template-columns:repeat("+top.length+",minmax(46px,1fr));gap:6px;min-width:"+top.length*49+"px;align-items:end;");
+   top.forEach((x,i)=>{const col=el("div",null,plot,"display:flex;flex-direction:column;align-items:center;min-width:0;gap:5px;");
+    el("span",format(value(x)),col,"font-size:10px;overflow-wrap:anywhere;text-align:center;");const track=el("div",null,col,"height:124px;width:100%;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--border-color);");
+    el("div",null,track,"height:"+Math.max(1,100*value(x)/max)+"%;width:64%;max-width:38px;background:"+palette[i%palette.length]+";border-radius:5px 5px 0 0;");el("span",label(x),col,"font-size:10px;text-align:center;overflow-wrap:anywhere;");});
+  }
+  const stores=aggregate(rows,r=>r.centro),groups=aggregate(rows,r=>r.grupo),materials=aggregate(rows,r=>r.material),depos=aggregate(rows,r=>r.deposito);
+  if(multi)donut("Distribuição financeira por depósito",depos,a=>depositoNome(a.chave),a=>a.valor,money);
+  donut("Composição do saldo por grupo",groups,a=>grupoNome(a.chave),a=>a.quantidade,num);
+  chart("Top 10 lojas • valor acumulado",stores,a=>a.chave,a=>a.valor,money);
+  chart("Top 10 materiais • valor acumulado",materials,a=>a.material+" · "+a.descricao,a=>a.valor,money);
+  columns("Top 10 lojas • estoque em trânsito",stores,a=>a.chave,a=>a.transito,num);
   const counts=new Map();alerts.forEach(a=>counts.set(a.centro,(counts.get(a.centro)||0)+1));
-  chart("Alertas comparativos por loja",[...counts].map(([centro,n])=>({centro,n})),a=>a.centro,a=>a.n,num);
+  columns("Alertas comparativos por loja",[...counts].map(([centro,n])=>({centro,n})),a=>a.centro,a=>a.n,num);
+  if(rows.some(r=>r.deposito==="0050"))chart("0050 • maiores saldos valorizados por loja",aggregate(rows.filter(r=>r.deposito==="0050"),r=>r.centro),a=>a.chave,a=>a.valor,money);
   el("p","Os gráficos respeitam os filtros atuais. Somente 0050 é depósito de perdas; os demais são estoques ou processos distintos. Os saldos não representam perdas ocorridas no período.",dashboard,"font-size:12px;margin-top:14px;opacity:.8;");
  }
  (async()=>{busy=true;refreshManagement();scopeSelect.disabled=true;input.disabled=true;try{catalogo=await rpc("vn_deposito_grupos");await loadHistory();}catch(e){if(active())status.textContent="Não foi possível recuperar a base: "+e.message;}finally{busy=false;scopeSelect.disabled=multi;input.disabled=!scope();refreshManagement();}})();

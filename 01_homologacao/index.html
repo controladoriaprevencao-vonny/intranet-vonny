@@ -11,7 +11,7 @@
     <!-- FontAwesome & Estilos -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="css/style.css">
-    <link rel="stylesheet" href="css/vonny-brand.css?v=20261202-v8-transito-serafim">
+    <link rel="stylesheet" href="css/vonny-brand.css?v=20261202-v10-historico-central-dashboard">
 
     <!-- Biblioteca Oficial do Supabase -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -124,6 +124,11 @@
                     </a>
                 </li>
                 <li>
+                    <a class="nav-item" id="nav-conhecendo-vonny" onclick="loadModule('conhecendo-vonny', event)">
+                        <i class="fa-solid fa-book-open"></i> Conhecendo a Vonný
+                    </a>
+                </li>
+                <li>
                     <a class="nav-item" id="nav-historico" onclick="loadModule('historico', event)">
                         <i class="fa-solid fa-clock-rotate-left"></i> Histórico
                     </a>
@@ -175,7 +180,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="js/env.js"></script>
     <!-- Login exclusivo pelo Supabase Auth; script legado não deve alterar a produção. -->
-    <script src="js/auditoria-deposito.js?v=20261202-v9-guia-historico"></script>
-    <script src="js/main.js?v=20261202-v9-guia-historico"></script>
+    <script src="js/auditoria-deposito.js?v=20261202-v10-historico-central-dashboard"></script>
+    <script src="js/main.js?v=20261202-v10-historico-central-dashboard"></script>
 </body>
 </html>

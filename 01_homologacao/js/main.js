@@ -1592,16 +1592,16 @@ function vnInstalarRolagemSuperior() {
     painel.style.overflowX = 'auto';
     var barra = document.createElement('div');
     barra.id = 'vnRolagemSuperiorLojas';
-    barra.style.cssText = 'box-sizing:border-box;max-width:100%;padding:7px 12px 9px;margin-bottom:7px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-card);';
+    barra.style.cssText = 'box-sizing:border-box;max-width:100%;padding:4px 10px 5px;margin-bottom:6px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-card);';
     var rotulo=document.createElement('label');
     rotulo.htmlFor='vnControleRolagemLojas';
     rotulo.textContent='↔  ROLAGEM HORIZONTAL — arraste para ver mais colunas';
-    rotulo.style.cssText='display:block;font-size:11px;font-weight:700;letter-spacing:.3px;color:var(--text-main,var(--text-color,inherit));margin-bottom:4px;';
+    rotulo.style.cssText='display:block;font-size:11px;font-weight:700;letter-spacing:.3px;color:var(--text-main,var(--text-color,inherit));margin-bottom:2px;';
     var controle=document.createElement('input');
     controle.type='range';controle.id='vnControleRolagemLojas';controle.min='0';controle.max='0';controle.step='1';controle.value='0';
     controle.setAttribute('aria-label','Rolagem horizontal da tabela de unidades');
     var estilo=document.createElement('style');
-    estilo.textContent='#vnControleRolagemLojas{appearance:none;-webkit-appearance:none;display:block;width:100%;height:30px;margin:0;cursor:ew-resize;background:transparent;outline-offset:3px}#vnControleRolagemLojas::-webkit-slider-runnable-track{height:18px;border-radius:10px;background:#70747d;border:1px solid #a3a7af;box-sizing:border-box}#vnControleRolagemLojas::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:var(--vn-thumb-width,60px);height:26px;margin-top:-5px;background:#e83b84;border:2px solid #fff;border-radius:9px;box-sizing:border-box;box-shadow:0 1px 4px #0005}#vnControleRolagemLojas::-moz-range-track{height:16px;border-radius:10px;background:#70747d;border:1px solid #a3a7af}#vnControleRolagemLojas::-moz-range-thumb{width:var(--vn-thumb-width,60px);height:22px;background:#e83b84;border:2px solid #fff;border-radius:9px;box-shadow:0 1px 4px #0005}#vnControleRolagemLojas:focus-visible{outline:2px solid #e83b84;border-radius:5px}';
+    estilo.textContent='#vnControleRolagemLojas{appearance:none;-webkit-appearance:none;display:block;width:100%;height:19px;margin:0;cursor:ew-resize;background:transparent;outline-offset:3px}#vnControleRolagemLojas::-webkit-slider-runnable-track{height:10px;border-radius:10px;background:#70747d;border:1px solid #a3a7af;box-sizing:border-box}#vnControleRolagemLojas::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:var(--vn-thumb-width,60px);height:16px;margin-top:-4px;background:#e83b84;border:2px solid #fff;border-radius:9px;box-sizing:border-box;box-shadow:0 1px 4px #0005}#vnControleRolagemLojas::-moz-range-track{height:10px;border-radius:10px;background:#70747d;border:1px solid #a3a7af}#vnControleRolagemLojas::-moz-range-thumb{width:var(--vn-thumb-width,60px);height:16px;background:#e83b84;border:2px solid #fff;border-radius:9px;box-shadow:0 1px 4px #0005}#vnControleRolagemLojas:focus-visible{outline:2px solid #e83b84;border-radius:5px}';
     barra.append(estilo,rotulo,controle);
     painel.parentNode.insertBefore(barra,painel);
     function ajustar() {

@@ -58,18 +58,19 @@ window.vnAbrirAuditoriaDeposito=function(){
  el("p","Importe o relatório de estoque SAP (.xlsx). A análise considera o saldo disponível, não a perda ocorrida no período. As importações confirmadas são preservadas no Supabase de homologação. A última base é recuperada automaticamente.",head,"font-size:13px;line-height:1.6;");
  const input=el("input",null,head);input.type="file";input.accept=".xlsx";input.style.margin="10px 0";const status=el("p","Nenhum arquivo importado.",head,"font-size:13px;");
  const controls=panel(), cards=el("div",null,root,"display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;"), results=panel();
- let imported=null,filtered=[],currentExport=[],catalogo={},busy=false,showDash=false;
+ let imported=null,filtered=[],currentExport=[],catalogo={},busy=false,showDash=false,showAttention=false,selectedRecord=null,historyItems=[];
  controls.hidden=true;results.hidden=true;
  const historyLabel=el("label","Histórico de importações",head,"display:block;font-size:12px;font-weight:700;margin-top:12px;");const history=el("select",null,historyLabel,"display:block;width:100%;max-width:650px;padding:9px;background:var(--bg-card);color:var(--text-dark);border:1px solid var(--border-color);border-radius:8px;margin-top:5px;");history.disabled=true;
- const dashboardButton=button("Dashboards",head,()=>{showDash=!showDash;dashboardButton.textContent=showDash?"Voltar à tabela":"Dashboards";render();});dashboardButton.disabled=true;
+ const dashboardButton=button("Dashboards",head,()=>{showDash=!showDash;showAttention=false;dashboardButton.textContent=showDash?"Voltar à tabela":"Dashboards";attentionButton.textContent="Painel de atenção";render();});dashboardButton.disabled=true;
+ const attentionButton=button("Painel de atenção",head,()=>{showAttention=!showAttention;showDash=false;attentionButton.textContent=showAttention?"Voltar à tabela":"Painel de atenção";dashboardButton.textContent="Dashboards";render();});attentionButton.disabled=true;
  const dashboard=panel();dashboard.hidden=true;dashboard.className="vn-loss-dashboard";
  const filterGrid=el("div",null,controls,"display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px;");
  function control(label,type){const l=el("label",label,filterGrid,"display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;");const x=el(type,null,l,"padding:8px;border:1px solid var(--border-color);border-radius:6px;background:var(--bg-card);color:var(--text-main);min-width:0;");x.addEventListener(type==="select"?"change":"input",render);return x;}
  const dep=control("Depósito","select"),centro=control("Centro / loja","select"),grupo=control("Grupo de mercadorias","select"),busca=control("Material ou descrição","input");
- const fator=control("Múltiplo da mediana","input");fator.type="number";fator.min="1.1";fator.step="0.1";fator.value="2";
- const minimo=control("Diferença mínima (unidades)","input");minimo.type="number";minimo.min="0";minimo.step="1";minimo.value="5";
+ const fator=control("Múltiplo da mediana","input");fator.type="number";fator.min="1.1";fator.step="0.1";fator.value="2";fator.title="Quantidade da loja dividida pela mediana do mesmo material nas demais lojas com saldo positivo.";
+ const minimo=control("Diferença mínima (unidades)","input");minimo.type="number";minimo.min="0";minimo.step="1";minimo.value="5";minimo.title="Excesso absoluto mínimo de unidades acima da mediana. Ambos os critérios precisam ser atendidos.";
  const mode=control("Exibir","select");[["gaps","Alertas fora do padrão"],["lojas","Ranking de lojas"],["produtos","Ranking de materiais"],["grupos","Ranking de grupos"],["transito","Estoque em trânsito"],["qualidade","Qualidade dos dados"],["base","Base detalhada"]].forEach(([v,t])=>mode.add(new Option(t,v)));
- const rule=el("p","Regra inicial: 3 outras lojas com saldo positivo do mesmo produto; comparação com a mediana dessas lojas. Saldo ausente não é zero. Alertas são indícios para investigação.",controls,"font-size:12px;opacity:.8;margin-top:12px;");
+ const rule=el("p","Exemplo: mediana 4, múltiplo 2x e mínimo 5 → alerta a partir de 9 unidades. Exigimos 3 outras lojas com saldo positivo do material. Saldo ausente não é zero. Alertas são indícios, não prova de erro.",controls,"font-size:12px;opacity:.8;margin-top:12px;");
  const title=el("h3","",results);const tableBox=el("div",null,results,"overflow:auto;max-height:650px;");
  const table=el("table",null,tableBox,"border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap;");
  const footer=el("p","",results,"font-size:12px;opacity:.8;");
@@ -79,8 +80,8 @@ window.vnAbrirAuditoriaDeposito=function(){
  function fill(select,values,preferred){select.replaceChildren(new Option("Todos",""));[...new Set(values)].sort(vnAuditCollator.compare).forEach(v=>select.add(new Option(select===grupo?grupoNome(v):v||"(vazio)",v)));if(values.includes(preferred))select.value=preferred;}
  async function rpc(name,args={}){const r=await obterClienteSupabase().rpc(name,args);if(r.error)throw Error(r.error.message);return r.data;}
  function active(){return root.isConnected&&window.usuarioTemVisaoVonny("auditoria-deposito-perdas");}
- function useData(record){if(!active())return;imported=record.dados;imported.rows=imported.rows.map(r=>({...r,grupo:grupoCodigo(r.grupo)}));fill(dep,imported.rows.map(r=>r.deposito),"0050");fill(centro,imported.rows.map(r=>r.centro));fill(grupo,imported.rows.map(r=>r.grupo));controls.hidden=false;dashboardButton.disabled=false;status.textContent=record.arquivo+" • "+new Date(record.criado_em).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})+" • "+num(imported.rows.length)+" linhas válidas • "+num(imported.issues.length)+" ocorrências • Salvo no Supabase";render();}
- async function loadHistory(id){const items=await rpc("vn_deposito_historico");if(!active())return;history.replaceChildren(new Option("Selecione uma importação",""));for(const a of items)history.add(new Option(new Date(a.criado_em).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})+" — "+a.arquivo+" ("+num(a.linhas)+" linhas)",a.id));history.disabled=!items.length;if(items.length){history.value=id&&items.some(a=>a.id===id)?id:items[0].id;const rec=await rpc("vn_deposito_abrir",{ref:history.value});if(rec)useData(rec);}else status.textContent="Nenhuma importação salva. Importe o primeiro Excel.";}
+ function useData(record){if(!active())return;selectedRecord=record;imported=record.dados;imported.rows=imported.rows.map(r=>({...r,grupo:grupoCodigo(r.grupo)}));fill(dep,imported.rows.map(r=>r.deposito),"0050");fill(centro,imported.rows.map(r=>r.centro));fill(grupo,imported.rows.map(r=>r.grupo));controls.hidden=false;dashboardButton.disabled=false;attentionButton.disabled=false;status.textContent=record.arquivo+" • "+new Date(record.criado_em).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})+" • "+num(imported.rows.length)+" linhas válidas • "+num(imported.issues.length)+" ocorrências • Salvo no Supabase";render();}
+ async function loadHistory(id){const items=await rpc("vn_deposito_historico");if(!active())return;historyItems=items;history.replaceChildren(new Option("Selecione uma importação",""));for(const a of items)history.add(new Option(new Date(a.criado_em).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})+" — "+a.arquivo+" ("+num(a.linhas)+" linhas)",a.id));history.disabled=!items.length;if(items.length){history.value=id&&items.some(a=>a.id===id)?id:items[0].id;const rec=await rpc("vn_deposito_abrir",{ref:history.value});if(rec)useData(rec);}else status.textContent="Nenhuma importação salva. Importe o primeiro Excel.";}
  history.onchange=async()=>{if(!history.value||busy)return;busy=true;history.disabled=true;input.disabled=true;try{const rec=await rpc("vn_deposito_abrir",{ref:history.value});if(!rec)throw Error("Importação não encontrada.");useData(rec);}catch(e){status.textContent=e.message;}finally{busy=false;history.disabled=false;input.disabled=false;}};
  
  let library;
@@ -100,7 +101,7 @@ window.vnAbrirAuditoriaDeposito=function(){
  }catch(e){status.textContent="Importação não confirmada: "+(e.message||"Falha na leitura.")+" • base anterior preservada.";}finally{busy=false;input.value="";input.disabled=false;history.disabled=history.options.length<=1;}};
  function kpi(label,value,detail){const c=panel(cards);el("div",label,c,"font-size:11px;font-weight:700;text-transform:uppercase;opacity:.8");el("div",value,c,"font-weight:800;font-size:23px;color:var(--primary);margin:8px 0;");el("div",detail,c,"font-size:11px;opacity:.75");}
  const ordenacaoPorVisao=new Map();
- function draw(headers,rows){
+ function draw(headers,rows,details){
   const chave=mode.value,ordem=ordenacaoPorVisao.get(chave);
   const ordenadas=ordem&&ordem.col<headers.length?vnAuditSortRows(rows,ordem.col,ordem.direction):rows;
   table.replaceChildren();currentExport=[headers,...ordenadas];
@@ -116,12 +117,15 @@ window.vnAbrirAuditoriaDeposito=function(){
    btn.onclick=()=>{
     const numerica=rows.some(r=>typeof r[col]==="number");
     ordenacaoPorVisao.set(chave,{col,direction:ativo?-ordem.direction:(numerica?-1:1)});
-    draw(headers,rows);
+    draw(headers,rows,details);
     table.querySelectorAll("thead button")[col]?.focus({preventScroll:true});
    };
   });
   const tb=el("tbody",null,table);
-  ordenadas.slice(0,500).forEach(r=>{const tr=el("tr",null,tb);r.forEach((v,i)=>el("td",typeof v==="number"?(/valor|val\.utiliz/i.test(headers[i])?money(v):num(v)):String(v??""),tr,"text-align:center;padding:8px 10px;border-bottom:1px solid var(--border-color);"));});
+  ordenadas.slice(0,500).forEach(r=>{const tr=el("tr",null,tb);r.forEach((v,i)=>{
+    const td=el("td",null,tr,"text-align:center;padding:8px 10px;border-bottom:1px solid var(--border-color);");
+    if(details&&headers[i]==="Lojas distintas"){const b=button(num(v)+" lojas ↗",td,()=>openStores(details.get(r)));b.style.margin="0";b.title="Ver lojas, saldos e valores";}else td.textContent=typeof v==="number"?(/valor|val\.utiliz/i.test(headers[i])?money(v):num(v)):String(v??"");
+  });});
   footer.textContent=num(rows.length)+" registros • "+(ordem?"Ordenado por "+headers[ordem.col]+" ("+(ordem.direction===1?"crescente":"decrescente")+") • ":"")+"exibição limitada a 500; exportação inclui todos os resultados na mesma ordem.";
  }
  function render(){
@@ -132,11 +136,80 @@ window.vnAbrirAuditoriaDeposito=function(){
   const f=Math.max(1.1,Number(fator.value)||2),m=Math.max(0,Number(minimo.value)||0);
   const alerts=gaps(context,f,m).filter(r=>!centro.value||r.centro===centro.value);
   cards.replaceChildren();kpi("Saldo no depósito",num(total.q),"Utilização livre");kpi("Valor acumulado",money(total.v),"Val.utiliz.livre");kpi("Lojas",num(new Set(filtered.map(r=>r.centro)).size),"Centros no filtro");kpi("Materiais",num(new Set(filtered.map(r=>r.material)).size),"Materiais distintos");kpi("Alertas comparativos",num(alerts.length),"Investigar, não concluir erro");kpi("Em trânsito",num(total.t),"Saldo informado pelo SAP");
-  dashboard.hidden=!showDash;results.hidden=showDash; if(showDash)drawDash(filtered,alerts); const v=mode.value;title.textContent=mode.selectedOptions[0].text;
+  dashboard.hidden=!(showDash||showAttention);results.hidden=showDash||showAttention; if(showDash)drawDash(filtered,alerts);if(showAttention)drawAttention(filtered,alerts); const v=mode.value;title.textContent=mode.selectedOptions[0].text;
   if(v==="gaps")draw(["Centro","Material","Descrição","Qtd.","Mediana pares","Excesso","Múltiplo","Outras lojas","Valor (R$)"],alerts.map(a=>[a.centro,a.material,a.descricao,a.quantidade,a.mediana,a.excesso,Number(a.razao.toFixed(2)),a.pares,Number(a.valor.toFixed(2))]));
-  else if(["lojas","produtos","grupos"].includes(v)){const key=v==="lojas"?r=>r.centro:v==="produtos"?r=>r.material:r=>r.grupo;const rows=aggregate(filtered,key).sort((a,b)=>b.valor-a.valor);draw([v==="lojas"?"Centro":v==="produtos"?"Material":"Grupo",...(v==="produtos"?["Descrição"]:[]),"Qtd.","Valor (R$)","Materiais distintos","Lojas distintas"],rows.map(a=>[v==="grupos"?grupoNome(a.chave):a.chave,...(v==="produtos"?[a.descricao]:[]),a.quantidade,Number(a.valor.toFixed(2)),a.produtos.size,a.centros.size]));}
-  else if(v==="qualidade")draw(["Linha","Material","Centro","Ocorrência"],imported.issues.filter(a=>!centro.value||a.centro===centro.value).map(a=>[a.linha,a.material,a.centro,a.motivo]));
+  else if(["lojas","produtos","grupos"].includes(v)){
+   const key=v==="lojas"?r=>r.centro:v==="produtos"?r=>r.material:r=>r.grupo;
+   const ranked=aggregate(filtered,key).sort((a,b)=>b.valor-a.valor), details=new Map(),byKey=new Map();
+   if(v!=="lojas")for(const x of filtered){const k=key(x);if(!byKey.has(k))byKey.set(k,[]);byKey.get(k).push(x);}
+   const rows=ranked.map(a=>{const row=[v==="grupos"?grupoNome(a.chave):a.chave,...(v==="produtos"?[a.descricao]:[]),a.quantidade,Number(a.valor.toFixed(2)),a.produtos.size,...(v==="lojas"?[]:[a.centros.size])];if(v!=="lojas")details.set(row,{title:v==="grupos"?grupoNome(a.chave):a.material+" — "+a.descricao,rows:byKey.get(a.chave)});return row;});
+   draw([v==="lojas"?"Centro":v==="produtos"?"Material":"Grupo",...(v==="produtos"?["Descrição"]:[]),"Qtd.","Valor (R$)","Materiais distintos",...(v==="lojas"?[]:["Lojas distintas"])],rows,details);
+  }
+  else if(v==="qualidade"){title.textContent="Qualidade dos dados — inconsistências do relatório";draw(["Linha","Material","Centro","Ocorrência"],imported.issues.filter(a=>!centro.value||a.centro===centro.value).map(a=>[a.linha,a.material,a.centro,a.motivo]));}
   else{const r=v==="transito"?filtered.filter(r=>r.transito!==0):filtered;draw(fields.map(f=>f[1]),r.map(a=>fields.map(([k])=>k==="grupo"?grupoNome(a[k]):a[k])));}
+ }
+ function openStores(info){
+  if(!info||!active())return;
+  const dlg=el("dialog",null,root,"margin:auto;max-width:min(92vw,780px);max-height:80vh;overflow:auto;padding:22px;border:1px solid var(--border-color);border-radius:14px;background:var(--bg-card);color:var(--text-dark);");
+  const close=button("Fechar",dlg,()=>dlg.close());close.style.float="right";
+  el("h3",info.title,dlg,"color:var(--primary);margin:8px 0 14px;");
+  const stores=aggregate(info.rows,r=>r.centro).sort((a,b)=>b.valor-a.valor);
+  el("p",stores.length+" centros na seleção atual. Valores e saldos da extração selecionada.",dlg,"margin-bottom:12px;font-size:13px;");
+  const t=el("table",null,dlg,"width:100%;border-collapse:collapse;");
+  const h=el("tr",null,el("thead",null,t));["Centro","Quantidade","Valor","Materiais"].forEach(x=>el("th",x,h,"text-align:center;padding:10px;"));
+  const body=el("tbody",null,t);stores.forEach(a=>{const tr=el("tr",null,body);[a.chave,num(a.quantidade),money(a.valor),num(a.produtos.size)].forEach(x=>el("td",x,tr,"text-align:center;padding:10px;border-top:1px solid var(--border-color);"));});
+  dlg.addEventListener("close",()=>dlg.remove(),{once:true});dlg.showModal();
+ }
+ function drawAttention(rows,alerts){
+  dashboard.replaceChildren();
+  el("h3","Painel de atenção • prioridades de auditoria",dashboard,"color:var(--primary);margin-bottom:10px;");
+  el("p","Saldo da extração selecionada. Quantidades e valores elevados não comprovam novas perdas.",dashboard,"font-size:13px;margin-bottom:14px;");
+  const grid=el("div",null,dashboard,"display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:14px;");
+  const pairs=aggregate(rows,r=>JSON.stringify([r.centro,r.material]));
+  function mini(title,items,metric,format){
+   const c=panel(grid);el("h4",title,c,"margin-bottom:10px;");
+   const t=el("table",null,c,"width:100%;border-collapse:collapse;font-size:12px;");
+   const h=el("tr",null,el("thead",null,t));["Centro","Material","Indicador"].forEach(x=>el("th",x,h,"text-align:center;padding:8px;"));
+   const body=el("tbody",null,t);
+   items.slice().filter(x=>metric(x)>0).sort((a,b)=>metric(b)-metric(a)).slice(0,10).forEach(a=>{const tr=el("tr",null,body);const x=el("td",a.centro,tr,"padding:7px;text-align:center;border-top:1px solid var(--border-color);");const desc=el("td",null,tr,"padding:7px;text-align:center;border-top:1px solid var(--border-color);");el("strong",a.material,desc);el("div",a.descricao,desc,"font-size:11px;white-space:normal;");el("td",format(metric(a)),tr,"padding:7px;text-align:center;font-weight:700;color:var(--primary);border-top:1px solid var(--border-color);");});
+   if(!body.childNodes.length)el("p","Sem registros positivos.",c,"font-size:12px;");
+  }
+  mini("Maior saldo por loja e material",pairs,a=>a.quantidade,num);
+  mini("Maior impacto financeiro por loja e material",pairs,a=>a.valor,money);
+  mini("Maiores excessos acima da mediana",alerts,a=>a.excesso,num);
+  const h=panel();dashboard.appendChild(h);
+  el("h4","Histórico de presença e crescimento",h);
+  el("p","Compara até 10 importações, uma por dia de envio (horário de Brasília), até a base selecionada. Datas de envio não são necessariamente datas da extração SAP. Não confundir saldo persistente com perda recorrente.",h,"font-size:12px;margin:8px 0;");
+  const out=el("div",null,h);
+  const b=button("Analisar histórico",h,async()=>{
+   b.disabled=true;out.textContent="Consultando importações...";
+   try{
+    const list=historyItems.filter(i=>new Date(i.criado_em)<=new Date(selectedRecord.criado_em)),days=new Set(), chosen=[];
+    for(const i of list){const day=new Date(i.criado_em).toLocaleDateString("en-CA",{timeZone:"America/Sao_Paulo"});if(days.has(day))continue;days.add(day);chosen.push(i);if(chosen.length===10)break;}
+    if(chosen.length<2){out.textContent="São necessárias importações em pelo menos dois dias diferentes.";return;}
+    const hist=new Map(),snapshotId=selectedRecord.id;
+    const filter={dep:dep.value,centro:centro.value,grupo:grupo.value,term:norm(busca.value)};
+    for(const i of chosen.reverse()){
+     const rec=i.id===snapshotId?selectedRecord:await rpc("vn_deposito_abrir",{ref:i.id});
+     if(!active()||!out.isConnected)return;
+     if(!rec?.dados?.rows)throw Error("Uma importação não pôde ser recuperada.");
+     const source=rec.dados.rows.filter(r=>(!filter.dep||r.deposito===filter.dep)&&(!filter.centro||r.centro===filter.centro)&&(!filter.grupo||grupoCodigo(r.grupo)===filter.grupo)&&(!filter.term||norm(r.material+" "+r.descricao).includes(filter.term)));
+     for(const a of aggregate(source,r=>JSON.stringify([r.centro,r.material]))){
+      if(!hist.has(a.chave))hist.set(a.chave,{centro:a.centro,material:a.material,descricao:a.descricao,observacoes:[],presencas:0});
+      const item=hist.get(a.chave);item.observacoes.push({id:i.id,q:a.quantidade,v:a.valor});if(a.quantidade>0)item.presencas++;
+     }
+    }
+    if(!out.isConnected)return;
+    out.replaceChildren();
+    el("p",chosen.length+" dias de importação analisados. Ausência de registro não é tratada como zero. Crescimento líquido calculado somente quando o par aparece nas duas bases extremas.",out,"font-size:12px;margin:10px 0;");
+    const first=chosen[0].id,last=chosen[chosen.length-1].id;
+    const items=[...hist.values()].map(a=>{const inicio=a.observacoes.find(x=>x.id===first),fim=a.observacoes.find(x=>x.id===last);return {...a,delta:inicio&&fim?fim.q-inicio.q:null,deltaV:inicio&&fim?fim.v-inicio.v:null,atual:fim?.q??null};}).filter(a=>a.presencas>=2||a.delta>0||a.deltaV>0).sort((a,b)=>b.presencas-a.presencas||(b.deltaV??0)-(a.deltaV??0));
+    const wrap=el("div",null,out,"overflow:auto;max-height:480px;");const t=el("table",null,wrap,"width:100%;border-collapse:collapse;font-size:12px;");const hr=el("tr",null,el("thead",null,t));
+    ["Centro","Material","Descrição","Dias com saldo positivo","Saldo final","Variação qtd.","Variação valor"].forEach(x=>el("th",x,hr,"text-align:center;padding:8px;"));
+    const tb=el("tbody",null,t);items.slice(0,200).forEach(a=>{const tr=el("tr",null,tb);[a.centro,a.material,a.descricao,a.presencas+" / "+chosen.length,a.atual===null?"—":num(a.atual),a.delta===null?"—":num(a.delta),a.deltaV===null?"—":money(a.deltaV)].forEach(x=>el("td",String(x),tr,"text-align:center;padding:8px;border-top:1px solid var(--border-color);"));});
+    el("p",items.length+" pares loja/material identificados • até 200 exibidos. Não soma os saldos de dias diferentes.",out,"font-size:12px;margin-top:10px;");
+   }catch(e){if(out.isConnected)out.textContent="Não foi possível analisar: "+e.message;}finally{b.disabled=false;}
+  });
  }
  function drawDash(rows,alerts){
   dashboard.replaceChildren();el("h3","Dashboards • base selecionada",dashboard,"margin:0 0 12px;color:var(--primary);");

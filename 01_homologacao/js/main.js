@@ -733,11 +733,10 @@ window.salvarPontosSalvamentoVonny = function(lista) {
     localStorage.setItem(window._VN_PONTOS_KEY, JSON.stringify(lista));
 };
 
-window.exportarBackupVonny = function() {
+window.exportarBackupVonny = async function() {
     try {
-        var lojasAtuais = typeof window.obterLojasControladoriaVonny === 'function'
-            ? window.obterLojasControladoriaVonny()
-            : JSON.parse(localStorage.getItem(window._VN_LOJAS_CUSTOM_KEY) || '[]');
+        var dbBackup=await obterClienteSupabase().rpc('vn_lojas_estado');if(dbBackup.error)throw dbBackup.error;
+        var lojasAtuais=dbBackup.data.inicializado?dbBackup.data.lojas.map(l=>({...l,gerenteProduto:l.gerente_produto})):JSON.parse(localStorage.getItem(window._VN_LOJAS_CUSTOM_KEY)||'[]');
         var pontosAtuais = window.obterPontosSalvamentoVonny();
         var historicoAtual = JSON.parse(localStorage.getItem(window._VN_HISTORICO_KEY) || '[]');
 var usuariosAtuais = []; // Perfis e senhas não fazem parte do backup local.
@@ -846,6 +845,7 @@ window.importarBackupVonny = function(event) {
 };
 
 window.fixarPontoSalvamentoVonny = function() {
+    alert('Pontos manuais temporariamente bloqueados na homologação até a integração do backup central. O backup automático do servidor continua ativo.');return;
     var lojasAtuais = typeof window.obterLojasControladoriaVonny === 'function'
         ? window.obterLojasControladoriaVonny()
         : JSON.parse(localStorage.getItem(window._VN_LOJAS_CUSTOM_KEY) || '[]');
@@ -1623,7 +1623,7 @@ window.initControladoriaLojasVonny = async function() {
     var $ = function(id) { return document.getElementById(id); };
     var STORAGE_LOJAS = window._VN_LOJAS_CUSTOM_KEY || 'homologacao:vonny_controladoria_lojas_v7';
 
-    var estadoCentral=null, gravando=false;
+    var estadoCentral=null, gravando=false, consultando=false, revisaoModal=null;
     var tabelaInicial=document.getElementById('tabelaLojasVonny');
     var aviso=document.createElement('div');
     aviso.style.cssText='padding:12px 14px;margin:10px 0;border:1px solid var(--border-color);border-radius:9px;color:var(--text-main);background:var(--bg-card);font-weight:600;';
@@ -1632,9 +1632,9 @@ window.initControladoriaLojasVonny = async function() {
     function informar(t){textoAviso.textContent=t;}
     function converter(l){return Object.assign({},l,{gerenteProduto:l.gerente_produto??l.gerenteProduto??''});}
     function listaServidor(){return estadoCentral?estadoCentral.lojas.map(converter):[];}
-    async function consultar(){var r=await obterClienteSupabase().rpc('vn_lojas_estado');if(r.error)throw r.error;estadoCentral=r.data;return estadoCentral;}
+    async function consultar(){if(consultando)throw Error('Consulta em andamento.');consultando=true;try{var r=await obterClienteSupabase().rpc('vn_lojas_estado');if(r.error)throw r.error;estadoCentral=r.data;return estadoCentral;}finally{consultando=false;}}
     async function salvarLojas(lista,inicializar){
-        if(gravando||!estadoCentral)throw Error('Aguarde a conexão com o banco.');
+        if(gravando||consultando||!estadoCentral)throw Error('Aguarde a conexão com o banco.');
         gravando=true;informar('Salvando no Supabase...');
         try{
             var dados=lista.map(function(l){return {uid:l.uid,codigo:l.codigo,numero:l.numero,nome:l.nome,status:l.status,regional:l.regional,gerente:l.gerente,gerente_produto:l.gerenteProduto??l.gerente_produto,inauguracao:l.inauguracao,reinauguracao:l.reinauguracao,encerramento:l.encerramento,estado:l.estado,estado2:l.estado2,cep:l.cep,regiao:l.regiao,referencia:l.referencia,loja:l.loja};});
@@ -1909,6 +1909,7 @@ window.initControladoriaLojasVonny = async function() {
     }
 
     W.abrirModalIncluirLojaVonny = function() {
+        if(!estadoCentral?.inicializado||gravando||consultando){alert('Inicialize a base e aguarde a conexão.');return;}revisaoModal=estadoCentral.revisao;
         var overlay = $('vnModalNovaLojaOverlay');
         var titulo = $('vnModalLojaTitulo');
         if (titulo) titulo.innerHTML = '<i class="fa-solid fa-plus"></i> Incluir Nova Unidade';
@@ -1937,6 +1938,7 @@ window.initControladoriaLojasVonny = async function() {
 
     W.salvarNovaLojaVonny = async function(e) {
         if (e) e.preventDefault();
+        if(!estadoCentral?.inicializado||revisaoModal!==estadoCentral.revisao){alert('A base foi atualizada. Feche e reabra o formulário antes de salvar.');return;}
         var uidEdicao = ($('vnNovaLojaUid') || { value: '' }).value.trim();
         var codigo = ($('vnNovaLojaCod') || { value: '' }).value.trim().toUpperCase();
         var numero = ($('vnNovaLojaNum') || { value: '' }).value.trim();
@@ -2014,6 +2016,7 @@ window.initControladoriaLojasVonny = async function() {
     };
 
     W.abrirModalEditarLoja = function(uid) {
+        if(!estadoCentral?.inicializado||gravando||consultando)return;revisaoModal=estadoCentral.revisao;
         var lojas = obterLojas();
         var alvo = lojas.find(function(l) { return l.uid === uid; });
         if (!alvo) return;
@@ -2254,7 +2257,7 @@ window.initControladoriaLojasVonny = async function() {
     });
 
     W.filtrarLojasVonny();
-    var timer=setInterval(async function(){if(!tabelaInicial.isConnected){clearInterval(timer);return;}if(gravando||!estadoCentral?.inicializado||!window.usuarioTemVisaoVonny('controladoria')&&!window.usuarioTemVisaoVonny('administrativo'))return;try{var rev=estadoCentral.revisao;await consultar();if(estadoCentral.revisao!==rev){renderizarTabelaLojas(obterLojas());W.filtrarLojasVonny();informar('Dados do Supabase • revisão '+estadoCentral.revisao);}}catch(e){informar('Conexão indisponível. Atualize antes de alterar.');}},60000);
+    var timer=setInterval(async function(){if(!tabelaInicial.isConnected){clearInterval(timer);return;}if(gravando||consultando||!estadoCentral?.inicializado||$('vnModalNovaLojaOverlay')?.style.display==='flex'||!window.usuarioTemVisaoVonny('controladoria')&&!window.usuarioTemVisaoVonny('administrativo'))return;try{await consultar();if(tabelaInicial.isConnected){renderizarTabelaLojas(obterLojas());W.filtrarLojasVonny();informar('Dados do Supabase • revisão '+estadoCentral.revisao);}}catch(e){informar('Conexão indisponível. Atualize antes de alterar.');}},60000);
 };
 
 /* #endregion */
@@ -2284,4 +2287,4 @@ function vnBackupAutomaticoLojasLocal() {
         if(document.getElementById('vnPontosSalvamentoCorpo') && typeof window.renderizarPontosSalvamentoVonny==='function')window.renderizarPontosSalvamentoVonny();
     } catch(e){console.warn('Backup automático local indisponível; confira o espaço do navegador e exporte um backup manual.');}
 }
-window.setInterval(vnBackupAutomaticoLojasLocal,60000);
+// O backup do banco é a referência após a centralização; pontos locais antigos preservados.

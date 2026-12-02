@@ -16,39 +16,4 @@
     Selecione a ferramenta ou painel que deseja acessar neste departamento:
 </p>
 
-<!-- Grid de Cards de Acesso -->
-<div class="grid-cards">
-    
-    <!-- CARD 1: AGENDA -->
-    <div class="card" style="cursor: pointer;" data-vn-visao="controladoria-agenda" onclick="loadModule('controladoria-agenda', event)">
-        <div>
-            <div class="card-header">
-                <span class="card-title">Agenda Controladoria - Prevenção</span>
-                <span class="card-badge">Cronograma</span>
-            </div>
-            <p class="card-desc">Acompanhe a agenda unificada de inventários, visitas e ações preventivas nas unidades.</p>
-        </div>
-        <div style="margin-top: 16px;">
-            <button type="button" class="btn-action">
-                <i class="fa-solid fa-calendar-check"></i> Abrir Agenda
-            </button>
-        </div>
-    </div>
-
-    <!-- CARD 2: PAINEL GERAL DE UNIDADES -->
-    <div class="card" style="cursor: pointer;" data-vn-visao="controladoria-unidades" onclick="loadModule('controladoria-unidades', event)">
-        <div>
-            <div class="card-header">
-                <span class="card-title">Painel Geral de Unidades &amp; Redes</span>
-                <span class="card-badge" id="vnTotalUnidadesCard" aria-live="polite">Consultando…</span>
-            </div>
-            <p class="card-desc">Visualize o painel completo com o status, dados oficiais, filtros dinâmicos e histórico das lojas.</p>
-        </div>
-        <div style="margin-top: 16px;">
-            <button type="button" class="btn-action">
-                <i class="fa-solid fa-building-user"></i> Abrir Painel de Unidades
-            </button>
-        </div>
-    </div>
-
-</div>
+<div class="vn-module-card-panel"><div class="vn-audit-grid"><button type="button" class="vn-audit-card" data-vn-visao="controladoria-agenda" onclick="loadModule('controladoria-agenda', event)"><span class="vn-audit-icon"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i></span><span class="vn-audit-copy"><strong>Agenda Controladoria - Prevenção</strong><small>Acompanhe inventários, visitas e ações preventivas nas unidades.</small></span><i class="fa-solid fa-chevron-right vn-audit-arrow" aria-hidden="true"></i></button><button type="button" class="vn-audit-card" data-vn-visao="controladoria-unidades" onclick="loadModule('controladoria-unidades', event)"><span class="vn-audit-icon"><i class="fa-solid fa-building-user" aria-hidden="true"></i></span><span class="vn-audit-copy"><strong>Painel Geral de Unidades &amp; Redes</strong><small>Visualize status, dados oficiais, filtros e histórico das lojas.</small><span class="vn-card-count" id="vnTotalUnidadesCard" aria-live="polite">Consultando…</span></span><i class="fa-solid fa-chevron-right vn-audit-arrow" aria-hidden="true"></i></button></div></div>

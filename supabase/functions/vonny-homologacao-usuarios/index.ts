@@ -48,7 +48,7 @@ async function enviarBoasVindas(db: ReturnType<typeof createClient>, alvo: any, 
     return "solicitado";
   } catch { return "falhou"; }
 }
-const views = ["inicio","controladoria","recebimento","financeiro","historico","administrativo"];
+const views = ["inicio","controladoria","controladoria-agenda","controladoria-unidades","recebimento","recebimento-mercadorias","recebimento-avarias","auditoria-lojas","auditoria-usuarios","auditoria-deposito-perdas","auditoria-depositos-multiplos","historico","administrativo","conhecendo-vonny"];
 const strong = (s: unknown): s is string => typeof s === "string" &&
   s.length >= 12 && new TextEncoder().encode(s).length <= 72 &&
   /[A-Z]/.test(s) && /[a-z]/.test(s) && /[0-9]/.test(s) && /[^A-Za-z0-9]/.test(s);

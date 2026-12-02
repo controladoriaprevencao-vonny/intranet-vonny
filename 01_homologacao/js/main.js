@@ -54,7 +54,12 @@ window._VN_USUARIOS_KEY = 'homologacao:vonny_intranet_usuarios_v1';
 window._VN_SESSAO_KEY = 'homologacao:vonny_intranet_sessao_v1';
 
 window._VN_TODAS_VISOES = ['inicio', 'controladoria', 'recebimento', 'auditoria', 'historico', 'administrativo','conhecendo-vonny'];
-const vnGruposVisoes={controladoria:['controladoria-agenda','controladoria-unidades'],recebimento:['recebimento-mercadorias','recebimento-avarias'],auditoria:['auditoria-lojas','auditoria-usuarios','auditoria-deposito-perdas','auditoria-depositos-multiplos']};
+// Catálogo único de visões da interface. Novas rotas protegidas devem ser registradas aqui e validadas no banco e na função de cadastro.
+const VN_CATALOGO_VISOES=[["Geral","inicio","Início e Boas-Vindas"],["Geral","historico","Histórico de acessos"],["Controladoria","controladoria-agenda","Agenda Controladoria - Prevenção"],["Controladoria","controladoria-unidades","Painel Geral de Unidades & Redes"],["Recebimento","recebimento-mercadorias","Recebimento de mercadorias"],["Recebimento","recebimento-avarias","Avarias / Vencimentos / Furtos"],["Auditoria","auditoria-deposito-perdas","Auditoria de Depósito Individual"],["Auditoria","auditoria-depositos-multiplos","Auditoria de Múltiplos Depósitos"],["Auditoria","auditoria-lojas","Alterações e exclusões de unidades"],["Auditoria","auditoria-usuarios","Usuários excluídos"],["Conhecendo a Vonný","conhecendo-vonny","Informações dos depósitos"],["Administrativo","administrativo","Gestão de usuários e backup — acesso completo"]];
+const VN_VISOES_CHAVES=new Set(VN_CATALOGO_VISOES.map(x=>x[1]));
+const VN_VISOES_LABELS=Object.fromEntries(VN_CATALOGO_VISOES.map(x=>[x[1],x[2]]));
+const vnGruposVisoes=Object.fromEntries([['controladoria','Controladoria'],['recebimento','Recebimento'],['auditoria','Auditoria']].map(([k,n])=>[k,VN_CATALOGO_VISOES.filter(x=>x[0]===n).map(x=>x[1])]));
+
 function vnExpandirVisoes(visoes){var v=new Set(visoes||[]);['controladoria','recebimento'].forEach(g=>{if(v.has(g))vnGruposVisoes[g].forEach(k=>v.add(k));});return v;}
 window._VN_MASCARA_SENHA_ATIVA = '••••••••';
 window._VN_SENHA_EDITADA_NO_FORM = false;
@@ -69,7 +74,7 @@ window._VN_ROTULOS_VISAO = {
     'recebimento-mercadorias':'Recebimento · Mercadorias', 'recebimento-avarias':'Recebimento · Avarias',
     'auditoria-deposito-perdas':'Auditoria · Depósito Individual', 'auditoria-depositos-multiplos':'Auditoria · Múltiplos Depósitos', 'auditoria-lojas':'Auditoria · Unidades', 'auditoria-usuarios':'Auditoria · Usuários excluídos',
     'historico': 'Histórico',
-    'administrativo': 'Administrativo'
+    'administrativo': 'Administrativo', 'conhecendo-vonny':'Conhecendo a Vonný'
 };
 
 
@@ -195,11 +200,10 @@ window.usuarioTemVisaoVonny = function(chave) {
     if(window.precisaTrocarSenhaVonny())return false;
     var conta=window.obterContaLogadaVonny();
     if(!conta||String(conta.status||'').toUpperCase()!=='ATIVO')return false;
-    if(chave==='conhecendo-vonny')return true; // guia operacional disponível a usuários ativos
     var v=vnExpandirVisoes(conta.visoes);
     if(chave==='auditoria-administracao')return v.has('auditoria-lojas')||v.has('auditoria-usuarios');
     if(vnGruposVisoes[chave])return vnGruposVisoes[chave].some(k=>v.has(k));
-    return ['inicio','historico','administrativo','controladoria-agenda','controladoria-unidades','recebimento-mercadorias','recebimento-avarias','auditoria-lojas','auditoria-usuarios','auditoria-deposito-perdas','auditoria-depositos-multiplos'].includes(chave)&&v.has(chave);
+    return VN_VISOES_CHAVES.has(chave)&&v.has(chave);
 };
 
 window.obterPrimeiraVisaoLiberadaVonny = function() {
@@ -426,6 +430,17 @@ var vnCadastroVisoesAntes=null;
 var vnEdicaoUsuarioEmAndamento=false;
 function vnCadastroOcupado(){return vnCadastroEmAndamento||vnEdicaoUsuarioEmAndamento;}
 function vnChecksCadastro(){return Array.from(document.querySelectorAll('#vnFormUsuario .vn-chk-visao'));}
+function vnMontarVisoesCadastro(){
+ const box=document.getElementById('vnCadastroCatalogo');if(!box)return;
+ box.replaceChildren();
+ for(const g of vnCatalogoVisoes()){
+  const f=document.createElement('fieldset');f.style.cssText='min-width:0;border:1px solid var(--border-color);border-radius:8px;padding:10px;';
+  const l=document.createElement('legend');l.textContent=g.nome;l.style.cssText='font-weight:700;color:var(--primary);padding:0 5px;';f.appendChild(l);
+  for(const k of g.keys){const label=document.createElement('label');label.className='vn-visao-check';label.style.cssText='display:flex;gap:6px;margin:6px 0;white-space:normal;';const c=document.createElement('input');c.type='checkbox';c.className='vn-chk-visao';c.value=k;c.checked=k==='inicio';c.onchange=vnAtualizarResumoCadastro;label.append(c,document.createTextNode(VN_VISOES_LABELS[k]));f.appendChild(label);}
+  box.appendChild(f);
+ }
+ vnAtualizarResumoCadastro();
+}
 function vnAtualizarResumoCadastro(){
     const checks=vnChecksCadastro(), n=checks.filter(c=>c.checked).length;
     const resumo=document.getElementById('vnCadastroVisoesResumo'), contagem=document.getElementById('vnCadastroVisoesContagem');
@@ -652,8 +667,7 @@ window.restaurarUsuarioVonny = function(id) {
 };
 
 function vnCatalogoVisoes(){
-    const grupos=[['Geral',['inicio','historico']],['Controladoria',vnGruposVisoes.controladoria],['Recebimento',vnGruposVisoes.recebimento],['Auditoria',vnGruposVisoes.auditoria],['Administrativo',['administrativo']]];
-    return grupos.map(([nome,keys])=>({nome,keys}));
+    return [...new Set(VN_CATALOGO_VISOES.map(x=>x[0]))].map(nome=>({nome,keys:VN_CATALOGO_VISOES.filter(x=>x[0]===nome).map(x=>x[1])}));
 }
 function vnContarVisoes(visoes){
     const exp=vnExpandirVisoes(visoes);
@@ -685,7 +699,7 @@ window.abrirVisoesUsuarioVonny=async function(id){
         const ferramentas=el('div',null,dlg,'display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;');
         const grid=el('div',null,dlg,'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px;');
         const checks=[],groups=[];
-        const labels={'inicio':'Início e Boas-Vindas','historico':'Histórico de acessos','controladoria-agenda':'Agenda','controladoria-unidades':'Painel Geral de Unidades & Redes','recebimento-mercadorias':'Recebimento de mercadorias','recebimento-avarias':'Avarias / Vencimentos / Furtos','auditoria-deposito-perdas':'Auditoria de Depósito Individual','auditoria-depositos-multiplos':'Auditoria de Múltiplos Depósitos','auditoria-lojas':'Alterações e exclusões de unidades','auditoria-usuarios':'Usuários excluídos','administrativo':'Gestão de usuários e backup — acesso completo'};
+        const labels=VN_VISOES_LABELS;
         let saving=false,save;
         const atual=()=>new Set(checks.filter(c=>c.checked).map(c=>c.value));
         const initial=new Set(vnCatalogoVisoes().flatMap(g=>g.keys).filter(k=>exp.has(k)));
@@ -1266,6 +1280,7 @@ function buscarHtmlComFallback(caminhos, idx) {
     });
 }
 
+let vnModuloAtual=null,vnRotaGeracao=0;
 function loadModule(moduleName, event) {
     if (event) event.preventDefault();
 
@@ -1295,6 +1310,7 @@ function loadModule(moduleName, event) {
         return;
     }
 
+    vnModuloAtual=moduleName;const rota=++vnRotaGeracao;
     document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
     const navKey = moduleName==='auditoria-administracao'?'auditoria':(Object.keys(vnGruposVisoes).find(g=>vnGruposVisoes[g].includes(moduleName)) || moduleName);
     const activeNav = document.getElementById('nav-' + navKey);
@@ -1441,7 +1457,7 @@ function loadModule(moduleName, event) {
 
     buscarHtmlComFallback(caminhos)
         .then(html => {
-            if(!window.usuarioTemVisaoVonny(moduleName))return;
+            if(rota!==vnRotaGeracao||!window.usuarioTemVisaoVonny(moduleName))return;
             document.getElementById('app-container').innerHTML = html;
             document.querySelectorAll('#app-container [data-vn-visao]').forEach(el=>{if(!window.usuarioTemVisaoVonny(el.dataset.vnVisao))el.remove();});
             
@@ -1460,6 +1476,7 @@ function loadModule(moduleName, event) {
             }
 
             if (moduleName === 'administrativo') {
+                vnMontarVisoesCadastro();
                 if (typeof window.renderizarPontosSalvamentoVonny === 'function') {
                     window.renderizarPontosSalvamentoVonny();
                 }
@@ -1470,6 +1487,7 @@ function loadModule(moduleName, event) {
             window.registrarHistoricoVonny('ACESSO', 'Acessou o módulo: ' + (titles[moduleName] || titles[navKey] || moduleName), moduleName.toUpperCase());
         })
         .catch(() => {
+            if(rota!==vnRotaGeracao)return;
             document.getElementById('app-container').innerHTML = `
                 <div class="section-title"><i class="fa-solid fa-triangle-exclamation"></i> Módulo em Desenvolvimento</div>
                 <p style="opacity: 0.8; font-size: 14px;">O conteúdo para este departamento está sendo estruturado.</p>
@@ -1547,6 +1565,30 @@ function vnAplicarTema(theme){
 }
 function toggleTheme(){var t=document.documentElement.getAttribute('data-theme');vnAplicarTema(t==='dark'?'light':t==='light'?'vonny':'dark');}
 try{vnAplicarTema(localStorage.getItem('homologacao:vn_tema_visual')||'dark');}catch(e){vnAplicarTema('dark');}
+
+// Revalidação de permissões na sessão aberta; sem conceder novas visões por conta própria.
+let vnAtualizandoPermissoes=false;
+async function vnAtualizarPermissoesSessao(){
+ if(vnAtualizandoPermissoes||!vnConta||window.precisaTrocarSenhaVonny()||document.hidden)return;
+ const id=vnConta.id;vnAtualizandoPermissoes=true;
+ try{
+  const r=await obterClienteSupabase().from('intranet_perfis').select(vnCamposPerfil).eq('id',id).maybeSingle();
+  if(r.error)throw r.error;if(vnConta?.id!==id)return;
+  if(!r.data||r.data.status!=='ATIVO'){await window.sairLoginVonny();return;}
+  const antes=JSON.stringify(vnConta.visoes||[]),depois=JSON.stringify(r.data.visoes||[]);
+  vnConta=r.data;window.atualizarInterfaceSessaoVonny();
+  if(antes!==depois){
+   if(!window.usuarioTemVisaoVonny('administrativo'))document.getElementById('vnDialogVisoesUsuario')?.remove();
+   if(vnModuloAtual&&!window.usuarioTemVisaoVonny(vnModuloAtual)){const k=window.obterPrimeiraVisaoLiberadaVonny();if(k)loadModule(k);else document.getElementById('app-container').replaceChildren();}
+   else if(['controladoria','recebimento','auditoria','auditoria-administracao'].includes(vnModuloAtual))loadModule(vnModuloAtual);
+  }
+  if(vnModuloAtual==='administrativo'&&window.usuarioTemVisaoVonny('administrativo')&&!vnCadastroOcupado()&&!document.querySelector('dialog[open]')&&document.getElementById('vnUsuariosCorpo'))await window.renderizarUsuariosVonny();
+ }catch(e){console.warn('Revalidação de permissões indisponível:',e.message);}
+ finally{vnAtualizandoPermissoes=false;}
+}
+window.addEventListener('focus',()=>void vnAtualizarPermissoesSessao());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void vnAtualizarPermissoesSessao();});
+setInterval(()=>void vnAtualizarPermissoesSessao(),30000);
 
 async function vnInicializar() {
     // O link recebido por e-mail contém um token de uso único no fragmento.

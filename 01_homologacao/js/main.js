@@ -1290,12 +1290,21 @@ async function vnAbrirAuditoria(chave){
     app.replaceChildren(box);
     function el(tag,t,parent){var n=document.createElement(tag);n.textContent=t;parent.appendChild(n);return n;}
     el('h2',titles[chave]||'Auditoria',box);
-    if(chave==='auditoria'){
-        ['auditoria-deposito-perdas','auditoria-administracao'].filter(k=>window.usuarioTemVisaoVonny(k)).forEach(k=>{var b=el('button',k==='auditoria-administracao'?'Administração':titles[k],box);b.type='button';b.className='btn-action';b.style.margin='8px';b.onclick=()=>loadModule(k);});return;
-    }
-    if(chave==='auditoria-administracao'){
-        var back=el('button','Voltar para Auditoria',box);back.className='btn-voltar';back.onclick=()=>loadModule('auditoria');
-        ['auditoria-lojas','auditoria-usuarios'].filter(k=>window.usuarioTemVisaoVonny(k)).forEach(k=>{var b=el('button',titles[k],box);b.type='button';b.className='btn-action';b.style.margin='8px';b.onclick=()=>loadModule(k);});return;
+    if(chave==='auditoria'||chave==='auditoria-administracao'){
+        const meta={
+            'auditoria-deposito-perdas':['Auditoria de Depósitos de Perdas','Importe relatórios SAP, compare lojas e investigue desvios.','fa-chart-column'],
+            'auditoria-administracao':['Administração','Consulte os históricos de unidades e usuários excluídos.','fa-shield-halved'],
+            'auditoria-lojas':['Auditoria de unidades','Acompanhe inclusões, alterações e exclusões de lojas.','fa-store'],
+            'auditoria-usuarios':['Auditoria de usuários excluídos','Consulte os registros de contas removidas.','fa-user-clock']
+        };
+        if(chave==='auditoria-administracao'){var back=el('button','Voltar para Auditoria',box);back.type='button';back.className='vn-brand-btn';back.style.marginTop='12px';back.onclick=()=>loadModule('auditoria');}
+        var grid=el('div','',box);grid.className='vn-audit-grid';
+        (chave==='auditoria'?['auditoria-deposito-perdas','auditoria-administracao']:['auditoria-lojas','auditoria-usuarios']).filter(k=>window.usuarioTemVisaoVonny(k)).forEach(k=>{
+            var card=el('button','',grid);card.type='button';card.className='vn-audit-card';card.onclick=()=>loadModule(k);
+            var ico=el('span','',card);ico.className='vn-audit-icon';var i=el('i','',ico);i.className='fa-solid '+meta[k][2];i.setAttribute('aria-hidden','true');
+            var copy=el('span','',card);copy.className='vn-audit-copy';el('strong',meta[k][0],copy);el('small',meta[k][1],copy);
+            var arrow=el('i','',card);arrow.className='fa-solid fa-chevron-right vn-audit-arrow';arrow.setAttribute('aria-hidden','true');
+        });return;
     }
     var voltar=el('button','Voltar para Auditoria',box);voltar.className='btn-voltar';voltar.onclick=()=>loadModule('auditoria-administracao');
     var status=el('p','Consultando registros do Supabase...',box);
@@ -1334,21 +1343,14 @@ function voltarMenuControladoria() {
     loadModule('controladoria');
 }
 
-function toggleTheme() {
-    const html = document.documentElement;
-    const themeIcon = document.getElementById('themeIcon');
-    const themeText = document.getElementById('themeText');
-
-    if (html.getAttribute('data-theme') === 'dark') {
-        html.setAttribute('data-theme', 'light');
-        if (themeIcon) themeIcon.className = 'fa-solid fa-moon';
-        if (themeText) themeText.innerText = 'Modo Escuro';
-    } else {
-        html.setAttribute('data-theme', 'dark');
-        if (themeIcon) themeIcon.className = 'fa-solid fa-sun';
-        if (themeText) themeText.innerText = 'Modo Claro';
-    }
+function vnAplicarTema(theme){
+    if(!['dark','light','vonny'].includes(theme))theme='dark';
+    document.documentElement.setAttribute('data-theme',theme);
+    var select=document.getElementById('vnThemeSelect');if(select)select.value=theme;
+    try{localStorage.setItem('homologacao:vn_tema_visual',theme);}catch(e){}
 }
+function toggleTheme(){var t=document.documentElement.getAttribute('data-theme');vnAplicarTema(t==='dark'?'light':t==='light'?'vonny':'dark');}
+try{vnAplicarTema(localStorage.getItem('homologacao:vn_tema_visual')||'dark');}catch(e){vnAplicarTema('dark');}
 
 async function vnInicializar() {
     // O link recebido por e-mail contém um token de uso único no fragmento.

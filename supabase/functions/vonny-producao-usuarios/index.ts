@@ -16,7 +16,7 @@ function reply(status: number, message: string, extra: Record<string, unknown> =
   });
 }
 // Reutiliza o endpoint de boas-vindas configurado na intranet original.
-const webhookBoasVindas = "https://script.google.com/macros/s/AKfycbzbIg4TV9SOqgJm_6so5SkR-pYOZhOH8hG7bUv9WTYSM-a3TY990kXoqMds30A-woUm/exec";
+const webhookBoasVindas = "https://script.google.com/macros/s/AKfycbyn6H4r_WOwUKGch9WwpESbEOflyZuBcM8CfFRjiptDkQcebOLY9JCECTzsHDaN3xUN/exec";
 const site = "https://controladoriaprevencao-vonny.github.io/intranet-vonny/";
 async function enviarBoasVindas(db: ReturnType<typeof createClient>, alvo: any, reset = false): Promise<string> {
   if (alvo.status !== "ATIVO") return "inativo";
@@ -103,10 +103,24 @@ Deno.serve(async (req) => {
       return reply(200, "Senha alterada.");
     }
 
-    if (!["criar_usuario","reenviar_email","resetar_senha"].includes(body.acao)) return reply(400, "Ação inválida.");
+    if (!["criar_usuario","reenviar_email","resetar_senha","excluir_usuario"].includes(body.acao)) return reply(400, "Ação inválida.");
     if (user.app_metadata?.vn_troca_obrigatoria === true ||
         !Array.isArray(perfil.visoes) || !perfil.visoes.includes("administrativo")) {
       return reply(403, "Somente administradores ativos podem cadastrar usuários.");
+    }
+    if (body.acao === "excluir_usuario") {
+      if (typeof body.id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.id) || body.id === user.id) return reply(400, "Usuário inválido ou conta própria.");
+      const { data: alvo, error: alvoError } = await db.from("intranet_perfis").select("id,email").eq("id", body.id).maybeSingle();
+      if (alvoError || !alvo) return reply(404, "Perfil não encontrado.");
+      const conta = await db.auth.admin.getUserById(alvo.id);
+      if (conta.error || conta.data.user?.email?.toLowerCase() !== alvo.email.toLowerCase()) return reply(409, "Conta e perfil não correspondem.");
+      const prep = await db.rpc("vn_preparar_exclusao_usuario", { alvo: alvo.id, autor: user.id });
+      if (prep.error || prep.data !== true) return reply(403, "Não foi possível preparar a exclusão. Administrador Master protegido.");
+      const result = await db.auth.admin.deleteUser(alvo.id, false);
+      if (result.error) return reply(502, "Conta desativada e histórico preservado, mas Auth não confirmou a exclusão. Tente excluir novamente.");
+      const hist = await db.from("intranet_usuarios_excluidos").select("excluido_em").eq("id", alvo.id).maybeSingle();
+      if (hist.error || !hist.data?.excluido_em) return reply(503, "Auth concluiu a exclusão, mas o histórico precisa ser conferido.");
+      return reply(200, "Usuário excluído e arquivado. E-mail liberado para novo cadastro.");
     }
     if (body.acao === "reenviar_email" || body.acao === "resetar_senha") {
       if (typeof body.id !== "string" || !/^[0-9a-f-]{36}$/i.test(body.id)) return reply(400, "Usuário inválido.");

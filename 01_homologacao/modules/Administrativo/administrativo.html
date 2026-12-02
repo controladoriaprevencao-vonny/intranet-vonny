@@ -198,6 +198,15 @@
         color: var(--primary);
         font-weight: 600;
     }
+    .vn-admin-dialog {margin:auto;width:min(92vw,780px);max-height:86vh;overflow:auto;box-sizing:border-box;padding:22px;border:1px solid var(--border-color);border-radius:14px;background:var(--bg-card);color:var(--text-dark);}
+    .vn-admin-dialog::backdrop {background:rgba(0,0,0,.65);}
+    .vn-admin-dialog-head {display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:18px;padding-bottom:12px;border-bottom:1px solid var(--border-color);}
+    .vn-admin-dialog-head h3 {margin:0 0 5px;color:var(--primary);font-size:18px;}
+    .vn-admin-dialog-head p,.vn-admin-permissions-row p {font-size:12px;margin:4px 0;opacity:.8;}
+    .vn-admin-dialog-actions {display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;}
+    .vn-admin-permissions-row {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:12px;border:1px solid var(--border-color);border-radius:10px;margin-bottom:16px;background:var(--bg-main);}
+    .vn-admin-primary {background:var(--vn-brand-action,#B91E63);color:#fff;border-color:transparent;}
+    .vn-admin-primary:hover {background:var(--vn-brand-hover,#A41955);color:#fff;}
 </style>
 
 <!-- Seção 1: Cadastro de Usuários -->
@@ -211,12 +220,17 @@
                 Cadastre quem pode acessar o sistema, defina nome, e-mail, cargo, departamento e visões permitidas. Cada novo usuário recebe um link individual para definir sua própria senha.
             </p>
         </div>
-        <button type="button" onclick="window.limparFormularioUsuarioVonny()"
-                style="padding: 6px 12px; background: transparent; color: inherit; border: 1px solid var(--border-color); border-radius: 6px; cursor: pointer; font-size: 12px;">
+        <button type="button" onclick="window.novoCadastroUsuarioVonny()"
+                class="vn-brand-btn vn-admin-primary">
             <i class="fa-solid fa-plus"></i> Novo Cadastro
         </button>
     </div>
 
+    <dialog id="vnModalUsuario" class="vn-admin-dialog" aria-labelledby="vnTituloCadastroUsuario" oncancel="event.preventDefault();window.fecharCadastroUsuarioVonny()">
+    <div class="vn-admin-dialog-head">
+        <div><h3 id="vnTituloCadastroUsuario">Novo cadastro</h3><p>Preencha os dados e defina os acessos do usuário.</p></div>
+        <button type="button" class="vn-brand-btn" aria-label="Fechar cadastro" onclick="window.fecharCadastroUsuarioVonny()"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+    </div>
     <form id="vnFormUsuario" onsubmit="window.salvarUsuarioVonny(event)">
         <input type="hidden" id="vnUserIdEdicao" value="">
         <div class="vn-user-grid">
@@ -253,24 +267,29 @@
             O usuário receberá um link individual por e-mail para definir sua senha. Cadastros inativos devem ser ativados antes do envio.
         </div>
 
-        <div style="font-size: 12px; font-weight: 600; margin-bottom: 6px;">Visões que este usuário PODE ver:</div>
-        <div class="vn-visoes-box" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;width:100%;"><fieldset style="min-width:0;border:1px solid var(--border-color);border-radius:8px;padding:10px;"><legend style="font-weight:700;color:var(--primary);padding:0 5px;">Geral</legend><label class="vn-visao-check" style="display:flex;margin:6px 0;white-space:normal;"><input type="checkbox" class="vn-chk-visao" value="inicio" checked> Início & Boas-Vindas</label><label class="vn-visao-check" style="display:flex;margin:6px 0;white-space:normal;"><input type="checkbox" class="vn-chk-visao" value="historico" > Histórico de acessos</label></fieldset><fieldset style="min-width:0;border:1px solid var(--border-color);border-radius:8px;padding:10px;"><legend style="font-weight:700;color:var(--primary);padding:0 5px;">Controladoria</legend><label class="vn-visao-check" style="display:flex;margin:6px 0;white-space:normal;"><input type="checkbox" class="vn-chk-visao" value="controladoria-agenda" > Agenda</label><label class="vn-visao-check" style="display:flex;margin:6px 0;white-space:normal;"><input type="checkbox" class="vn-chk-visao" value="controladoria-unidades" > Painel Geral de Unidades & Redes</label></fieldset><fieldset style="min-width:0;border:1px solid var(--border-color);border-radius:8px;padding:10px;"><legend style="font-weight:700;color:var(--primary);padding:0 5px;">Recebimento</legend><label class="vn-visao-check" style="display:flex;margin:6px 0;white-space:normal;"><input type="checkbox" class="vn-chk-visao" value="recebimento-mercadorias" > Recebimento de mercadorias</label><label class="vn-visao-check" style="display:flex;margin:6px 0;white-space:normal;"><input type="checkbox" class="vn-chk-visao" value="recebimento-avarias" > Avarias / Vencimentos / Furtos</label></fieldset><fieldset style="min-width:0;border:1px solid var(--border-color);border-radius:8px;padding:10px;"><legend style="font-weight:700;color:var(--primary);padding:0 5px;">Auditoria</legend><label class="vn-visao-check" style="display:flex;margin:6px 0;white-space:normal;"><input type="checkbox" class="vn-chk-visao" value="auditoria-deposito-perdas"> Auditoria de Depósito Individual</label><label class="vn-visao-check" style="display:flex;margin:6px 0;white-space:normal;"><input type="checkbox" class="vn-chk-visao" value="auditoria-depositos-multiplos"> Auditoria de Múltiplos Depósitos</label><label class="vn-visao-check" style="display:flex;margin:6px 0;white-space:normal;"><input type="checkbox" class="vn-chk-visao" value="auditoria-lojas" > Alterações e exclusões de unidades</label><label class="vn-visao-check" style="display:flex;margin:6px 0;white-space:normal;"><input type="checkbox" class="vn-chk-visao" value="auditoria-usuarios" > Usuários excluídos</label></fieldset><fieldset style="min-width:0;border:1px solid var(--border-color);border-radius:8px;padding:10px;"><legend style="font-weight:700;color:var(--primary);padding:0 5px;">Administrativo</legend><label class="vn-visao-check" style="display:flex;margin:6px 0;white-space:normal;"><input type="checkbox" class="vn-chk-visao" value="administrativo" > Gestão de usuários e backup (acesso administrativo completo)</label></fieldset></div>
-
-        <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px;">
-            <button type="submit" id="vnBtnSalvarUsuario"
-                    style="padding: 8px 16px; background: #10B981; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600;">
-                <i class="fa-solid fa-user-check"></i> Cadastrar / Salvar Usuário
-            </button>
-            <button type="button" onclick="window.marcarTodasVisoesUsuarioVonny(true)"
-                    style="padding: 8px 12px; background: rgba(59,130,246,0.16); color: #60A5FA; border: 1px solid rgba(59,130,246,0.35); border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;">
-                Liberar Todas as Visões
-            </button>
-            <button type="button" onclick="window.marcarTodasVisoesUsuarioVonny(false)"
-                    style="padding: 8px 12px; background: rgba(239,68,68,0.14); color: #EF4444; border: 1px solid rgba(239,68,68,0.35); border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;">
-                Desmarcar Todas
-            </button>
+        <div class="vn-admin-permissions-row">
+            <div><strong>Visões permitidas</strong><p id="vnCadastroVisoesResumo" aria-live="polite">1 visão liberada</p></div>
+            <button id="vnBtnConfigurarVisoes" type="button" class="vn-brand-btn" onclick="window.abrirVisoesCadastroVonny()"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Configurar visões</button>
+        </div>
+        <dialog id="vnModalVisoesCadastro" class="vn-admin-dialog" aria-labelledby="vnTituloVisoesCadastro" oncancel="event.preventDefault();window.fecharVisoesCadastroVonny(false)">
+            <div class="vn-admin-dialog-head"><div><h3 id="vnTituloVisoesCadastro">Configurar visões</h3><p>Escolha as funcionalidades. A seleção será aplicada ao formulário, não diretamente ao banco.</p></div></div>
+            <div class="vn-admin-dialog-actions" style="justify-content:flex-start;margin-bottom:12px;">
+                <button type="button" class="vn-brand-btn" onclick="window.marcarTodasVisoesUsuarioVonny(true)">Liberar todas</button>
+                <button type="button" class="vn-brand-btn" onclick="window.marcarTodasVisoesUsuarioVonny(false)">Desmarcar todas</button>
+                <span id="vnCadastroVisoesContagem" aria-live="polite" style="align-self:center;font-size:12px;"></span>
+            </div>
+            <div class="vn-visoes-box" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px;width:100%;box-sizing:border-box;"><fieldset style="min-width:0;border:1px solid var(--border-color);border-radius:8px;padding:10px;"><legend style="font-weight:700;color:var(--primary);padding:0 5px;">Geral</legend><label class="vn-visao-check" style="display:flex;margin:6px 0;white-space:normal;"><input type="checkbox" class="vn-chk-visao" value="inicio" checked> Início & Boas-Vindas</label><label class="vn-visao-check" style="display:flex;margin:6px 0;white-space:normal;"><input type="checkbox" class="vn-chk-visao" value="historico" > Histórico de acessos</label></fieldset><fieldset style="min-width:0;border:1px solid var(--border-color);border-radius:8px;padding:10px;"><legend style="font-weight:700;color:var(--primary);padding:0 5px;">Controladoria</legend><label class="vn-visao-check" style="display:flex;margin:6px 0;white-space:normal;"><input type="checkbox" class="vn-chk-visao" value="controladoria-agenda" > Agenda</label><label class="vn-visao-check" style="display:flex;margin:6px 0;white-space:normal;"><input type="checkbox" class="vn-chk-visao" value="controladoria-unidades" > Painel Geral de Unidades & Redes</label></fieldset><fieldset style="min-width:0;border:1px solid var(--border-color);border-radius:8px;padding:10px;"><legend style="font-weight:700;color:var(--primary);padding:0 5px;">Recebimento</legend><label class="vn-visao-check" style="display:flex;margin:6px 0;white-space:normal;"><input type="checkbox" class="vn-chk-visao" value="recebimento-mercadorias" > Recebimento de mercadorias</label><label class="vn-visao-check" style="display:flex;margin:6px 0;white-space:normal;"><input type="checkbox" class="vn-chk-visao" value="recebimento-avarias" > Avarias / Vencimentos / Furtos</label></fieldset><fieldset style="min-width:0;border:1px solid var(--border-color);border-radius:8px;padding:10px;"><legend style="font-weight:700;color:var(--primary);padding:0 5px;">Auditoria</legend><label class="vn-visao-check" style="display:flex;margin:6px 0;white-space:normal;"><input type="checkbox" class="vn-chk-visao" value="auditoria-deposito-perdas"> Auditoria de Depósito Individual</label><label class="vn-visao-check" style="display:flex;margin:6px 0;white-space:normal;"><input type="checkbox" class="vn-chk-visao" value="auditoria-depositos-multiplos"> Auditoria de Múltiplos Depósitos</label><label class="vn-visao-check" style="display:flex;margin:6px 0;white-space:normal;"><input type="checkbox" class="vn-chk-visao" value="auditoria-lojas" > Alterações e exclusões de unidades</label><label class="vn-visao-check" style="display:flex;margin:6px 0;white-space:normal;"><input type="checkbox" class="vn-chk-visao" value="auditoria-usuarios" > Usuários excluídos</label></fieldset><fieldset style="min-width:0;border:1px solid var(--border-color);border-radius:8px;padding:10px;"><legend style="font-weight:700;color:var(--primary);padding:0 5px;">Administrativo</legend><label class="vn-visao-check" style="display:flex;margin:6px 0;white-space:normal;"><input type="checkbox" class="vn-chk-visao" value="administrativo" > Gestão de usuários e backup (acesso administrativo completo)</label></fieldset></div>
+            <div class="vn-admin-dialog-actions">
+                <button type="button" class="vn-brand-btn" onclick="window.fecharVisoesCadastroVonny(false)">Cancelar</button>
+                <button type="button" class="vn-brand-btn vn-admin-primary" onclick="window.fecharVisoesCadastroVonny(true)">Aplicar visões</button>
+            </div>
+        </dialog>
+        <div class="vn-admin-dialog-actions">
+            <button type="button" class="vn-brand-btn" onclick="window.fecharCadastroUsuarioVonny()">Cancelar</button>
+            <button type="submit" id="vnBtnSalvarUsuario" class="vn-brand-btn vn-admin-primary"><i class="fa-solid fa-user-check"></i> Cadastrar usuário</button>
         </div>
     </form>
+    </dialog>
 
     <div style="background: var(--bg-main); border: 1px solid var(--border-color); border-radius: 8px; overflow-x: auto;">
         <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 12px;">

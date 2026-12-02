@@ -27,7 +27,9 @@ const titles = {
     'controladoria-agenda': 'Agenda Controladoria - Prevenção',
     'controladoria-unidades': 'Painel Geral de Unidades & Redes',
     'recebimento': 'Setor de Recebimento & Lojas',
-    'financeiro': 'Planilhas Financeiras',
+    'auditoria': 'Auditoria',
+    'auditoria-lojas': 'Auditoria de unidades',
+    'auditoria-usuarios': 'Auditoria de usuários excluídos',
     'historico': 'Histórico de Acessos e Ações',
     'administrativo': 'Administrativo — Usuários, Visões e Backup'
 };
@@ -37,7 +39,7 @@ const modulePaths = {
     'controladoria-agenda': ['modules/Controladoria/controladoria-agenda.html', 'modules/controladoria-agenda.html'],
     'controladoria-unidades': ['modules/Controladoria/controladoria-unidades.html', 'modules/controladoria-unidades.html'],
     'recebimento': ['modules/Recebimento/recebimento.html', 'modules/recebimento.html'],
-    'financeiro': ['modules/financeiro.html'],
+
     'administrativo': ['modules/Administrativo/administrativo.html', 'modules/administrativo.html']
 };
 
@@ -47,7 +49,9 @@ window._VN_PONTOS_KEY = 'homologacao:vonny_controladoria_pontos_salvamento_v1';
 window._VN_USUARIOS_KEY = 'homologacao:vonny_intranet_usuarios_v1';
 window._VN_SESSAO_KEY = 'homologacao:vonny_intranet_sessao_v1';
 
-window._VN_TODAS_VISOES = ['inicio', 'controladoria', 'recebimento', 'financeiro', 'historico', 'administrativo'];
+window._VN_TODAS_VISOES = ['inicio', 'controladoria', 'recebimento', 'auditoria', 'historico', 'administrativo'];
+const vnGruposVisoes={controladoria:['controladoria-agenda','controladoria-unidades'],recebimento:['recebimento-mercadorias','recebimento-avarias'],auditoria:['auditoria-lojas','auditoria-usuarios']};
+function vnExpandirVisoes(visoes){var v=new Set(visoes||[]);['controladoria','recebimento'].forEach(g=>{if(v.has(g))vnGruposVisoes[g].forEach(k=>v.add(k));});return v;}
 window._VN_MASCARA_SENHA_ATIVA = '••••••••';
 window._VN_SENHA_EDITADA_NO_FORM = false;
 window._VN_SENHAS_TEMP_REVELADAS_TABELA = {};
@@ -56,7 +60,10 @@ window._VN_ROTULOS_VISAO = {
     'inicio': 'Início',
     'controladoria': 'Controladoria',
     'recebimento': 'Recebimento',
-    'financeiro': 'Financeiro',
+    'financeiro': 'Financeiro (legado)',
+    'controladoria-agenda':'Controladoria · Agenda', 'controladoria-unidades':'Controladoria · Unidades',
+    'recebimento-mercadorias':'Recebimento · Mercadorias', 'recebimento-avarias':'Recebimento · Avarias',
+    'auditoria-lojas':'Auditoria · Unidades', 'auditoria-usuarios':'Auditoria · Usuários excluídos',
     'historico': 'Histórico',
     'administrativo': 'Administrativo'
 };
@@ -179,21 +186,13 @@ window.estaAutenticadoVonny = function() {
 window.precisaTrocarSenhaVonny = function() { return vnRecuperacao || vnTrocaObrigatoria; };
 
 
-window.usuarioTemVisaoVonny = function(moduloOuChave) {
-    if (window.precisaTrocarSenhaVonny()) return false;
-    var conta = window.obterContaLogadaVonny();
-    if (!conta || String(conta.status || 'ATIVO').toUpperCase() !== 'ATIVO') return false;
-
-    var visoes = Array.isArray(conta.visoes) ? conta.visoes : [];
-    var chave = 'inicio';
-    if (!moduloOuChave || moduloOuChave === 'inicio') chave = 'inicio';
-    else if (String(moduloOuChave).indexOf('controladoria') === 0) chave = 'controladoria';
-    else if (moduloOuChave === 'recebimento') chave = 'recebimento';
-    else if (moduloOuChave === 'financeiro') chave = 'financeiro';
-    else if (moduloOuChave === 'historico') chave = 'historico';
-    else if (moduloOuChave === 'administrativo') chave = 'administrativo';
-
-    return visoes.indexOf(chave) !== -1;
+window.usuarioTemVisaoVonny = function(chave) {
+    if(window.precisaTrocarSenhaVonny())return false;
+    var conta=window.obterContaLogadaVonny();
+    if(!conta||String(conta.status||'').toUpperCase()!=='ATIVO')return false;
+    var v=vnExpandirVisoes(conta.visoes);
+    if(vnGruposVisoes[chave])return vnGruposVisoes[chave].some(k=>v.has(k));
+    return ['inicio','historico','administrativo','controladoria-agenda','controladoria-unidades','recebimento-mercadorias','recebimento-avarias','auditoria-lojas','auditoria-usuarios'].includes(chave)&&v.has(chave);
 };
 
 window.obterPrimeiraVisaoLiberadaVonny = function() {
@@ -202,7 +201,7 @@ window.obterPrimeiraVisaoLiberadaVonny = function() {
     var visoes = Array.isArray(conta.visoes) ? conta.visoes : [];
     for (var i = 0; i < window._VN_TODAS_VISOES.length; i++) {
         var v = window._VN_TODAS_VISOES[i];
-        if (visoes.indexOf(v) !== -1) return v;
+        if (window.usuarioTemVisaoVonny(v)) return v;
     }
     return null;
 };
@@ -464,7 +463,7 @@ window.editarUsuarioVonny = function(idUsuario) {
     if (!alvo || !window.usuarioTemVisaoVonny('administrativo')) return;
     var campos = {vnUserIdEdicao:alvo.id,vnUserNome:alvo.nome,vnUserEmail:alvo.email,vnUserCargo:alvo.cargo,vnUserDepartamento:alvo.departamento,vnUserLogin:alvo.usuario,vnUserStatus:alvo.status};
     Object.keys(campos).forEach(function(id){var el=document.getElementById(id); if(el) el.value=campos[id] || '';});
-    document.querySelectorAll('.vn-chk-visao').forEach(function(chk){chk.checked=alvo.visoes.includes(chk.value);});
+    document.querySelectorAll('.vn-chk-visao').forEach(function(chk){chk.checked=vnExpandirVisoes(alvo.visoes).has(chk.value);});
     ['vnUserEmail','vnUserSenha','vnUserTrocaObrigatoria'].forEach(function(id){var el=document.getElementById(id); if(el) el.disabled=true;});
     var senha=document.getElementById('vnUserSenha'); if(senha){senha.value=''; senha.placeholder='Gerenciada no Supabase Auth'; senha.required=false;}
     var hint=document.getElementById('vnHintSenhaUsuario'); if(hint) hint.textContent='Para redefinir o acesso, utilize Resetar Senha na tabela.';
@@ -1116,7 +1115,7 @@ function loadModule(moduleName, event) {
     }
 
     document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
-    const navKey = moduleName.startsWith('controladoria') ? 'controladoria' : moduleName;
+    const navKey = Object.keys(vnGruposVisoes).find(g=>vnGruposVisoes[g].includes(moduleName)) || moduleName;
     const activeNav = document.getElementById('nav-' + navKey);
     if (activeNav) activeNav.classList.add('active');
 
@@ -1169,7 +1168,7 @@ function loadModule(moduleName, event) {
     if (moduleName === 'inicio') {
         var podeControladoria = window.usuarioTemVisaoVonny('controladoria');
         var podeRecebimento = window.usuarioTemVisaoVonny('recebimento');
-        var podeFinanceiro = window.usuarioTemVisaoVonny('financeiro');
+        var podeAuditoria = window.usuarioTemVisaoVonny('auditoria');
 
         var cardsHtml = '';
         if (podeControladoria) {
@@ -1198,16 +1197,16 @@ function loadModule(moduleName, event) {
                 </div>
             `;
         }
-        if (podeFinanceiro) {
+        if (podeAuditoria) {
             cardsHtml += `
-                <div onclick="loadModule('financeiro', event)" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 24px; cursor: pointer; transition: all 0.3s ease;" onmouseover="this.style.borderColor='var(--primary)'; this.style.transform='translateY(-3px)';" onmouseout="this.style.borderColor='var(--border-color)'; this.style.transform='translateY(0)';">
+                <div onclick="loadModule('auditoria', event)" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 24px; cursor: pointer; transition: all 0.3s ease;" onmouseover="this.style.borderColor='var(--primary)'; this.style.transform='translateY(-3px)';" onmouseout="this.style.borderColor='var(--border-color)'; this.style.transform='translateY(0)';">
                     <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 12px;">
                         <div style="width: 44px; height: 44px; background: rgba(228, 40, 126, 0.15); border-radius: 10px; display: flex; align-items: center; justify-content: center; color: var(--primary); font-size: 18px;">
-                            <i class="fa-solid fa-wallet"></i>
+                            <i class="fa-solid fa-clipboard-check"></i>
                         </div>
-                        <h3 style="font-size: 16px; color: var(--text-main); margin: 0;">Planilhas Financeiras</h3>
+                        <h3 style="font-size: 16px; color: var(--text-main); margin: 0;">Auditoria</h3>
                     </div>
-                    <p style="font-size: 12px; color: var(--text-main); opacity: 0.7; margin: 0; line-height: 1.5;">Acompanhamento de relatórios orçamentários e fluxo corporativo.</p>
+                    <p style="font-size: 12px; color: var(--text-main); opacity: 0.7; margin: 0; line-height: 1.5;">Consulta de alterações e exclusões registradas no banco.</p>
                 </div>
             `;
         }
@@ -1248,11 +1247,15 @@ function loadModule(moduleName, event) {
         return;
     }
 
-    const caminhos = modulePaths[moduleName] || [`modules/${moduleName}.html`];
+    if(moduleName==='auditoria'||moduleName.startsWith('auditoria-')){vnAbrirAuditoria(moduleName);return;}
+    if(!Object.prototype.hasOwnProperty.call(modulePaths,moduleName))return;
+    const caminhos = modulePaths[moduleName];
 
     buscarHtmlComFallback(caminhos)
         .then(html => {
+            if(!window.usuarioTemVisaoVonny(moduleName))return;
             document.getElementById('app-container').innerHTML = html;
+            document.querySelectorAll('#app-container [data-vn-visao]').forEach(el=>{if(!window.usuarioTemVisaoVonny(el.dataset.vnVisao))el.remove();});
             
             if (moduleName === 'controladoria-unidades' && typeof window.initControladoriaLojasVonny === 'function') {
                 window.initControladoriaLojasVonny();
@@ -1274,6 +1277,41 @@ function loadModule(moduleName, event) {
                 <p style="opacity: 0.8; font-size: 14px;">O conteúdo para este departamento está sendo estruturado.</p>
             `;
         });
+}
+
+async function vnAbrirAuditoria(chave){
+    if(!window.usuarioTemVisaoVonny(chave))return;
+    var app=document.getElementById('app-container');
+    var box=document.createElement('section');box.style.cssText='padding:18px;background:var(--bg-card);border:1px solid var(--border-color);border-radius:12px;';
+    app.replaceChildren(box);
+    function el(tag,t,parent){var n=document.createElement(tag);n.textContent=t;parent.appendChild(n);return n;}
+    el('h2',titles[chave]||'Auditoria',box);
+    if(chave==='auditoria'){
+        ['auditoria-lojas','auditoria-usuarios'].filter(k=>window.usuarioTemVisaoVonny(k)).forEach(k=>{var b=el('button',titles[k],box);b.type='button';b.className='btn-action';b.style.margin='8px';b.onclick=()=>loadModule(k);});return;
+    }
+    var voltar=el('button','Voltar para Auditoria',box);voltar.className='btn-voltar';voltar.onclick=()=>loadModule('auditoria');
+    var status=el('p','Consultando registros do Supabase...',box);
+    try{
+        var r=await obterClienteSupabase().rpc('vn_consultar_auditoria',{chave:chave});
+        if(r.error)throw r.error;
+        if(!box.isConnected||!window.usuarioTemVisaoVonny(chave))return;
+        var rows=r.data||[];status.textContent=rows.length+' registros recentes • somente leitura (até 200)';
+        var busca=el('input','',box);busca.placeholder='Pesquisar registros';busca.style.cssText='width:100%;max-width:380px;padding:10px;margin:10px 0;';
+        var lista=el('div','',box);lista.style.cssText='max-height:650px;overflow:auto;';
+        function render(){
+            lista.replaceChildren();var termo=busca.value.toLowerCase();
+            rows.filter(a=>JSON.stringify(a).toLowerCase().includes(termo)).forEach(a=>{
+                var card=el('details','',lista);card.style.cssText='padding:10px;margin:6px 0;border:1px solid var(--border-color);border-radius:8px;';
+                var data=new Date(a.ocorrido_em||a.excluido_em).toLocaleString('pt-BR');
+                var acao={INSERT:'Inclusão',UPDATE:'Alteração',DELETE:'Exclusão'}[a.acao]||'Exclusão de usuário';
+                var nome=a.depois?.nome||a.antes?.nome||a.nome||a.uid;
+                el('summary',data+' • '+acao+' • '+nome,card);
+                el('p','Responsável (ID): '+(a.autor||a.solicitado_por||'Automação / servidor'),card);
+                var pre=el('pre',JSON.stringify(chave==='auditoria-lojas'?{antes:a.antes,depois:a.depois}:a,null,2),card);pre.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;';
+            });if(!lista.childNodes.length)el('p','Nenhum registro encontrado.',lista);
+        }
+        busca.addEventListener('input',render);render();
+    }catch(e){status.textContent='Não foi possível consultar a auditoria: '+(e.message||'acesso negado');}
 }
 
 function abrirAgendaControladoria() {
@@ -1358,6 +1396,7 @@ else window.addEventListener('load', vnInicializar, {once:true});
    ========================================================================== */
 
 window.irParaLojasRecebimento = function() {
+    if(!window.usuarioTemVisaoVonny('recebimento-mercadorias'))return;
     var menu = document.getElementById('recebimento-menu');
     var lojas = document.getElementById('recebimento-lojas');
     var vis = document.getElementById('recebimento-visualizar');
@@ -1393,6 +1432,7 @@ window.voltarParaLojasRecebimento = function() {
 };
 
 window.irParaAvariasRecebimento = function() {
+    if(!window.usuarioTemVisaoVonny('recebimento-avarias'))return;
     var menu = document.getElementById('recebimento-menu');
     var avarias = document.getElementById('recebimento-avarias');
     var breadcrumb = document.getElementById('recebimentoBreadcrumb');
@@ -1438,6 +1478,7 @@ window.limparFiltrosRecebimento = function() {
 };
 
 window.abrirRecebimentoLoja = function(btn) {
+    if(!window.usuarioTemVisaoVonny('recebimento-mercadorias'))return;
     if (!btn) return;
     if (window._recVisTimer) clearTimeout(window._recVisTimer);
 
@@ -1629,6 +1670,7 @@ function vnInstalarRolagemSuperior() {
 }
 
 window.initControladoriaLojasVonny = async function() {
+    if(!window.usuarioTemVisaoVonny('controladoria-unidades'))return;
     var W = window;
     var $ = function(id) { return document.getElementById(id); };
     var STORAGE_LOJAS = window._VN_LOJAS_CUSTOM_KEY || 'homologacao:vonny_controladoria_lojas_v7';

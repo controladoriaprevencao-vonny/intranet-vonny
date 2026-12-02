@@ -1682,10 +1682,15 @@ window.initControladoriaLojasVonny = async function() {
     function tempoLoja(l){
         var inicio=parseDataBR(l.inauguracao).dateObj, fim=String(l.status).toUpperCase()==='ENCERRADA'?parseDataBR(l.encerramento).dateObj:hojeSP();
         if(!inicio||!fim||fim<inicio||String(l.status).toUpperCase()==='A INAUGURAR')return null;
+        function aniversario(meses){
+            var primeiro=new Date(Date.UTC(inicio.getUTCFullYear(),inicio.getUTCMonth()+meses,1));
+            var ultimo=new Date(Date.UTC(primeiro.getUTCFullYear(),primeiro.getUTCMonth()+1,0)).getUTCDate();
+            primeiro.setUTCDate(Math.min(inicio.getUTCDate(),ultimo));
+            return primeiro;
+        }
         var meses=(fim.getUTCFullYear()-inicio.getUTCFullYear())*12+fim.getUTCMonth()-inicio.getUTCMonth();
-        var ultimo=new Date(Date.UTC(fim.getUTCFullYear(),fim.getUTCMonth()+1,0)).getUTCDate();
-        if(fim.getUTCDate()<Math.min(inicio.getUTCDate(),ultimo))meses--;
-        return {dias:Math.floor((fim-inicio)/86400000),meses:Math.max(0,meses),anos:Math.floor(Math.max(0,meses)/12)};
+        if(aniversario(meses)>fim)meses--;
+        return {anos:Math.floor(meses/12),meses:meses%12,dias:Math.floor((fim-aniversario(meses))/86400000)};
     }
     function obterLojas(){return listaServidor();}
 
@@ -2066,7 +2071,7 @@ window.initControladoriaLojasVonny = async function() {
                 '<th>Data Encerramento</th>' +
                 '<th>LOJA</th>' +
                 '<th>STATUS</th>' +
-                '<th title="Dias totais desde a inauguração">Dias</th><th title="Meses completos desde a inauguração">Meses</th><th title="Anos completos desde a inauguração">Anos</th>' +
+                '<th title="Anos completos desde a inauguração">Anos</th><th title="Meses restantes após os anos completos">Meses</th><th title="Dias restantes após os meses completos">Dias</th>' +
                 '<th>N REGIONAL</th>' +
                 '<th class="th-gerente-produto">Gerente Produto</th>' +
                 '<th class="uf">ESTADO</th>' +
@@ -2111,7 +2116,7 @@ window.initControladoriaLojasVonny = async function() {
                 '<td class="dim">' + escaparHtmlEmail(loja.encerramento || '—') + '</td>' +
                 '<td class="dim">' + escaparHtmlEmail(loja.loja || (loja.codigo + '-' + loja.nome)) + '</td>' +
                 '<td><span class="vb ' + badgeClass + '">' + escaparHtmlEmail(stUpper) + '</span></td>' +
-                ['dias','meses','anos'].map(function(k){return '<td style="text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap;"><span style="display:inline-block;padding:4px 9px;border:1px solid var(--border-color);border-radius:7px;color:var(--primary);font-weight:700;">'+(tempo?tempo[k].toLocaleString('pt-BR'):'—')+'</span></td>';}).join('') +
+                ['anos','meses','dias'].map(function(k){return '<td style="text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap;"><span style="display:inline-block;padding:4px 9px;border:1px solid var(--border-color);border-radius:7px;color:var(--primary);font-weight:700;">'+(tempo?tempo[k].toLocaleString('pt-BR'):'—')+'</span></td>';}).join('') +
                 '<td class="dim" style="font-weight:600;">' + escaparHtmlEmail(regCompleta) + '</td>' +
                 '<td class="dim" style="font-weight:600;color:var(--primary);">' + escaparHtmlEmail(gerenteProd) + '</td>' +
                 '<td class="uf">' + escaparHtmlEmail(loja.estado || '—') + '</td>' +

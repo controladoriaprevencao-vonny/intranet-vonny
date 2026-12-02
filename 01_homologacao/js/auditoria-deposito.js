@@ -35,7 +35,16 @@ function gaps(rows,fator,minimo){
  const porMaterial=new Map();for(const a of pares){if(!porMaterial.has(a.material))porMaterial.set(a.material,[]);porMaterial.get(a.material).push(a);}
  return pares.map(a=>{const paresComparaveis=porMaterial.get(a.material).filter(b=>b.centro!==a.centro&&b.quantidade>0);const med=mediana(paresComparaveis.map(b=>b.quantidade));return {...a,mediana:med,pares:paresComparaveis.length,excesso:a.quantidade-med,razao:med>0?a.quantidade/med:0,alerta:paresComparaveis.length>=3&&med>0&&a.quantidade>=med*fator&&a.quantidade-med>=minimo};}).filter(a=>a.alerta).sort((a,b)=>b.valor-a.valor);
 }
-window.vnAuditoriaDepositoCore={parse,aggregate,gaps};
+const vnAuditCollator=new Intl.Collator("pt-BR",{numeric:true,sensitivity:"base"});
+function vnAuditSortRows(rows,col,direction){
+ return rows.map((row,index)=>({row,index})).sort((a,b)=>{
+   const x=a.row[col],y=b.row[col],empty=v=>v===null||v===undefined||v==="";
+   if(empty(x)||empty(y))return empty(x)&&empty(y)?a.index-b.index:empty(x)?1:-1;
+   const cmp=typeof x==="number"&&typeof y==="number"?x-y:vnAuditCollator.compare(String(x),String(y));
+   return cmp*direction||a.index-b.index;
+ }).map(a=>a.row);
+}
+window.vnAuditoriaDepositoCore={parse,aggregate,gaps,sortRows:vnAuditSortRows};
 window.vnAbrirAuditoriaDeposito=function(){
  if(!window.usuarioTemVisaoVonny("auditoria-deposito-perdas"))return;
  const app=document.getElementById("app-container");app.replaceChildren();
@@ -76,7 +85,31 @@ window.vnAbrirAuditoriaDeposito=function(){
    imported=found[0];fill(dep,imported.rows.map(r=>r.deposito),"0050");fill(centro,imported.rows.map(r=>r.centro));fill(grupo,imported.rows.map(r=>r.grupo));controls.hidden=false;results.hidden=false;status.textContent=file.name+" • Aba "+imported.name+" • "+num(imported.linhas)+" linhas lidas • "+num(imported.rows.length)+" válidas • "+num(imported.issues.length)+" ocorrências de qualidade. Arquivo não enviado ao banco.";render();
  }catch(e){status.textContent=e.message||"Falha na leitura.";}finally{input.value="";}};
  function kpi(label,value,detail){const c=panel(cards);el("div",label,c,"font-size:11px;font-weight:700;text-transform:uppercase;opacity:.8");el("div",value,c,"font-weight:800;font-size:23px;color:var(--primary);margin:8px 0;");el("div",detail,c,"font-size:11px;opacity:.75");}
- function draw(headers,rows){table.replaceChildren();currentExport=[headers,...rows];const h=el("thead",null,table);const tr=el("tr",null,h);headers.forEach(t=>el("th",t,tr,"text-align:left;padding:10px;border-bottom:1px solid var(--border-color);position:sticky;top:0;background:var(--bg-card);"));const tb=el("tbody",null,table);rows.slice(0,500).forEach(r=>{const tr=el("tr",null,tb);r.forEach(v=>el("td",String(v??""),tr,"padding:8px 10px;border-bottom:1px solid var(--border-color);"));});footer.textContent=num(rows.length)+" registros • exibição limitada a 500; exportação inclui todos os resultados da visão.";}
+ const ordenacaoPorVisao=new Map();
+ function draw(headers,rows){
+  const chave=mode.value,ordem=ordenacaoPorVisao.get(chave);
+  const ordenadas=ordem&&ordem.col<headers.length?vnAuditSortRows(rows,ordem.col,ordem.direction):rows;
+  table.replaceChildren();currentExport=[headers,...ordenadas];
+  const h=el("thead",null,table),tr=el("tr",null,h);
+  headers.forEach((t,col)=>{
+   const ativo=ordem&&ordem.col===col;
+   const th=el("th",null,tr,"text-align:left;padding:0;border-bottom:1px solid var(--border-color);position:sticky;top:0;background:var(--bg-card);z-index:1;");
+   th.setAttribute("scope","col");th.setAttribute("aria-sort",ativo?(ordem.direction===1?"ascending":"descending"):"none");
+   const btn=el("button",null,th,"display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:10px;background:transparent;border:0;color:var(--text-main);font:inherit;font-weight:700;cursor:pointer;text-align:left;white-space:nowrap;");
+   btn.type="button";btn.title="Ordenar "+t+(ativo?(ordem.direction===1?" do maior para o menor":" do menor para o maior"):"");
+   btn.setAttribute("aria-label",t+" — "+(ativo?(ordem.direction===1?"crescente; inverter":"decrescente; inverter"):"ordenar"));
+   el("span",t,btn);el("span",ativo?(ordem.direction===1?"▲":"▼"):"↕",btn,"font-size:12px;color:"+(ativo?"var(--primary)":"var(--text-main)")+";opacity:"+(ativo?"1":".55")+";");
+   btn.onclick=()=>{
+    const numerica=rows.some(r=>typeof r[col]==="number");
+    ordenacaoPorVisao.set(chave,{col,direction:ativo?-ordem.direction:(numerica?-1:1)});
+    draw(headers,rows);
+    table.querySelectorAll("thead button")[col]?.focus({preventScroll:true});
+   };
+  });
+  const tb=el("tbody",null,table);
+  ordenadas.slice(0,500).forEach(r=>{const tr=el("tr",null,tb);r.forEach(v=>el("td",String(v??""),tr,"padding:8px 10px;border-bottom:1px solid var(--border-color);"));});
+  footer.textContent=num(rows.length)+" registros • "+(ordem?"Ordenado por "+headers[ordem.col]+" ("+(ordem.direction===1?"crescente":"decrescente")+") • ":"")+"exibição limitada a 500; exportação inclui todos os resultados na mesma ordem.";
+ }
  function render(){
   if(!imported||!root.isConnected||!window.usuarioTemVisaoVonny("auditoria-deposito-perdas"))return;
   const term=norm(busca.value),context=imported.rows.filter(r=>(!dep.value||r.deposito===dep.value)&&(!grupo.value||r.grupo===grupo.value)&&(!term||norm(r.material+" "+r.descricao).includes(term)));

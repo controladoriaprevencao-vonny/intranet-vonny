@@ -532,8 +532,8 @@ window.salvarUsuarioVonny = async function(event) {
         alert('Perfil atualizado no Supabase.');
     } catch(e) { console.error(e); alert('Falha ao atualizar perfil: '+(e.message || 'erro desconhecido')); }
 };
-window.excluirUsuarioVonny = async function(id) {
-    if (!window.usuarioTemVisaoVonny('administrativo') || id === vnConta.id) return;
+window.desativarUsuarioVonny = async function(id) {
+    if (!window.usuarioTemVisaoVonny('administrativo') || id === vnConta.id || id === 'e7d96ca8-68c2-4439-b9f7-c80608f0863c') return;
     if (!confirm('Desativar este usuário? A conta continuará no Auth, mas perderá o acesso à intranet.')) return;
     try {
         var {error} = await obterClienteSupabase().from('intranet_perfis').update({status:'INATIVO'}).eq('id',id).select('id').single();
@@ -543,12 +543,58 @@ window.excluirUsuarioVonny = async function(id) {
     } catch(e) { console.error(e); alert('Não foi possível desativar o perfil.'); }
 };
 
+var vnExclusoesEmAndamento = new Set();
+var vnUsuariosArquivados = [];
+window.excluirUsuarioVonny = async function(id) {
+    if (!window.usuarioTemVisaoVonny('administrativo') || !vnConta || id === vnConta.id || id === 'e7d96ca8-68c2-4439-b9f7-c80608f0863c' || vnExclusoesEmAndamento.has(id)) return;
+    var alvo = window.obterUsuariosVonny().find(function(u){return u.id===id;});
+    if (!alvo || !confirm('Excluir definitivamente o acesso de '+alvo.nome+'? O cadastro será preservado no histórico e o e-mail poderá ser reutilizado.')) return;
+    vnExclusoesEmAndamento.add(id);
+    try {
+        var resposta = await vnChamarGestaoUsuarios({acao:'excluir_usuario',id:id});
+        window.registrarHistoricoVonny('EXCLUIR','Excluiu e arquivou um perfil.','USUARIOS');
+        alert(resposta.message);
+    } catch(e) { alert(e.message || 'Não foi possível excluir o usuário.'); }
+    finally { vnExclusoesEmAndamento.delete(id); await window.renderizarUsuariosVonny(); }
+};
+window.renderizarUsuariosArquivadosVonny = async function() {
+    var corpo=document.getElementById('vnUsuariosArquivadosCorpo');
+    if (!corpo || !window.usuarioTemVisaoVonny('administrativo')) return;
+    vnUsuariosArquivados=[];
+    try {
+        var r=await obterClienteSupabase().from('intranet_usuarios_excluidos').select('id,nome,email,usuario,cargo,departamento,visoes,excluido_em,solicitado_em').order('solicitado_em',{ascending:false}).limit(500);
+        if (r.error) throw r.error;
+        if(!corpo.isConnected || !window.usuarioTemVisaoVonny('administrativo')) return;
+        vnUsuariosArquivados=r.data||[];
+        var atuais=window.obterUsuariosVonny();
+        corpo.innerHTML=vnUsuariosArquivados.map(function(u){
+            var existe=atuais.some(function(a){return a.email.toLowerCase()===u.email.toLowerCase() || a.usuario.toLowerCase()===u.usuario.toLowerCase();});
+            var estado=!u.excluido_em?'Exclusão pendente':existe?'Recadastrado ou em uso':'Excluído';
+            return '<tr><td>'+escaparHtmlEmail(u.nome)+'</td><td>'+escaparHtmlEmail(u.email)+'</td><td>'+escaparHtmlEmail(u.usuario)+'</td><td>'+escaparHtmlEmail(u.excluido_em?new Date(u.excluido_em).toLocaleString('pt-BR'):'—')+'</td><td>'+escaparHtmlEmail(estado)+'</td><td>'+((u.excluido_em&&!existe)?'<button type="button" onclick="window.restaurarUsuarioVonny('+escaparAtributoJs(u.id)+')">Restaurar cadastro</button>':'—')+'</td></tr>';
+        }).join('') || '<tr><td colspan="6">Nenhum usuário excluído.</td></tr>';
+    } catch(e) { if(corpo.isConnected) corpo.textContent='Não foi possível consultar o histórico de excluídos.'; }
+};
+window.restaurarUsuarioVonny = function(id) {
+    if(!window.usuarioTemVisaoVonny('administrativo')) return;
+    var alvo=vnUsuariosArquivados.find(function(u){return u.id===id && u.excluido_em;});
+    if(!alvo) return;
+    if(window.obterUsuariosVonny().some(function(u){return u.email.toLowerCase()===alvo.email.toLowerCase() || u.usuario.toLowerCase()===alvo.usuario.toLowerCase();})) {alert('E-mail ou usuário já está cadastrado.');return;}
+    if(!confirm('Restaurar os dados do cadastro? Revise as permissões antes de salvar. Uma nova senha será definida pelo usuário.')) return;
+    window.limparFormularioUsuarioVonny();
+    var campos={vnUserNome:alvo.nome,vnUserEmail:alvo.email,vnUserCargo:alvo.cargo,vnUserDepartamento:alvo.departamento,vnUserLogin:alvo.usuario,vnUserStatus:'ATIVO'};
+    Object.keys(campos).forEach(function(k){var el=document.getElementById(k);if(el)el.value=campos[k]||'';});
+    document.querySelectorAll('.vn-chk-visao').forEach(function(chk){chk.checked=false;});
+    var nome=document.getElementById('vnUserNome');if(nome){nome.scrollIntoView({behavior:'smooth',block:'center'});nome.focus();}
+    alert('Selecione as visões permitidas e clique em Cadastrar / Salvar Usuário. O e-mail será enviado automaticamente.');
+};
+
 window.renderizarUsuariosVonny = async function() {
     var corpo = document.getElementById('vnUsuariosCorpo');
     if (!corpo || !window.usuarioTemVisaoVonny('administrativo')) return;
     try { await vnCarregarUsuarios(); } catch(e) { console.error(e); corpo.textContent='Erro ao consultar perfis no Supabase.'; return; }
     if (!window.usuarioTemVisaoVonny('administrativo') || !corpo.isConnected) return;
     var usuarios = window.obterUsuariosVonny();
+    await window.renderizarUsuariosArquivadosVonny();
 
     if (!usuarios.length) {
         corpo.innerHTML = '<tr><td colspan="9" style="padding:14px;text-align:center;opacity:0.7;">Nenhum usuário cadastrado.</td></tr>';
@@ -585,7 +631,7 @@ window.renderizarUsuariosVonny = async function() {
 
                 (u.status === 'ATIVO' ? '<button type="button" onclick="window.reenviarEmailUsuarioVonny(' + idArg + ')" title="Reenviar e-mail de acesso" style="padding:4px 9px;background:#E83B84;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:5px;"><i class="fa-solid fa-envelope"></i> Reenviar E-mail</button>' : '') +
                 (u.status === 'ATIVO' && vnConta && u.id !== vnConta.id ? '<button type="button" onclick="window.resetarSenhaUsuarioVonny(' + idArg + ')" title="Resetar senha e enviar link de redefinição" style="padding:4px 9px;background:#B45309;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:5px;"><i class="fa-solid fa-key"></i> Resetar Senha</button>' : '') +
-                '<button type="button" onclick="window.excluirUsuarioVonny(' + idArg + ')" style="padding:4px 9px;color:#EF4444;cursor:pointer;">Desativar</button>' +
+                (vnConta && u.id !== vnConta.id && u.id !== 'e7d96ca8-68c2-4439-b9f7-c80608f0863c' ? '<button type="button" onclick="window.desativarUsuarioVonny(' + idArg + ')" style="padding:4px 9px;color:#B45309;cursor:pointer;margin-right:5px;">Desativar</button><button type="button" onclick="window.excluirUsuarioVonny(' + idArg + ')" style="padding:4px 9px;background:#B91C1C;color:white;border:0;border-radius:5px;cursor:pointer;">Excluir</button>' : '') +
 
             '</td>' +
         '</tr>';
@@ -1484,7 +1530,7 @@ window.fecharModalRecebimento = function() {
    ========================================================================== */
 
 
-// Uma única barra superior, sincronizada com a barra nativa inferior.
+// Barra superior sempre visível, com controle horizontal sincronizado.
 var vnDesligarRolagemSuperior = null;
 function vnInstalarRolagemSuperior() {
     if (vnDesligarRolagemSuperior) { vnDesligarRolagemSuperior(); vnDesligarRolagemSuperior = null; }
@@ -1494,31 +1540,39 @@ function vnInstalarRolagemSuperior() {
     painel.style.overflowX = 'auto';
     var barra = document.createElement('div');
     barra.id = 'vnRolagemSuperiorLojas';
-    barra.setAttribute('role','region');
-    barra.setAttribute('aria-label','Rolagem horizontal superior da tabela de unidades');
-    barra.tabIndex = 0;
-    barra.style.cssText = 'overflow-x:scroll;overflow-y:hidden;max-width:100%;height:22px;margin-bottom:5px;border:1px solid var(--border-color);border-radius:6px;background:var(--bg-card);';
-    var trilho = document.createElement('div');
-    trilho.style.height = '1px';
-    barra.appendChild(trilho);
+    barra.style.cssText = 'box-sizing:border-box;max-width:100%;padding:7px 12px 9px;margin-bottom:7px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-card);';
+    var rotulo=document.createElement('label');
+    rotulo.htmlFor='vnControleRolagemLojas';
+    rotulo.textContent='↔  ROLAGEM HORIZONTAL — arraste para ver mais colunas';
+    rotulo.style.cssText='display:block;font-size:11px;font-weight:700;letter-spacing:.3px;color:var(--text-main,var(--text-color,inherit));margin-bottom:4px;';
+    var controle=document.createElement('input');
+    controle.type='range';controle.id='vnControleRolagemLojas';controle.min='0';controle.max='0';controle.step='1';controle.value='0';
+    controle.setAttribute('aria-label','Rolagem horizontal da tabela de unidades');
+    var estilo=document.createElement('style');
+    estilo.textContent='#vnControleRolagemLojas{appearance:none;-webkit-appearance:none;display:block;width:100%;height:30px;margin:0;cursor:ew-resize;background:transparent;outline-offset:3px}#vnControleRolagemLojas::-webkit-slider-runnable-track{height:18px;border-radius:10px;background:#70747d;border:1px solid #a3a7af;box-sizing:border-box}#vnControleRolagemLojas::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:var(--vn-thumb-width,60px);height:26px;margin-top:-5px;background:#e83b84;border:2px solid #fff;border-radius:9px;box-sizing:border-box;box-shadow:0 1px 4px #0005}#vnControleRolagemLojas::-moz-range-track{height:16px;border-radius:10px;background:#70747d;border:1px solid #a3a7af}#vnControleRolagemLojas::-moz-range-thumb{width:var(--vn-thumb-width,60px);height:22px;background:#e83b84;border:2px solid #fff;border-radius:9px;box-shadow:0 1px 4px #0005}#vnControleRolagemLojas:focus-visible{outline:2px solid #e83b84;border-radius:5px}';
+    barra.append(estilo,rotulo,controle);
     painel.parentNode.insertBefore(barra,painel);
     function ajustar() {
         if (!painel.isConnected) { if(vnDesligarRolagemSuperior) vnDesligarRolagemSuperior(); return; }
-        barra.style.width = painel.clientWidth + 'px';
-        trilho.style.width = painel.scrollWidth + 'px';
-        barra.hidden = painel.scrollWidth <= painel.clientWidth + 1;
-        barra.scrollLeft = painel.scrollLeft;
+        var max=Math.max(0,painel.scrollWidth-painel.clientWidth);
+        barra.hidden=max<=1;
+        barra.style.width=painel.clientWidth+'px';
+        controle.max=String(max);
+        controle.style.setProperty('--vn-thumb-width',Math.max(44,Math.round(controle.clientWidth*painel.clientWidth/Math.max(1,painel.scrollWidth)))+'px');
+        controle.value=String(Math.min(max,Math.round(painel.scrollLeft)));
     }
-    function cima(){ if (Math.abs(painel.scrollLeft-barra.scrollLeft)>1) painel.scrollLeft=barra.scrollLeft; }
-    function baixo(){ if (Math.abs(barra.scrollLeft-painel.scrollLeft)>1) barra.scrollLeft=painel.scrollLeft; }
-    barra.addEventListener('scroll',cima,{passive:true});
+    function cima(){painel.scrollLeft=Number(controle.value);}
+    function baixo(){controle.value=String(Math.round(painel.scrollLeft));}
+    function teclado(e){var step=e.key==='ArrowLeft'?-80:e.key==='ArrowRight'?80:0;if(step){e.preventDefault();painel.scrollLeft+=step;baixo();}}
+    controle.addEventListener('input',cima);
+    controle.addEventListener('keydown',teclado);
     painel.addEventListener('scroll',baixo,{passive:true});
     var ro = typeof ResizeObserver === 'function' ? new ResizeObserver(ajustar) : null;
     if(ro){ro.observe(tabela);ro.observe(painel);}
     var mo = typeof MutationObserver === 'function' ? new MutationObserver(ajustar) : null;
     if(mo)mo.observe(tabela,{childList:true,subtree:true,attributes:true,attributeFilter:['style','class']});
     window.addEventListener('resize',ajustar);
-    vnDesligarRolagemSuperior = function(){ if(ro)ro.disconnect();if(mo)mo.disconnect();window.removeEventListener('resize',ajustar);painel.removeEventListener('scroll',baixo);barra.removeEventListener('scroll',cima);barra.remove(); };
+    vnDesligarRolagemSuperior=function(){if(ro)ro.disconnect();if(mo)mo.disconnect();window.removeEventListener('resize',ajustar);painel.removeEventListener('scroll',baixo);controle.removeEventListener('input',cima);controle.removeEventListener('keydown',teclado);barra.remove();};
     ajustar();
 }
 

@@ -11,6 +11,7 @@
     <!-- FontAwesome & Estilos -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/vonny-brand.css?v=20261202-prod-v11">
 
     <!-- Biblioteca Oficial do Supabase -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -30,8 +31,8 @@
 
             <form onsubmit="window.realizarLoginVonny(event)">
                 <div style="margin-bottom:14px;">
-                    <label for="vnLoginUsuario" style="display:block;font-size:12px;font-weight:600;margin-bottom:6px;color:var(--text-dark);">E-mail</label>
-                    <input type="email" id="vnLoginUsuario" required autocomplete="username" placeholder="Digite seu e-mail" style="width:100%;box-sizing:border-box;padding:10px 12px;background:var(--bg-main);border:1px solid var(--border-color);border-radius:8px;color:var(--text-dark);font-size:14px;">
+                    <label for="vnLoginUsuario" style="display:block;font-size:12px;font-weight:600;margin-bottom:6px;color:var(--text-dark);">Usuário</label>
+                    <input type="text" id="vnLoginUsuario" required autocomplete="username" placeholder="Digite seu usuário" style="width:100%;box-sizing:border-box;padding:10px 12px;background:var(--bg-main);border:1px solid var(--border-color);border-radius:8px;color:var(--text-dark);font-size:14px;">
                 </div>
 
                 <div style="margin-bottom:14px;">
@@ -118,8 +119,13 @@
                     </a>
                 </li>
                 <li>
-                    <a class="nav-item" id="nav-financeiro" onclick="loadModule('financeiro', event)">
-                        <i class="fa-solid fa-wallet"></i> Financeiro
+                    <a class="nav-item" id="nav-auditoria" onclick="loadModule('auditoria', event)">
+                        <i class="fa-solid fa-clipboard-check"></i> Auditoria
+                    </a>
+                </li>
+                <li>
+                    <a class="nav-item" id="nav-conhecendo-vonny" onclick="loadModule('conhecendo-vonny', event)">
+                        <i class="fa-solid fa-book-open"></i> Conhecendo a Vonný
                     </a>
                 </li>
                 <li>
@@ -136,10 +142,10 @@
         </div>
 
         <div class="sidebar-footer" style="opacity:1;text-align:left;">
-            <button class="theme-toggle" id="themeBtn" onclick="toggleTheme()" style="width:100%;justify-content:center;">
-                <i class="fa-solid fa-sun" id="themeIcon"></i>
-                <span id="themeText">Modo Claro</span>
-            </button>
+            <label for="vnThemeSelect" style="display:block;font-size:11px;font-weight:700;margin:0 0 5px;color:var(--text-dark);">APARÊNCIA</label>
+            <select id="vnThemeSelect" class="theme-toggle" onchange="vnAplicarTema(this.value)" style="width:100%;">
+                <option value="dark">Modo Escuro</option><option value="light">Modo Claro</option><option value="vonny">Padrão Vonný</option>
+            </select>
             <button class="theme-toggle" id="btnSairVonny" onclick="window.sairLoginVonny()" style="width:100%;justify-content:center;margin-top:8px;border-color:rgba(239,68,68,0.45);color:#EF4444;">
                 <i class="fa-solid fa-right-from-bracket"></i>
                 <span>Sair</span>
@@ -158,6 +164,8 @@
             </div>
         </header>
 
+        
+
         <section class="content-body" id="app-container">
             <div class="welcome-hero">
                 <h2>Olá! É um prazer ter você aqui. ✨</h2>
@@ -170,6 +178,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="js/env.js?v=20261202-producao"></script>
     <!-- Login exclusivo pelo Supabase Auth; script legado não deve alterar a produção. -->
-    <script src="js/main.js?v=20261202-producao-lojas-central"></script>
+    <script src="js/auditoria-deposito.js?v=20261202-prod-v11"></script>
+    <script src="js/main.js?v=20261202-prod-v11"></script>
 </body>
 </html>

@@ -18,49 +18,11 @@
         Selecione a pasta desejada:
     </p>
 
-    <div class="grid-cards">
-        <!-- PASTA 1: RECEBIMENTO DE MERCADORIAS -->
-        <div class="card" style="padding: 24px; cursor: pointer; display: flex; flex-direction: column; justify-content: space-between;"
-             onclick="document.getElementById('recebimento-menu').style.display='none'; document.getElementById('recebimento-avarias').style.display='none'; document.getElementById('recebimento-visualizar').style.display='none'; document.getElementById('recebimento-lojas').style.display='flex'; document.getElementById('recebimentoBreadcrumb').innerHTML='<i class=\'fa-solid fa-folder-tree\'></i> Caminho: <span>Lojas</span> &gt; <span>Recebimento</span> &gt; <span>Recebimento de Mercadorias</span>';">
-            <div>
-                <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 12px;">
-                    <i class="fa-solid fa-folder-open" style="color: #E4287E; font-size: 24px;"></i>
-                    <h3 style="margin: 0; font-size: 16px; color: var(--text-main); font-weight: bold; text-transform: uppercase;">RECEBIMENTO DE MERCADORIAS</h3>
-                </div>
-                <p style="margin: 0; font-size: 13px; opacity: 0.8; color: var(--text-main);">
-                    Acesse e filtre as planilhas centralizadas de controle de recebimento de todas as unidades.
-                </p>
-            </div>
-            <div style="margin-top: 20px;">
-                <span class="btn-action" style="display: inline-block; text-align: center; background-color: #E83B84; color: #FFFFFF;">
-                    <i class="fa-solid fa-folder-open"></i> Abrir Pasta
-                </span>
-            </div>
-        </div>
-
-        <!-- PASTA 2: AVARIAS / VENCIMENTOS / FURTOS -->
-        <div class="card" style="padding: 24px; cursor: pointer; display: flex; flex-direction: column; justify-content: space-between;"
-             onclick="document.getElementById('recebimento-menu').style.display='none'; document.getElementById('recebimento-lojas').style.display='none'; document.getElementById('recebimento-visualizar').style.display='none'; document.getElementById('recebimento-avarias').style.display='flex'; document.getElementById('recebimentoBreadcrumb').innerHTML='<i class=\'fa-solid fa-folder-tree\'></i> Caminho: <span>Lojas</span> &gt; <span>Recebimento</span> &gt; <span>Avarias / Vencimentos / Furtos</span>';">
-            <div>
-                <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 12px;">
-                    <i class="fa-solid fa-folder" style="color: #E4287E; font-size: 24px;"></i>
-                    <h3 style="margin: 0; font-size: 16px; color: var(--text-main); font-weight: bold; text-transform: uppercase;">AVARIAS / VENCIMENTOS / FURTOS</h3>
-                </div>
-                <p style="margin: 0; font-size: 13px; opacity: 0.8; color: var(--text-main);">
-                    Registros e planilhas de controle de avarias, prazos de vencimento e ocorrências de furtos.
-                </p>
-            </div>
-            <div style="margin-top: 20px;">
-                <span class="btn-action" style="display: inline-block; text-align: center; background-color: #E83B84; color: #FFFFFF;">
-                    <i class="fa-solid fa-folder-open"></i> Abrir Pasta
-                </span>
-            </div>
-        </div>
-    </div>
+    <div class="vn-module-card-panel"><div class="vn-audit-grid"><button type="button" class="vn-audit-card" data-vn-visao="recebimento-mercadorias" onclick="window.irParaLojasRecebimento()"><span class="vn-audit-icon"><i class="fa-solid fa-boxes-packing" aria-hidden="true"></i></span><span class="vn-audit-copy"><strong>Recebimento de Mercadorias</strong><small>Acesse e filtre as planilhas centralizadas de controle de recebimento.</small></span><i class="fa-solid fa-chevron-right vn-audit-arrow" aria-hidden="true"></i></button><button type="button" class="vn-audit-card" data-vn-visao="recebimento-avarias" onclick="window.irParaAvariasRecebimento()"><span class="vn-audit-icon"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i></span><span class="vn-audit-copy"><strong>Avarias / Vencimentos / Furtos</strong><small>Consulte as planilhas e registros de avarias, vencimentos e furtos.</small></span><i class="fa-solid fa-chevron-right vn-audit-arrow" aria-hidden="true"></i></button></div></div>
 </div>
 
 <!-- TELA 2: LISTAGEM DE LOJAS DE RECEBIMENTO -->
-<div id="recebimento-lojas" style="display: none; flex-direction: column;">
+<div id="recebimento-lojas" data-vn-visao="recebimento-mercadorias" style="display: none; flex-direction: column;">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
         <button type="button" class="btn-voltar"
                 onclick="document.getElementById('recebimento-lojas').style.display='none'; document.getElementById('recebimento-avarias').style.display='none'; document.getElementById('recebimento-visualizar').style.display='none'; document.getElementById('recebimento-menu').style.display='block'; document.getElementById('recebimentoBreadcrumb').innerHTML='<i class=\'fa-solid fa-folder-tree\'></i> Caminho: <span>Lojas</span> &gt; <span>Recebimento</span>';">
@@ -746,7 +708,7 @@
 </div>
 
 <!-- TELA 3: VISUALIZAÇÃO DA PLANILHA -->
-<div id="recebimento-visualizar" style="display: none; flex-direction: column; height: 100%;">
+<div id="recebimento-visualizar" data-vn-visao="recebimento-mercadorias" style="display: none; flex-direction: column; height: 100%;">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 12px; flex-wrap: wrap;">
         <div style="display: flex; align-items: center; gap: 12px;">
             <button type="button" class="btn-voltar"
@@ -788,7 +750,7 @@
 </div>
 
 <!-- TELA 4: PASTA DE AVARIAS / VENCIMENTOS / FURTOS -->
-<div id="recebimento-avarias" style="display: none; flex-direction: column;">
+<div id="recebimento-avarias" data-vn-visao="recebimento-avarias" style="display: none; flex-direction: column;">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
         <button type="button" class="btn-voltar"
                 onclick="document.getElementById('recebimento-lojas').style.display='none'; document.getElementById('recebimento-avarias').style.display='none'; document.getElementById('recebimento-visualizar').style.display='none'; document.getElementById('recebimento-menu').style.display='block'; document.getElementById('recebimentoBreadcrumb').innerHTML='<i class=\'fa-solid fa-folder-tree\'></i> Caminho: <span>Lojas</span> &gt; <span>Recebimento</span>';">

@@ -1,6 +1,8 @@
 /* Auditoria de depósito — análise de uma fotografia de estoque, não de movimentações. */
 (function(){
 "use strict";
+const DEPOSITOS={"0010":"Recebimento","0020":"Disponível Loja","0030":"DevForn(avaria)","0035":"DevForn(falta)","0040":"Investigação","0050":"Perdas e Avarias","0060":"Baixas","0070":"Avaria Loja","0090":"Reposição"};
+const depositoNome=c=>c+" — "+(DEPOSITOS[c]||"Não cadastrado");
 const fields=[["material","Material"],["descricao","Texto breve material"],["centro","Centro"],["deposito","Depósito"],["descDeposito","Descrição do depósito"],["quantidade","Utilização livre"],["valor","Val.utiliz.livre"],["grupo","Grupo de mercadorias"],["transito","Estoque em trânsito"],["lote","Lote"]];
 const norm=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
 const str=v=>String(v??"").trim();
@@ -9,12 +11,12 @@ function parse(matrix,formatted){
  const hi=matrix.findIndex((r,i)=>i<40&&fields.every(([,label])=>r.some(v=>norm(v)===norm(label))));
  if(hi<0)throw Error("Cabeçalho não encontrado. Confira as 10 colunas do modelo SAP.");
  const ix=Object.fromEntries(fields.map(([k,label])=>[k,matrix[hi].findIndex(v=>norm(v)===norm(label))]));
- const rows=[],issues=[],seen=new Set();
+ const rows=[],issues=[],seen=new Set(),depositosOriginais=new Set();
  for(let i=hi+1;i<matrix.length;i++){
   const r=matrix[i]||[];if(!r.some(v=>str(v)))continue;
   const f=formatted?.[i]||r, x={linha:i+1};
   fields.forEach(([k])=>x[k]=["quantidade","valor","transito"].includes(k)?numero(r[ix[k]]):str(f[ix[k]]??r[ix[k]]));
-  x.centro=x.centro.toUpperCase();x.deposito=x.deposito.padStart(4,"0");
+  x.centro=x.centro.toUpperCase();x.deposito=x.deposito?x.deposito.padStart(4,"0"):"";depositosOriginais.add(x.deposito);
   if(!x.material||!x.centro||!str(r[ix.deposito])||[x.quantidade,x.valor,x.transito].some(v=>v===null)){issues.push({linha:i+1,material:x.material,centro:x.centro,motivo:"Campo obrigatório ausente ou número inválido; linha não somada"});continue;}
   const key=JSON.stringify(fields.map(([k])=>x[k]));
   if(seen.has(key))issues.push({linha:i+1,material:x.material,centro:x.centro,motivo:"Linha idêntica repetida; incluída no total para conferência"});
@@ -24,16 +26,16 @@ function parse(matrix,formatted){
   if(x.quantidade>0&&x.valor===0)issues.push({linha:i+1,material:x.material,centro:x.centro,motivo:"Quantidade sem valor"});
   rows.push(x);
  }
- return {rows,issues,linhas:matrix.slice(hi+1).filter(r=>r.some(v=>str(v))).length};
+ return {rows,issues,depositosOriginais:[...depositosOriginais],linhas:matrix.slice(hi+1).filter(r=>r.some(v=>str(v))).length};
 }
 function aggregate(rows,key){
- const m=new Map();for(const r of rows){const k=key(r);let a=m.get(k);if(!a){a={chave:k,centro:r.centro,material:r.material,descricao:r.descricao,grupo:r.grupo,quantidade:0,valor:0,transito:0,linhas:0,produtos:new Set(),centros:new Set()};m.set(k,a);}a.quantidade+=r.quantidade;a.valor+=r.valor;a.transito+=r.transito;a.linhas++;a.produtos.add(r.material);a.centros.add(r.centro);}return [...m.values()];
+ const m=new Map();for(const r of rows){const k=key(r);let a=m.get(k);if(!a){a={chave:k,centro:r.centro,material:r.material,descricao:r.descricao,grupo:r.grupo,deposito:r.deposito,quantidade:0,valor:0,transito:0,linhas:0,produtos:new Set(),centros:new Set()};m.set(k,a);}a.quantidade+=r.quantidade;a.valor+=r.valor;a.transito+=r.transito;a.linhas++;a.produtos.add(r.material);a.centros.add(r.centro);}return [...m.values()];
 }
 function mediana(a){const v=a.slice().sort((x,y)=>x-y);return v.length?(v[Math.floor((v.length-1)/2)]+v[Math.floor(v.length/2)])/2:0;}
 function gaps(rows,fator,minimo){
- const pares=aggregate(rows,r=>JSON.stringify([r.centro,r.material]));
- const porMaterial=new Map();for(const a of pares){if(!porMaterial.has(a.material))porMaterial.set(a.material,[]);porMaterial.get(a.material).push(a);}
- return pares.map(a=>{const paresComparaveis=porMaterial.get(a.material).filter(b=>b.centro!==a.centro&&b.quantidade>0);const med=mediana(paresComparaveis.map(b=>b.quantidade));return {...a,mediana:med,pares:paresComparaveis.length,excesso:a.quantidade-med,razao:med>0?a.quantidade/med:0,alerta:paresComparaveis.length>=3&&med>0&&a.quantidade>=med*fator&&a.quantidade-med>=minimo};}).filter(a=>a.alerta).sort((a,b)=>b.valor-a.valor);
+ const pares=aggregate(rows,r=>JSON.stringify([r.deposito,r.centro,r.material]));
+ const porMaterial=new Map();for(const a of pares){const k=JSON.stringify([a.deposito,a.material]);if(!porMaterial.has(k))porMaterial.set(k,[]);porMaterial.get(k).push(a);}
+ return pares.map(a=>{const paresComparaveis=porMaterial.get(JSON.stringify([a.deposito,a.material])).filter(b=>b.centro!==a.centro&&b.quantidade>0);const med=mediana(paresComparaveis.map(b=>b.quantidade));return {...a,mediana:med,pares:paresComparaveis.length,excesso:a.quantidade-med,razao:med>0?a.quantidade/med:0,alerta:paresComparaveis.length>=3&&med>0&&a.quantidade>=med*fator&&a.quantidade-med>=minimo};}).filter(a=>a.alerta).sort((a,b)=>b.valor-a.valor);
 }
 const vnAuditCollator=new Intl.Collator("pt-BR",{numeric:true,sensitivity:"base"});
 function vnAuditSortRows(rows,col,direction){
@@ -45,8 +47,9 @@ function vnAuditSortRows(rows,col,direction){
  }).map(a=>a.row);
 }
 window.vnAuditoriaDepositoCore={parse,aggregate,gaps,sortRows:vnAuditSortRows};
-window.vnAbrirAuditoriaDeposito=function(){
- if(!window.usuarioTemVisaoVonny("auditoria-deposito-perdas"))return;
+window.vnAbrirAuditoriaDeposito=function(multi=false){
+ const permissao=multi?"auditoria-depositos-multiplos":"auditoria-deposito-perdas";
+ if(!window.usuarioTemVisaoVonny(permissao))return;
  const app=document.getElementById("app-container");app.replaceChildren();
  const root=document.createElement("section");root.style.cssText="max-width:1600px;margin:auto;display:flex;flex-direction:column;gap:14px;";app.appendChild(root);
  const el=(tag,text,parent,css)=>{const e=document.createElement(tag);if(text!==null)e.textContent=text;if(css)e.style.cssText=css;parent.appendChild(e);return e;};
@@ -54,8 +57,9 @@ window.vnAbrirAuditoriaDeposito=function(){
  const button=(text,parent,fn)=>{const b=el('button',text,parent);b.type='button';b.className='vn-brand-btn';b.style.margin='4px';b.onclick=fn;return b;};
  const num=n=>n.toLocaleString("pt-BR",{maximumFractionDigits:3});
  const money=n=>n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
- const head=panel();button("← Auditoria",head,()=>window.loadModule("auditoria"));el("h2","Auditoria de Depósitos de Perdas",head,"color:var(--primary);margin:12px 0 6px;");
- el("p","Importe o relatório de estoque SAP (.xlsx). A análise considera o saldo disponível, não a perda ocorrida no período. As importações confirmadas são preservadas no Supabase de homologação. A última base é recuperada automaticamente.",head,"font-size:13px;line-height:1.6;");
+ const head=panel();button("← Auditoria",head,()=>window.loadModule("auditoria"));el("h2",multi?"Auditoria de Múltiplos Depósitos":"Auditoria de Depósito Individual",head,"color:var(--primary);margin:12px 0 6px;");
+ el("p",multi?"Importe um relatório SAP (.xlsx) com pelo menos dois depósitos cadastrados. O histórico múltiplo é independente dos históricos individuais.":"Selecione o depósito antes de importar o relatório SAP (.xlsx). Cada depósito possui histórico próprio e recupera a última base automaticamente. Saldo não equivale a perda no período.",head,"font-size:13px;line-height:1.6;");
+ const scopeLabel=el("label",multi?"Tipo de relatório":"Depósito a auditar",head,"display:block;font-size:13px;font-weight:700;margin-top:12px;");const scopeSelect=el("select",null,scopeLabel,"display:block;width:100%;max-width:480px;margin:5px 0;padding:10px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-card);color:var(--text-dark);");if(multi){scopeSelect.add(new Option("Múltiplos depósitos","MULTI"));scopeSelect.disabled=true;}else{scopeSelect.add(new Option("Selecione um depósito",""));Object.keys(DEPOSITOS).forEach(c=>scopeSelect.add(new Option(depositoNome(c),c)));scopeSelect.value="0050";}const scope=()=>scopeSelect.value;
  const input=el("input",null,head);input.type="file";input.accept=".xlsx";input.style.margin="10px 0";const status=el("p","Nenhum arquivo importado.",head,"font-size:13px;");
  const controls=panel(), cards=el("div",null,root,"display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;"), results=panel();
  let imported=null,filtered=[],currentExport=[],catalogo={},busy=false,showDash=false,showAttention=false,selectedRecord=null,historyItems=[];
@@ -69,7 +73,7 @@ window.vnAbrirAuditoriaDeposito=function(){
  const dep=control("Depósito","select"),centro=control("Centro / loja","select"),grupo=control("Grupo de mercadorias","select"),busca=control("Material ou descrição","input");
  const fator=control("Múltiplo da mediana","input");fator.type="number";fator.min="1.1";fator.step="0.1";fator.value="2";fator.title="Quantidade da loja dividida pela mediana do mesmo material nas demais lojas com saldo positivo.";
  const minimo=control("Diferença mínima (unidades)","input");minimo.type="number";minimo.min="0";minimo.step="1";minimo.value="5";minimo.title="Excesso absoluto mínimo de unidades acima da mediana. Ambos os critérios precisam ser atendidos.";
- const mode=control("Exibir","select");[["gaps","Alertas fora do padrão"],["lojas","Ranking de lojas"],["produtos","Ranking de materiais"],["grupos","Ranking de grupos"],["transito","Estoque em trânsito"],["qualidade","Qualidade dos dados"],["base","Base detalhada"]].forEach(([v,t])=>mode.add(new Option(t,v)));
+ const mode=control("Exibir","select");[["gaps","Alertas fora do padrão"],["lojas","Ranking de lojas"],["produtos","Ranking de materiais"],["grupos","Ranking de grupos"],["depositos","Ranking de depósitos"],["transito","Estoque em trânsito"],["qualidade","Qualidade dos dados"],["base","Base detalhada"]].forEach(([v,t])=>mode.add(new Option(t,v)));
  const rule=el("p","Exemplo: mediana 4, múltiplo 2x e mínimo 5 → alerta a partir de 9 unidades. Exigimos 3 outras lojas com saldo positivo do material. Saldo ausente não é zero. Alertas são indícios, não prova de erro.",controls,"font-size:12px;opacity:.8;margin-top:12px;");
  const title=el("h3","",results);const tableBox=el("div",null,results,"overflow:auto;max-height:650px;");
  const table=el("table",null,tableBox,"border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap;");
@@ -77,28 +81,29 @@ window.vnAbrirAuditoriaDeposito=function(){
  button("Exportar visão em Excel",results,async()=>{try{const XLSX=await lib();if(!currentExport.length){alert("Nenhum registro para exportar.");return;}const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(currentExport),"Auditoria");XLSX.writeFile(wb,"auditoria-deposito.xlsx");}catch(e){alert(e.message);}});
  function grupoCodigo(v){const t=str(v).toUpperCase();return /^\d+$/.test(t)?t.replace(/^0+(?=\d)/,"").padStart(3,"0"):t;}
  function grupoNome(v){const k=grupoCodigo(v);return (k||"(vazio)")+" — "+(catalogo[k]||"Não cadastrado");}
- function fill(select,values,preferred){select.replaceChildren(new Option("Todos",""));[...new Set(values)].sort(vnAuditCollator.compare).forEach(v=>select.add(new Option(select===grupo?grupoNome(v):v||"(vazio)",v)));if(values.includes(preferred))select.value=preferred;}
+ function fill(select,values,preferred){select.replaceChildren(new Option("Todos",""));[...new Set(values)].sort(vnAuditCollator.compare).forEach(v=>select.add(new Option(select===grupo?grupoNome(v):select===dep?depositoNome(v):v||"(vazio)",v)));if(values.includes(preferred))select.value=preferred;}
  async function rpc(name,args={}){const r=await obterClienteSupabase().rpc(name,args);if(r.error)throw Error(r.error.message);return r.data;}
- function active(){return root.isConnected&&window.usuarioTemVisaoVonny("auditoria-deposito-perdas");}
- function useData(record){if(!active())return;selectedRecord=record;imported=record.dados;imported.rows=imported.rows.map(r=>({...r,grupo:grupoCodigo(r.grupo)}));fill(dep,imported.rows.map(r=>r.deposito),"0050");fill(centro,imported.rows.map(r=>r.centro));fill(grupo,imported.rows.map(r=>r.grupo));controls.hidden=false;dashboardButton.disabled=false;attentionButton.disabled=false;status.textContent=record.arquivo+" • "+new Date(record.criado_em).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})+" • "+num(imported.rows.length)+" linhas válidas • "+num(imported.issues.length)+" ocorrências • Salvo no Supabase";render();}
- async function loadHistory(id){const items=await rpc("vn_deposito_historico");if(!active())return;historyItems=items;history.replaceChildren(new Option("Selecione uma importação",""));for(const a of items)history.add(new Option(new Date(a.criado_em).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})+" — "+a.arquivo+" ("+num(a.linhas)+" linhas)",a.id));history.disabled=!items.length;if(items.length){history.value=id&&items.some(a=>a.id===id)?id:items[0].id;const rec=await rpc("vn_deposito_abrir",{ref:history.value});if(rec)useData(rec);}else status.textContent="Nenhuma importação salva. Importe o primeiro Excel.";}
- history.onchange=async()=>{if(!history.value||busy)return;busy=true;history.disabled=true;input.disabled=true;try{const rec=await rpc("vn_deposito_abrir",{ref:history.value});if(!rec)throw Error("Importação não encontrada.");useData(rec);}catch(e){status.textContent=e.message;}finally{busy=false;history.disabled=false;input.disabled=false;}};
+ function active(){return root.isConnected&&window.usuarioTemVisaoVonny(permissao);}
+ function useData(record){if(!active())return;if(record.escopo!==scope())return;selectedRecord=record;imported=record.dados;imported.rows=imported.rows.map(r=>({...r,grupo:grupoCodigo(r.grupo)}));fill(dep,imported.rows.map(r=>r.deposito),multi?"":scope());dep.disabled=!multi;fill(centro,imported.rows.map(r=>r.centro));fill(grupo,imported.rows.map(r=>r.grupo));controls.hidden=false;dashboardButton.disabled=false;attentionButton.disabled=false;status.textContent=record.arquivo+" • "+new Date(record.criado_em).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})+" • "+num(imported.rows.length)+" linhas válidas • "+num(imported.issues.length)+" ocorrências • Salvo no Supabase";render();}
+ async function loadHistory(id){const chosen=scope();if(!chosen)return;const items=await rpc("vn_deposito_historico_escopo",{escopo:chosen});if(!active()||chosen!==scope())return;historyItems=items;history.replaceChildren(new Option("Selecione uma importação",""));for(const a of items)history.add(new Option(new Date(a.criado_em).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})+" — "+a.arquivo+" ("+num(a.linhas)+" linhas)",a.id));history.disabled=!items.length;if(items.length){history.value=id&&items.some(a=>a.id===id)?id:items[0].id;const rec=await rpc("vn_deposito_abrir_escopo",{escopo:scope(),ref:history.value});if(rec)useData(rec);}else status.textContent="Nenhuma importação salva neste histórico. Importe o primeiro Excel.";}
+ history.onchange=async()=>{if(!history.value||busy)return;busy=true;history.disabled=true;input.disabled=true;scopeSelect.disabled=true;try{const rec=await rpc("vn_deposito_abrir_escopo",{escopo:scope(),ref:history.value});if(!rec)throw Error("Importação não encontrada.");useData(rec);}catch(e){status.textContent=e.message;}finally{busy=false;history.disabled=false;input.disabled=!scope();scopeSelect.disabled=multi;}};
  
+ scopeSelect.onchange=async()=>{if(busy)return;busy=true;scopeSelect.disabled=true;input.disabled=true;history.disabled=true;imported=null;selectedRecord=null;historyItems=[];history.replaceChildren();controls.hidden=true;results.hidden=true;dashboard.hidden=true;cards.replaceChildren();dashboardButton.disabled=true;attentionButton.disabled=true;status.textContent=scope()?"Consultando histórico do depósito...":"Selecione um depósito antes de importar.";try{if(scope())await loadHistory();}catch(e){status.textContent=e.message;}finally{busy=false;scopeSelect.disabled=multi;input.disabled=!scope();}};
  let library;
  function lib(){return library||(library=import("https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs").catch(e=>{library=null;throw Error("Não foi possível carregar o leitor de Excel. Confira a conexão.");}));}
- input.onchange=async()=>{const file=input.files?.[0];if(!file||busy)return;busy=true;input.disabled=true;history.disabled=true;status.textContent="Lendo planilha...";
+ input.onchange=async()=>{const file=input.files?.[0];if(!file||busy||!scope())return;busy=true;input.disabled=true;history.disabled=true;scopeSelect.disabled=true;status.textContent="Lendo planilha...";
  try{
    if(!/\.xlsx$/i.test(file.name)||file.size>20*1024*1024)throw Error("Selecione um .xlsx de até 20 MB.");
    const XLSX=await lib();const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellFormula:false,sheetRows:50002});
    let found=[];for(const name of wb.SheetNames){const sheet=wb.Sheets[name];const raw=XLSX.utils.sheet_to_json(sheet,{header:1,raw:true,defval:"",blankrows:true});const fmt=XLSX.utils.sheet_to_json(sheet,{header:1,raw:false,defval:"",blankrows:true});if(raw.length>=50002)throw Error("Arquivo acima do limite de 50 mil linhas por aba.");try{found.push({name,...parse(raw,fmt)});}catch(e){if(!e.message.startsWith("Cabeçalho"))throw e;}}
    if(found.length!==1)throw Error(found.length?"Mais de uma aba contém o modelo SAP. Mantenha apenas uma aba de dados.":"Nenhuma aba contém as 10 colunas esperadas.");
-   if(!found[0].rows.length)throw Error("Nenhuma linha válida encontrada.");
-   if(!root.isConnected||!window.usuarioTemVisaoVonny("auditoria-deposito-perdas"))return;
-   if(!confirm("Salvar "+num(found[0].rows.length)+" linhas no banco de HOMOLOGAÇÃO? A importação anterior será preservada.")){status.textContent="Importação cancelada; base anterior preservada.";return;}
+   if(!found[0].rows.length)throw Error("Nenhuma linha válida encontrada.");const codigos=found[0].depositosOriginais;const invalidos=codigos.filter(c=>!Object.prototype.hasOwnProperty.call(DEPOSITOS,c));if(invalidos.length)throw Error("Depósito desconhecido ou vazio: "+invalidos.map(c=>c||"(vazio)").join(", "));if(!multi&&codigos.some(c=>c!==scope()))throw Error("Arquivo incompatível com "+depositoNome(scope())+". Encontrado: "+codigos.map(depositoNome).join("; ")+". Nenhum dado foi salvo.");if(multi&&new Set(found[0].rows.map(r=>r.deposito)).size<2)throw Error("O relatório múltiplo precisa conter linhas válidas de pelo menos dois depósitos.");
+   if(!root.isConnected||!window.usuarioTemVisaoVonny(permissao))return;
+   if(!confirm("Salvar "+num(found[0].rows.length)+" linhas no histórico "+(multi?"MÚLTIPLOS DEPÓSITOS":depositoNome(scope()))+" de HOMOLOGAÇÃO? A importação anterior será preservada.")){status.textContent="Importação cancelada; base anterior preservada.";return;}
    status.textContent="Gravando no Supabase...";
-   const id=await rpc("vn_deposito_salvar",{arquivo:file.name,dados:found[0]});
+   const id=await rpc("vn_deposito_salvar_escopo",{escopo:scope(),arquivo:file.name,dados:found[0]});
    await loadHistory(id);
- }catch(e){status.textContent="Importação não confirmada: "+(e.message||"Falha na leitura.")+" • base anterior preservada.";}finally{busy=false;input.value="";input.disabled=false;history.disabled=history.options.length<=1;}};
+ }catch(e){status.textContent="Importação não confirmada: "+(e.message||"Falha na leitura.")+" • base anterior preservada.";}finally{busy=false;input.value="";input.disabled=!scope();scopeSelect.disabled=multi;history.disabled=history.options.length<=1;}};
  function kpi(label,value,detail){const c=panel(cards);el("div",label,c,"font-size:11px;font-weight:700;text-transform:uppercase;opacity:.8");el("div",value,c,"font-weight:800;font-size:23px;color:var(--primary);margin:8px 0;");el("div",detail,c,"font-size:11px;opacity:.75");}
  const ordenacaoPorVisao=new Map();
  function draw(headers,rows,details){
@@ -129,7 +134,7 @@ window.vnAbrirAuditoriaDeposito=function(){
   footer.textContent=num(rows.length)+" registros • "+(ordem?"Ordenado por "+headers[ordem.col]+" ("+(ordem.direction===1?"crescente":"decrescente")+") • ":"")+"exibição limitada a 500; exportação inclui todos os resultados na mesma ordem.";
  }
  function render(){
-  if(!imported||!root.isConnected||!window.usuarioTemVisaoVonny("auditoria-deposito-perdas"))return;
+  if(!imported||!root.isConnected||!window.usuarioTemVisaoVonny(permissao))return;
   const term=norm(busca.value),context=imported.rows.filter(r=>(!dep.value||r.deposito===dep.value)&&(!grupo.value||r.grupo===grupo.value)&&(!term||norm(r.material+" "+r.descricao).includes(term)));
   filtered=context.filter(r=>!centro.value||r.centro===centro.value);
   const total=filtered.reduce((a,r)=>({q:a.q+r.quantidade,v:a.v+r.valor,t:a.t+r.transito}),{q:0,v:0,t:0});
@@ -137,7 +142,7 @@ window.vnAbrirAuditoriaDeposito=function(){
   const alerts=gaps(context,f,m).filter(r=>!centro.value||r.centro===centro.value);
   cards.replaceChildren();kpi("Saldo no depósito",num(total.q),"Utilização livre");kpi("Valor acumulado",money(total.v),"Val.utiliz.livre");kpi("Lojas",num(new Set(filtered.map(r=>r.centro)).size),"Centros no filtro");kpi("Materiais",num(new Set(filtered.map(r=>r.material)).size),"Materiais distintos");kpi("Alertas comparativos",num(alerts.length),"Investigar, não concluir erro");kpi("Em trânsito",num(total.t),"Saldo informado pelo SAP");
   dashboard.hidden=!(showDash||showAttention);results.hidden=showDash||showAttention; if(showDash)drawDash(filtered,alerts);if(showAttention)drawAttention(filtered,alerts); const v=mode.value;title.textContent=mode.selectedOptions[0].text;
-  if(v==="gaps")draw(["Centro","Material","Descrição","Qtd.","Mediana pares","Excesso","Múltiplo","Outras lojas","Valor (R$)"],alerts.map(a=>[a.centro,a.material,a.descricao,a.quantidade,a.mediana,a.excesso,Number(a.razao.toFixed(2)),a.pares,Number(a.valor.toFixed(2))]));
+  if(v==="gaps")draw(["Depósito","Centro","Material","Descrição","Qtd.","Mediana pares","Excesso","Múltiplo","Outras lojas","Valor (R$)"],alerts.map(a=>[depositoNome(a.deposito),a.centro,a.material,a.descricao,a.quantidade,a.mediana,a.excesso,Number(a.razao.toFixed(2)),a.pares,Number(a.valor.toFixed(2))]));
   else if(["lojas","produtos","grupos"].includes(v)){
    const key=v==="lojas"?r=>r.centro:v==="produtos"?r=>r.material:r=>r.grupo;
    const ranked=aggregate(filtered,key).sort((a,b)=>b.valor-a.valor), details=new Map(),byKey=new Map();
@@ -145,6 +150,7 @@ window.vnAbrirAuditoriaDeposito=function(){
    const rows=ranked.map(a=>{const row=[v==="grupos"?grupoNome(a.chave):a.chave,...(v==="produtos"?[a.descricao]:[]),a.quantidade,Number(a.valor.toFixed(2)),a.produtos.size,...(v==="lojas"?[]:[a.centros.size])];if(v!=="lojas")details.set(row,{title:v==="grupos"?grupoNome(a.chave):a.material+" — "+a.descricao,rows:byKey.get(a.chave)});return row;});
    draw([v==="lojas"?"Centro":v==="produtos"?"Material":"Grupo",...(v==="produtos"?["Descrição"]:[]),"Qtd.","Valor (R$)","Materiais distintos",...(v==="lojas"?[]:["Lojas distintas"])],rows,details);
   }
+  else if(v==="depositos"){const a=aggregate(filtered,r=>r.deposito).sort((a,b)=>b.valor-a.valor);draw(["Depósito","Qtd.","Valor (R$)","Materiais distintos","Lojas distintas"],a.map(x=>[depositoNome(x.chave),x.quantidade,Number(x.valor.toFixed(2)),x.produtos.size,x.centros.size]));}
   else if(v==="qualidade"){title.textContent="Qualidade dos dados — inconsistências do relatório";draw(["Linha","Material","Centro","Ocorrência"],imported.issues.filter(a=>!centro.value||a.centro===centro.value).map(a=>[a.linha,a.material,a.centro,a.motivo]));}
   else{const r=v==="transito"?filtered.filter(r=>r.transito!==0):filtered;draw(fields.map(f=>f[1]),r.map(a=>fields.map(([k])=>k==="grupo"?grupoNome(a[k]):a[k])));}
  }
@@ -165,13 +171,13 @@ window.vnAbrirAuditoriaDeposito=function(){
   el("h3","Painel de atenção • prioridades de auditoria",dashboard,"color:var(--primary);margin-bottom:10px;");
   el("p","Saldo da extração selecionada. Quantidades e valores elevados não comprovam novas perdas.",dashboard,"font-size:13px;margin-bottom:14px;");
   const grid=el("div",null,dashboard,"display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:14px;");
-  const pairs=aggregate(rows,r=>JSON.stringify([r.centro,r.material]));
+  const pairs=aggregate(rows,r=>JSON.stringify([r.deposito,r.centro,r.material]));
   function mini(title,items,metric,format){
    const c=panel(grid);el("h4",title,c,"margin-bottom:10px;");
    const t=el("table",null,c,"width:100%;border-collapse:collapse;font-size:12px;");
-   const h=el("tr",null,el("thead",null,t));["Centro","Material","Indicador"].forEach(x=>el("th",x,h,"text-align:center;padding:8px;"));
+   const h=el("tr",null,el("thead",null,t));["Depósito","Centro","Material","Indicador"].forEach(x=>el("th",x,h,"text-align:center;padding:8px;"));
    const body=el("tbody",null,t);
-   items.slice().filter(x=>metric(x)>0).sort((a,b)=>metric(b)-metric(a)).slice(0,10).forEach(a=>{const tr=el("tr",null,body);const x=el("td",a.centro,tr,"padding:7px;text-align:center;border-top:1px solid var(--border-color);");const desc=el("td",null,tr,"padding:7px;text-align:center;border-top:1px solid var(--border-color);");el("strong",a.material,desc);el("div",a.descricao,desc,"font-size:11px;white-space:normal;");el("td",format(metric(a)),tr,"padding:7px;text-align:center;font-weight:700;color:var(--primary);border-top:1px solid var(--border-color);");});
+   items.slice().filter(x=>metric(x)>0).sort((a,b)=>metric(b)-metric(a)).slice(0,10).forEach(a=>{const tr=el("tr",null,body);el("td",a.deposito,tr,"padding:7px;text-align:center;border-top:1px solid var(--border-color);");const x=el("td",a.centro,tr,"padding:7px;text-align:center;border-top:1px solid var(--border-color);");const desc=el("td",null,tr,"padding:7px;text-align:center;border-top:1px solid var(--border-color);");el("strong",a.material,desc);el("div",a.descricao,desc,"font-size:11px;white-space:normal;");el("td",format(metric(a)),tr,"padding:7px;text-align:center;font-weight:700;color:var(--primary);border-top:1px solid var(--border-color);");});
    if(!body.childNodes.length)el("p","Sem registros positivos.",c,"font-size:12px;");
   }
   mini("Maior saldo por loja e material",pairs,a=>a.quantidade,num);
@@ -188,14 +194,14 @@ window.vnAbrirAuditoriaDeposito=function(){
     for(const i of list){const day=new Date(i.criado_em).toLocaleDateString("en-CA",{timeZone:"America/Sao_Paulo"});if(days.has(day))continue;days.add(day);chosen.push(i);if(chosen.length===10)break;}
     if(chosen.length<2){out.textContent="São necessárias importações em pelo menos dois dias diferentes.";return;}
     const hist=new Map(),snapshotId=selectedRecord.id;
-    const filter={dep:dep.value,centro:centro.value,grupo:grupo.value,term:norm(busca.value)};
+    const filter={scope:scope(),dep:dep.value,centro:centro.value,grupo:grupo.value,term:norm(busca.value)};
     for(const i of chosen.reverse()){
-     const rec=i.id===snapshotId?selectedRecord:await rpc("vn_deposito_abrir",{ref:i.id});
+     const rec=i.id===snapshotId?selectedRecord:await rpc("vn_deposito_abrir_escopo",{escopo:filter.scope,ref:i.id});
      if(!active()||!out.isConnected)return;
      if(!rec?.dados?.rows)throw Error("Uma importação não pôde ser recuperada.");
      const source=rec.dados.rows.filter(r=>(!filter.dep||r.deposito===filter.dep)&&(!filter.centro||r.centro===filter.centro)&&(!filter.grupo||grupoCodigo(r.grupo)===filter.grupo)&&(!filter.term||norm(r.material+" "+r.descricao).includes(filter.term)));
-     for(const a of aggregate(source,r=>JSON.stringify([r.centro,r.material]))){
-      if(!hist.has(a.chave))hist.set(a.chave,{centro:a.centro,material:a.material,descricao:a.descricao,observacoes:[],presencas:0});
+     for(const a of aggregate(source,r=>JSON.stringify([r.deposito,r.centro,r.material]))){
+      if(!hist.has(a.chave))hist.set(a.chave,{deposito:a.deposito,centro:a.centro,material:a.material,descricao:a.descricao,observacoes:[],presencas:0});
       const item=hist.get(a.chave);item.observacoes.push({id:i.id,q:a.quantidade,v:a.valor});if(a.quantidade>0)item.presencas++;
      }
     }
@@ -205,8 +211,8 @@ window.vnAbrirAuditoriaDeposito=function(){
     const first=chosen[0].id,last=chosen[chosen.length-1].id;
     const items=[...hist.values()].map(a=>{const inicio=a.observacoes.find(x=>x.id===first),fim=a.observacoes.find(x=>x.id===last);return {...a,delta:inicio&&fim?fim.q-inicio.q:null,deltaV:inicio&&fim?fim.v-inicio.v:null,atual:fim?.q??null};}).filter(a=>a.presencas>=2||a.delta>0||a.deltaV>0).sort((a,b)=>b.presencas-a.presencas||(b.deltaV??0)-(a.deltaV??0));
     const wrap=el("div",null,out,"overflow:auto;max-height:480px;");const t=el("table",null,wrap,"width:100%;border-collapse:collapse;font-size:12px;");const hr=el("tr",null,el("thead",null,t));
-    ["Centro","Material","Descrição","Dias com saldo positivo","Saldo final","Variação qtd.","Variação valor"].forEach(x=>el("th",x,hr,"text-align:center;padding:8px;"));
-    const tb=el("tbody",null,t);items.slice(0,200).forEach(a=>{const tr=el("tr",null,tb);[a.centro,a.material,a.descricao,a.presencas+" / "+chosen.length,a.atual===null?"—":num(a.atual),a.delta===null?"—":num(a.delta),a.deltaV===null?"—":money(a.deltaV)].forEach(x=>el("td",String(x),tr,"text-align:center;padding:8px;border-top:1px solid var(--border-color);"));});
+    ["Depósito","Centro","Material","Descrição","Dias com saldo positivo","Saldo final","Variação qtd.","Variação valor"].forEach(x=>el("th",x,hr,"text-align:center;padding:8px;"));
+    const tb=el("tbody",null,t);items.slice(0,200).forEach(a=>{const tr=el("tr",null,tb);[a.deposito,a.centro,a.material,a.descricao,a.presencas+" / "+chosen.length,a.atual===null?"—":num(a.atual),a.delta===null?"—":num(a.delta),a.deltaV===null?"—":money(a.deltaV)].forEach(x=>el("td",String(x),tr,"text-align:center;padding:8px;border-top:1px solid var(--border-color);"));});
     el("p",items.length+" pares loja/material identificados • até 200 exibidos. Não soma os saldos de dias diferentes.",out,"font-size:12px;margin-top:10px;");
    }catch(e){if(out.isConnected)out.textContent="Não foi possível analisar: "+e.message;}finally{b.disabled=false;}
   });
@@ -220,6 +226,7 @@ window.vnAbrirAuditoriaDeposito=function(){
    for(const a of top){const line=el("div",null,c,"margin:9px 0;");const caption=el("div",null,line,"display:flex;justify-content:space-between;gap:10px;font-size:12px;margin-bottom:4px;");el("span",label(a),caption,"overflow-wrap:anywhere;");el("strong",format(value(a)),caption,"white-space:nowrap;");const track=el("div",null,line,"height:9px;background:var(--pink-light);border-radius:8px;overflow:hidden;");el("div",null,track,"height:100%;background:var(--primary);border-radius:8px;width:"+100*value(a)/max+"%;");}
    if(!top.length)el("p","Sem valores positivos neste filtro.",c,"font-size:12px;");
   }
+  if(multi)chart("Valor acumulado por depósito",aggregate(rows,r=>r.deposito),a=>depositoNome(a.chave),a=>a.valor,money);
   chart("Top 10 lojas • valor acumulado",aggregate(rows,r=>r.centro),a=>a.chave,a=>a.valor,money);
   chart("Top 10 materiais • valor acumulado",aggregate(rows,r=>r.material),a=>a.material+" · "+a.descricao,a=>a.valor,money);
   chart("Top 10 grupos • saldo",aggregate(rows,r=>r.grupo),a=>grupoNome(a.chave),a=>a.quantidade,num);
@@ -227,6 +234,6 @@ window.vnAbrirAuditoriaDeposito=function(){
   chart("Alertas comparativos por loja",[...counts].map(([centro,n])=>({centro,n})),a=>a.centro,a=>a.n,num);
   el("p","Os gráficos respeitam os filtros atuais. Saldos positivos exibidos nos rankings; não representam perdas ocorridas no período.",dashboard,"font-size:12px;margin-top:14px;opacity:.8;");
  }
- (async()=>{busy=true;input.disabled=true;try{catalogo=await rpc("vn_deposito_grupos");await loadHistory();}catch(e){if(active())status.textContent="Não foi possível recuperar a base: "+e.message;}finally{busy=false;input.disabled=false;}})();
+ (async()=>{busy=true;scopeSelect.disabled=true;input.disabled=true;try{catalogo=await rpc("vn_deposito_grupos");await loadHistory();}catch(e){if(active())status.textContent="Não foi possível recuperar a base: "+e.message;}finally{busy=false;scopeSelect.disabled=multi;input.disabled=!scope();}})();
 };
 })();

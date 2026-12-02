@@ -65,7 +65,7 @@ Deno.serve(async (req) => {
     const url = Deno.env.get("SUPABASE_URL")!;
     const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
-    if (!url || !key || !anon || url.includes("ugtfkulvalxmnxfwcoxk")) return reply(503, "Configuração exclusiva de produção obrigatória.");
+    if (!url || !key || !anon || url !== "https://jbpckngsrpkkiibpevwb.supabase.co") return reply(503, "Configuração exclusiva de produção obrigatória.");
     const token = req.headers.get("authorization")?.match(/^Bearer (.+)$/i)?.[1];
     if (!token) return reply(401, "Sessão inválida.");
     const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });

@@ -29,6 +29,8 @@ const titles = {
     'recebimento': 'Setor de Recebimento & Lojas',
     'auditoria': 'Auditoria',
     'auditoria-lojas': 'Auditoria de unidades',
+    'auditoria-administracao': 'Administração da Auditoria',
+    'auditoria-deposito-perdas': 'Auditoria de Depósitos de Perdas',
     'auditoria-usuarios': 'Auditoria de usuários excluídos',
     'historico': 'Histórico de Acessos e Ações',
     'administrativo': 'Administrativo — Usuários, Visões e Backup'
@@ -50,7 +52,7 @@ window._VN_USUARIOS_KEY = 'homologacao:vonny_intranet_usuarios_v1';
 window._VN_SESSAO_KEY = 'homologacao:vonny_intranet_sessao_v1';
 
 window._VN_TODAS_VISOES = ['inicio', 'controladoria', 'recebimento', 'auditoria', 'historico', 'administrativo'];
-const vnGruposVisoes={controladoria:['controladoria-agenda','controladoria-unidades'],recebimento:['recebimento-mercadorias','recebimento-avarias'],auditoria:['auditoria-lojas','auditoria-usuarios']};
+const vnGruposVisoes={controladoria:['controladoria-agenda','controladoria-unidades'],recebimento:['recebimento-mercadorias','recebimento-avarias'],auditoria:['auditoria-lojas','auditoria-usuarios','auditoria-deposito-perdas']};
 function vnExpandirVisoes(visoes){var v=new Set(visoes||[]);['controladoria','recebimento'].forEach(g=>{if(v.has(g))vnGruposVisoes[g].forEach(k=>v.add(k));});return v;}
 window._VN_MASCARA_SENHA_ATIVA = '••••••••';
 window._VN_SENHA_EDITADA_NO_FORM = false;
@@ -63,7 +65,7 @@ window._VN_ROTULOS_VISAO = {
     'financeiro': 'Financeiro (legado)',
     'controladoria-agenda':'Controladoria · Agenda', 'controladoria-unidades':'Controladoria · Unidades',
     'recebimento-mercadorias':'Recebimento · Mercadorias', 'recebimento-avarias':'Recebimento · Avarias',
-    'auditoria-lojas':'Auditoria · Unidades', 'auditoria-usuarios':'Auditoria · Usuários excluídos',
+    'auditoria-deposito-perdas':'Auditoria · Depósitos de Perdas', 'auditoria-lojas':'Auditoria · Unidades', 'auditoria-usuarios':'Auditoria · Usuários excluídos',
     'historico': 'Histórico',
     'administrativo': 'Administrativo'
 };
@@ -191,8 +193,9 @@ window.usuarioTemVisaoVonny = function(chave) {
     var conta=window.obterContaLogadaVonny();
     if(!conta||String(conta.status||'').toUpperCase()!=='ATIVO')return false;
     var v=vnExpandirVisoes(conta.visoes);
+    if(chave==='auditoria-administracao')return v.has('auditoria-lojas')||v.has('auditoria-usuarios');
     if(vnGruposVisoes[chave])return vnGruposVisoes[chave].some(k=>v.has(k));
-    return ['inicio','historico','administrativo','controladoria-agenda','controladoria-unidades','recebimento-mercadorias','recebimento-avarias','auditoria-lojas','auditoria-usuarios'].includes(chave)&&v.has(chave);
+    return ['inicio','historico','administrativo','controladoria-agenda','controladoria-unidades','recebimento-mercadorias','recebimento-avarias','auditoria-lojas','auditoria-usuarios','auditoria-deposito-perdas'].includes(chave)&&v.has(chave);
 };
 
 window.obterPrimeiraVisaoLiberadaVonny = function() {
@@ -1115,7 +1118,7 @@ function loadModule(moduleName, event) {
     }
 
     document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
-    const navKey = Object.keys(vnGruposVisoes).find(g=>vnGruposVisoes[g].includes(moduleName)) || moduleName;
+    const navKey = moduleName==='auditoria-administracao'?'auditoria':(Object.keys(vnGruposVisoes).find(g=>vnGruposVisoes[g].includes(moduleName)) || moduleName);
     const activeNav = document.getElementById('nav-' + navKey);
     if (activeNav) activeNav.classList.add('active');
 
@@ -1247,6 +1250,7 @@ function loadModule(moduleName, event) {
         return;
     }
 
+    if(moduleName==='auditoria-deposito-perdas'){if(typeof window.vnAbrirAuditoriaDeposito==='function')window.vnAbrirAuditoriaDeposito();return;}
     if(moduleName==='auditoria'||moduleName.startsWith('auditoria-')){vnAbrirAuditoria(moduleName);return;}
     if(!Object.prototype.hasOwnProperty.call(modulePaths,moduleName))return;
     const caminhos = modulePaths[moduleName];
@@ -1287,9 +1291,13 @@ async function vnAbrirAuditoria(chave){
     function el(tag,t,parent){var n=document.createElement(tag);n.textContent=t;parent.appendChild(n);return n;}
     el('h2',titles[chave]||'Auditoria',box);
     if(chave==='auditoria'){
+        ['auditoria-deposito-perdas','auditoria-administracao'].filter(k=>window.usuarioTemVisaoVonny(k)).forEach(k=>{var b=el('button',k==='auditoria-administracao'?'Administração':titles[k],box);b.type='button';b.className='btn-action';b.style.margin='8px';b.onclick=()=>loadModule(k);});return;
+    }
+    if(chave==='auditoria-administracao'){
+        var back=el('button','Voltar para Auditoria',box);back.className='btn-voltar';back.onclick=()=>loadModule('auditoria');
         ['auditoria-lojas','auditoria-usuarios'].filter(k=>window.usuarioTemVisaoVonny(k)).forEach(k=>{var b=el('button',titles[k],box);b.type='button';b.className='btn-action';b.style.margin='8px';b.onclick=()=>loadModule(k);});return;
     }
-    var voltar=el('button','Voltar para Auditoria',box);voltar.className='btn-voltar';voltar.onclick=()=>loadModule('auditoria');
+    var voltar=el('button','Voltar para Auditoria',box);voltar.className='btn-voltar';voltar.onclick=()=>loadModule('auditoria-administracao');
     var status=el('p','Consultando registros do Supabase...',box);
     try{
         var r=await obterClienteSupabase().rpc('vn_consultar_auditoria',{chave:chave});

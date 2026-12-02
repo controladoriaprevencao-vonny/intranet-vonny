@@ -601,6 +601,88 @@ window.restaurarUsuarioVonny = function(id) {
     alert('Selecione as visões permitidas e clique em Cadastrar / Salvar Usuário. O e-mail será enviado automaticamente.');
 };
 
+function vnCatalogoVisoes(){
+    const grupos=[['Geral',['inicio','historico']],['Controladoria',vnGruposVisoes.controladoria],['Recebimento',vnGruposVisoes.recebimento],['Auditoria',vnGruposVisoes.auditoria],['Administrativo',['administrativo']]];
+    return grupos.map(([nome,keys])=>({nome,keys}));
+}
+function vnContarVisoes(visoes){
+    const exp=vnExpandirVisoes(visoes);
+    return vnCatalogoVisoes().flatMap(g=>g.keys).filter(k=>exp.has(k)).length;
+}
+function vnVisoesParaSalvar(original,selecionadas){
+    const keys=vnCatalogoVisoes().flatMap(g=>g.keys);
+    // Preserve legacy keys not displayed, except broad group aliases which would re-enable removed children.
+    return [...new Set([...keys.filter(k=>selecionadas.has(k)),...(original||[]).filter(k=>!keys.includes(k)&&!['controladoria','recebimento'].includes(k))])];
+}
+window.abrirVisoesUsuarioVonny=async function(id){
+    if(!vnConta||!window.usuarioTemVisaoVonny('administrativo')||document.getElementById('vnDialogVisoesUsuario'))return;
+    const tabela=document.getElementById('vnUsuariosCorpo');
+    const actor=vnConta.id;
+    try{
+        const res=await obterClienteSupabase().from('intranet_perfis').select('id,nome,usuario,visoes').eq('id',id).single();
+        if(res.error)throw res.error;
+        if(!tabela?.isConnected||vnConta?.id!==actor||!window.usuarioTemVisaoVonny('administrativo')||document.getElementById('vnDialogVisoesUsuario'))return;
+        const alvo=res.data, original=Array.isArray(alvo.visoes)?alvo.visoes.slice():[], exp=vnExpandirVisoes(original);
+        const protegido=id===actor||id==='8e039fbd-d9ab-437a-8dca-41468afc8d40';
+        const dlg=document.createElement('dialog');
+        dlg.id='vnDialogVisoesUsuario';dlg.style.cssText='margin:auto;width:min(94vw,760px);max-height:85vh;overflow:auto;padding:22px;border:1px solid var(--border-color);border-radius:14px;background:var(--bg-card);color:var(--text-dark);';
+        function el(tag,text,parent,css){const e=document.createElement(tag);if(text!==null)e.textContent=text;if(css)e.style.cssText=css;parent.appendChild(e);return e;}
+        function button(text,parent,fn){const b=el('button',text,parent);b.type='button';b.className='vn-brand-btn';b.onclick=fn;return b;}
+        el('h2','Visões permitidas',dlg,'color:var(--primary);margin:0 0 6px;');
+        el('p',alvo.nome+' · '+alvo.usuario,dlg,'font-weight:700;margin-bottom:8px;');
+        el('p',protegido?'Consulta somente leitura: seu próprio perfil e o Administrador Master estão protegidos nesta janela.':'Marque ou desmarque as funcionalidades desejadas. As alterações só serão aplicadas ao salvar.',dlg,'font-size:13px;margin-bottom:12px;');
+        const resumo=el('p','',dlg,'font-size:13px;font-weight:700;color:var(--primary);margin-bottom:10px;');
+        const ferramentas=el('div',null,dlg,'display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;');
+        const grid=el('div',null,dlg,'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px;');
+        const checks=[],groups=[];
+        const labels={'inicio':'Início e Boas-Vindas','historico':'Histórico de acessos','controladoria-agenda':'Agenda','controladoria-unidades':'Painel Geral de Unidades & Redes','recebimento-mercadorias':'Recebimento de mercadorias','recebimento-avarias':'Avarias / Vencimentos / Furtos','auditoria-deposito-perdas':'Auditoria de Depósito Individual','auditoria-depositos-multiplos':'Auditoria de Múltiplos Depósitos','auditoria-lojas':'Alterações e exclusões de unidades','auditoria-usuarios':'Usuários excluídos','administrativo':'Gestão de usuários e backup — acesso completo'};
+        let saving=false,save;
+        const atual=()=>new Set(checks.filter(c=>c.checked).map(c=>c.value));
+        const initial=new Set(vnCatalogoVisoes().flatMap(g=>g.keys).filter(k=>exp.has(k)));
+        function mudou(){const v=atual();return v.size!==initial.size||[...v].some(k=>!initial.has(k));}
+        function refresh(){resumo.textContent=atual().size+' de '+checks.length+' visões liberadas';for(const g of groups){const n=g.items.filter(c=>c.checked).length;g.check.checked=n===g.items.length;g.check.indeterminate=n>0&&n<g.items.length;}if(save)save.disabled=protegido||saving||!mudou()||!atual().size;}
+        for(const g of vnCatalogoVisoes()){
+            const field=el('fieldset',null,grid,'min-width:0;padding:12px;border:1px solid var(--border-color);border-radius:10px;');
+            el('legend',g.nome,field,'font-weight:700;color:var(--primary);padding:0 6px;');
+            const label=el('label',null,field,'display:flex;gap:8px;align-items:center;font-size:12px;font-weight:700;margin-bottom:10px;');
+            const all=el('input',null,label);all.type='checkbox';all.disabled=protegido;all.setAttribute('aria-label','Liberar todas as visões de '+g.nome);el('span','Todas deste grupo',label);
+            const items=[];groups.push({check:all,items});
+            for(const k of g.keys){const l=el('label',null,field,'display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.4;margin:8px 0;');
+                const c=el('input',null,l);c.type='checkbox';c.value=k;c.checked=initial.has(k);c.disabled=protegido;c.onchange=refresh;el('span',labels[k]||k,l);checks.push(c);items.push(c);}
+            all.onchange=()=>{items.forEach(c=>c.checked=all.checked);refresh();};
+        }
+        const liberar=button('Liberar todas',ferramentas,()=>{checks.forEach(c=>c.checked=true);refresh();});
+        const desmarcar=button('Desmarcar todas',ferramentas,()=>{checks.forEach(c=>c.checked=false);refresh();});
+        liberar.disabled=desmarcar.disabled=protegido;
+        const msg=el('p','',dlg,'font-size:13px;margin-top:12px;');msg.setAttribute('role','status');
+        const foot=el('div',null,dlg,'display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:14px;');
+        const cancel=button(protegido?'Fechar':'Cancelar',foot,()=>{if(!saving)dlg.close();});
+        save=button('Salvar visões',foot,async()=>{
+            if(saving||protegido||!mudou()||!atual().size||vnConta?.id!==actor||!window.usuarioTemVisaoVonny('administrativo'))return;
+            const visoes=vnVisoesParaSalvar(original,atual());
+            if(!confirm('Salvar as novas permissões de '+alvo.nome+'?'))return;
+            saving=true;cancel.disabled=true;checks.forEach(c=>c.disabled=true);groups.forEach(g=>g.check.disabled=true);liberar.disabled=desmarcar.disabled=true;refresh();msg.textContent='Salvando no Supabase…';
+            let gravado=false;
+            try{
+                if(original.some(k=>!/^[-a-z]+$/.test(k)))throw Error('Permissões antigas inválidas. Consulte o administrador.');
+                const r=await obterClienteSupabase().from('intranet_perfis').update({visoes}).eq('id',id).eq('visoes','{'+original.join(',')+'}').select('id,visoes').single();
+                if(r.error||!r.data||JSON.stringify(r.data.visoes)!==JSON.stringify(visoes))throw Error('Alteração não confirmada. O perfil pode ter sido atualizado por outro administrador. Feche e reabra a janela.');
+                gravado=true;
+                window.registrarHistoricoVonny('EDITAR','Atualizou visões de '+alvo.usuario,'USUARIOS');
+                dlg.close();
+                await window.renderizarUsuariosVonny();
+                alert('Visões atualizadas no Supabase.');
+            }catch(e){if(gravado){alert('Visões salvas. Atualize a lista para visualizar.');}else{msg.textContent=e.message||'Não foi possível salvar.';}}
+            finally{saving=false;cancel.disabled=false;checks.forEach(c=>c.disabled=protegido);groups.forEach(g=>g.check.disabled=protegido);liberar.disabled=desmarcar.disabled=protegido;refresh();}
+        });
+        save.style.cssText+=';background:var(--vn-brand-action,#B91E63);color:white;';
+        if(protegido){save.hidden=true;ferramentas.hidden=true;}
+        dlg.addEventListener('cancel',e=>{if(saving)e.preventDefault();});
+        dlg.addEventListener('close',()=>dlg.remove(),{once:true});
+        document.body.appendChild(dlg);refresh();dlg.showModal();
+    }catch(e){alert('Não foi possível consultar as visões: '+(e.message||'erro desconhecido'));}
+};
+
 window.renderizarUsuariosVonny = async function() {
     var corpo = document.getElementById('vnUsuariosCorpo');
     if (!corpo || !window.usuarioTemVisaoVonny('administrativo')) return;
@@ -622,13 +704,8 @@ window.renderizarUsuariosVonny = async function() {
             : 'background:rgba(239,68,68,0.16);color:#EF4444;';
         var trocaBadge = '<span style="opacity:0.65;font-size:11px;">Gerenciada pelo Supabase Auth</span>';
 
-        var visoesArr = Array.isArray(u.visoes) ? u.visoes : [];
-        var badgesVisoes = visoesArr.length
-            ? visoesArr.map(function(v) {
-                var rotulo = window._VN_ROTULOS_VISAO[v] || v;
-                return '<span class="vn-perm-badge">' + escaparHtmlEmail(rotulo) + '</span>';
-            }).join('')
-            : '<span style="opacity:0.6;">Nenhuma visão</span>';
+        var totalVisoes=vnContarVisoes(u.visoes);
+        var badgesVisoes='<button type="button" class="vn-brand-btn" style="white-space:nowrap;min-height:30px;padding:6px 10px;font-size:11px;" onclick="window.abrirVisoesUsuarioVonny('+idArg+')" title="Consultar e gerenciar visões"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Visões ('+totalVisoes+')</button>';
 
         return '<tr style="border-bottom:1px solid var(--border-color);">' +
             '<td style="padding:9px 12px;font-weight:600;">' + escaparHtmlEmail(u.nome) + '</td>' +

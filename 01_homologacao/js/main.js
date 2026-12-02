@@ -532,8 +532,8 @@ window.salvarUsuarioVonny = async function(event) {
         alert('Perfil atualizado no Supabase.');
     } catch(e) { console.error(e); alert('Falha ao atualizar perfil: '+(e.message || 'erro desconhecido')); }
 };
-window.excluirUsuarioVonny = async function(id) {
-    if (!window.usuarioTemVisaoVonny('administrativo') || id === vnConta.id) return;
+window.desativarUsuarioVonny = async function(id) {
+    if (!window.usuarioTemVisaoVonny('administrativo') || id === vnConta.id || id === '8e039fbd-d9ab-437a-8dca-41468afc8d40') return;
     if (!confirm('Desativar este usuário? A conta continuará no Auth, mas perderá o acesso à intranet.')) return;
     try {
         var {error} = await obterClienteSupabase().from('intranet_perfis').update({status:'INATIVO'}).eq('id',id).select('id').single();
@@ -543,12 +543,58 @@ window.excluirUsuarioVonny = async function(id) {
     } catch(e) { console.error(e); alert('Não foi possível desativar o perfil.'); }
 };
 
+var vnExclusoesEmAndamento = new Set();
+var vnUsuariosArquivados = [];
+window.excluirUsuarioVonny = async function(id) {
+    if (!window.usuarioTemVisaoVonny('administrativo') || !vnConta || id === vnConta.id || id === '8e039fbd-d9ab-437a-8dca-41468afc8d40' || vnExclusoesEmAndamento.has(id)) return;
+    var alvo = window.obterUsuariosVonny().find(function(u){return u.id===id;});
+    if (!alvo || !confirm('Excluir definitivamente o acesso de '+alvo.nome+'? O cadastro será preservado no histórico e o e-mail poderá ser reutilizado.')) return;
+    vnExclusoesEmAndamento.add(id);
+    try {
+        var resposta = await vnChamarGestaoUsuarios({acao:'excluir_usuario',id:id});
+        window.registrarHistoricoVonny('EXCLUIR','Excluiu e arquivou um perfil.','USUARIOS');
+        alert(resposta.message);
+    } catch(e) { alert(e.message || 'Não foi possível excluir o usuário.'); }
+    finally { vnExclusoesEmAndamento.delete(id); await window.renderizarUsuariosVonny(); }
+};
+window.renderizarUsuariosArquivadosVonny = async function() {
+    var corpo=document.getElementById('vnUsuariosArquivadosCorpo');
+    if (!corpo || !window.usuarioTemVisaoVonny('administrativo')) return;
+    vnUsuariosArquivados=[];
+    try {
+        var r=await obterClienteSupabase().from('intranet_usuarios_excluidos').select('id,nome,email,usuario,cargo,departamento,visoes,excluido_em,solicitado_em').order('solicitado_em',{ascending:false}).limit(500);
+        if (r.error) throw r.error;
+        if(!corpo.isConnected || !window.usuarioTemVisaoVonny('administrativo')) return;
+        vnUsuariosArquivados=r.data||[];
+        var atuais=window.obterUsuariosVonny();
+        corpo.innerHTML=vnUsuariosArquivados.map(function(u){
+            var existe=atuais.some(function(a){return a.email.toLowerCase()===u.email.toLowerCase() || a.usuario.toLowerCase()===u.usuario.toLowerCase();});
+            var estado=!u.excluido_em?'Exclusão pendente':existe?'Recadastrado ou em uso':'Excluído';
+            return '<tr><td>'+escaparHtmlEmail(u.nome)+'</td><td>'+escaparHtmlEmail(u.email)+'</td><td>'+escaparHtmlEmail(u.usuario)+'</td><td>'+escaparHtmlEmail(u.excluido_em?new Date(u.excluido_em).toLocaleString('pt-BR'):'—')+'</td><td>'+escaparHtmlEmail(estado)+'</td><td>'+((u.excluido_em&&!existe)?'<button type="button" onclick="window.restaurarUsuarioVonny('+escaparAtributoJs(u.id)+')">Restaurar cadastro</button>':'—')+'</td></tr>';
+        }).join('') || '<tr><td colspan="6">Nenhum usuário excluído.</td></tr>';
+    } catch(e) { if(corpo.isConnected) corpo.textContent='Não foi possível consultar o histórico de excluídos.'; }
+};
+window.restaurarUsuarioVonny = function(id) {
+    if(!window.usuarioTemVisaoVonny('administrativo')) return;
+    var alvo=vnUsuariosArquivados.find(function(u){return u.id===id && u.excluido_em;});
+    if(!alvo) return;
+    if(window.obterUsuariosVonny().some(function(u){return u.email.toLowerCase()===alvo.email.toLowerCase() || u.usuario.toLowerCase()===alvo.usuario.toLowerCase();})) {alert('E-mail ou usuário já está cadastrado.');return;}
+    if(!confirm('Restaurar os dados do cadastro? Revise as permissões antes de salvar. Uma nova senha será definida pelo usuário.')) return;
+    window.limparFormularioUsuarioVonny();
+    var campos={vnUserNome:alvo.nome,vnUserEmail:alvo.email,vnUserCargo:alvo.cargo,vnUserDepartamento:alvo.departamento,vnUserLogin:alvo.usuario,vnUserStatus:'ATIVO'};
+    Object.keys(campos).forEach(function(k){var el=document.getElementById(k);if(el)el.value=campos[k]||'';});
+    document.querySelectorAll('.vn-chk-visao').forEach(function(chk){chk.checked=false;});
+    var nome=document.getElementById('vnUserNome');if(nome){nome.scrollIntoView({behavior:'smooth',block:'center'});nome.focus();}
+    alert('Selecione as visões permitidas e clique em Cadastrar / Salvar Usuário. O e-mail será enviado automaticamente.');
+};
+
 window.renderizarUsuariosVonny = async function() {
     var corpo = document.getElementById('vnUsuariosCorpo');
     if (!corpo || !window.usuarioTemVisaoVonny('administrativo')) return;
     try { await vnCarregarUsuarios(); } catch(e) { console.error(e); corpo.textContent='Erro ao consultar perfis no Supabase.'; return; }
     if (!window.usuarioTemVisaoVonny('administrativo') || !corpo.isConnected) return;
     var usuarios = window.obterUsuariosVonny();
+    await window.renderizarUsuariosArquivadosVonny();
 
     if (!usuarios.length) {
         corpo.innerHTML = '<tr><td colspan="9" style="padding:14px;text-align:center;opacity:0.7;">Nenhum usuário cadastrado.</td></tr>';
@@ -585,7 +631,7 @@ window.renderizarUsuariosVonny = async function() {
 
                 (u.status === 'ATIVO' ? '<button type="button" onclick="window.reenviarEmailUsuarioVonny(' + idArg + ')" title="Reenviar e-mail de acesso" style="padding:4px 9px;background:#E83B84;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:5px;"><i class="fa-solid fa-envelope"></i> Reenviar E-mail</button>' : '') +
                 (u.status === 'ATIVO' && vnConta && u.id !== vnConta.id ? '<button type="button" onclick="window.resetarSenhaUsuarioVonny(' + idArg + ')" title="Resetar senha e enviar link de redefinição" style="padding:4px 9px;background:#B45309;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:5px;"><i class="fa-solid fa-key"></i> Resetar Senha</button>' : '') +
-                '<button type="button" onclick="window.excluirUsuarioVonny(' + idArg + ')" style="padding:4px 9px;color:#EF4444;cursor:pointer;">Desativar</button>' +
+                (vnConta && u.id !== vnConta.id && u.id !== '8e039fbd-d9ab-437a-8dca-41468afc8d40' ? '<button type="button" onclick="window.desativarUsuarioVonny(' + idArg + ')" style="padding:4px 9px;color:#B45309;cursor:pointer;margin-right:5px;">Desativar</button><button type="button" onclick="window.excluirUsuarioVonny(' + idArg + ')" style="padding:4px 9px;background:#B91C1C;color:white;border:0;border-radius:5px;cursor:pointer;">Excluir</button>' : '') +
 
             '</td>' +
         '</tr>';

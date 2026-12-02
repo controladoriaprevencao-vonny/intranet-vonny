@@ -532,16 +532,26 @@ window.salvarUsuarioVonny = async function(event) {
         alert('Perfil atualizado no Supabase.');
     } catch(e) { console.error(e); alert('Falha ao atualizar perfil: '+(e.message || 'erro desconhecido')); }
 };
-window.desativarUsuarioVonny = async function(id) {
-    if (!window.usuarioTemVisaoVonny('administrativo') || id === vnConta.id || id === '8e039fbd-d9ab-437a-8dca-41468afc8d40') return;
-    if (!confirm('Desativar este usuário? A conta continuará no Auth, mas perderá o acesso à intranet.')) return;
+var vnStatusUsuariosEmAndamento = new Set();
+async function vnAlterarStatusUsuario(id, novoStatus) {
+    if (!window.usuarioTemVisaoVonny('administrativo') || !vnConta || id === vnConta.id || id === '8e039fbd-d9ab-437a-8dca-41468afc8d40' || vnStatusUsuariosEmAndamento.has(id)) return;
+    if (novoStatus !== 'ATIVO' && novoStatus !== 'INATIVO') return;
+    var alvo = window.obterUsuariosVonny().find(function(u){return u.id === id;});
+    if (!alvo || alvo.status === novoStatus) return;
+    var reativar = novoStatus === 'ATIVO';
+    var mensagem = reativar ? 'Reativar o acesso de '+alvo.nome+'? A senha e as permissões existentes serão mantidas.' : 'Desativar o acesso de '+alvo.nome+'? A conta continuará cadastrada no Supabase.';
+    if (!confirm(mensagem)) return;
+    vnStatusUsuariosEmAndamento.add(id);
     try {
-        var {error} = await obterClienteSupabase().from('intranet_perfis').update({status:'INATIVO'}).eq('id',id).select('id').single();
-        if(error) throw error;
-        await window.renderizarUsuariosVonny();
-        window.registrarHistoricoVonny('EDITAR','Desativou um perfil.','USUARIOS');
-    } catch(e) { console.error(e); alert('Não foi possível desativar o perfil.'); }
-};
+        var {data,error} = await obterClienteSupabase().from('intranet_perfis').update({status:novoStatus}).eq('id',id).eq('status',alvo.status).select('id,status').single();
+        if(error || !data || data.status !== novoStatus) throw Error('Alteração não confirmada pelo banco. Atualize a lista e tente novamente.');
+        window.registrarHistoricoVonny('EDITAR', reativar ? 'Reativou um perfil.' : 'Desativou um perfil.','USUARIOS');
+        alert(reativar ? 'Usuário reativado com sucesso!' : 'Usuário desativado com sucesso!');
+    } catch(e) { console.error(e); alert(e.message || 'Não foi possível alterar o status do perfil.'); }
+    finally { vnStatusUsuariosEmAndamento.delete(id); await window.renderizarUsuariosVonny(); }
+}
+window.desativarUsuarioVonny = function(id) { return vnAlterarStatusUsuario(id,'INATIVO'); };
+window.reativarUsuarioVonny = function(id) { return vnAlterarStatusUsuario(id,'ATIVO'); };
 
 var vnExclusoesEmAndamento = new Set();
 var vnUsuariosArquivados = [];
@@ -631,7 +641,7 @@ window.renderizarUsuariosVonny = async function() {
 
                 (u.status === 'ATIVO' ? '<button type="button" onclick="window.reenviarEmailUsuarioVonny(' + idArg + ')" title="Reenviar e-mail de acesso" style="padding:4px 9px;background:#E83B84;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:5px;"><i class="fa-solid fa-envelope"></i> Reenviar E-mail</button>' : '') +
                 (u.status === 'ATIVO' && vnConta && u.id !== vnConta.id ? '<button type="button" onclick="window.resetarSenhaUsuarioVonny(' + idArg + ')" title="Resetar senha e enviar link de redefinição" style="padding:4px 9px;background:#B45309;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:5px;"><i class="fa-solid fa-key"></i> Resetar Senha</button>' : '') +
-                (vnConta && u.id !== vnConta.id && u.id !== '8e039fbd-d9ab-437a-8dca-41468afc8d40' ? '<button type="button" onclick="window.desativarUsuarioVonny(' + idArg + ')" style="padding:4px 9px;color:#B45309;cursor:pointer;margin-right:5px;">Desativar</button><button type="button" onclick="window.excluirUsuarioVonny(' + idArg + ')" style="padding:4px 9px;background:#B91C1C;color:white;border:0;border-radius:5px;cursor:pointer;">Excluir</button>' : '') +
+                (vnConta && u.id !== vnConta.id && u.id !== '8e039fbd-d9ab-437a-8dca-41468afc8d40' ? (st === 'INATIVO' ? '<button type="button" onclick="window.reativarUsuarioVonny(' + idArg + ')" title="Reativar acesso existente" style="padding:4px 9px;background:#15803D;color:#fff;border:0;border-radius:5px;cursor:pointer;font-size:11px;margin-right:5px;"><i class="fa-solid fa-user-check"></i> Reativar</button>' : '<button type="button" onclick="window.desativarUsuarioVonny(' + idArg + ')" style="padding:4px 9px;color:#B45309;cursor:pointer;margin-right:5px;">Desativar</button>') + '<button type="button" onclick="window.excluirUsuarioVonny(' + idArg + ')" style="padding:4px 9px;background:#B91C1C;color:white;border:0;border-radius:5px;cursor:pointer;">Excluir</button>' : '') +
 
             '</td>' +
         '</tr>';

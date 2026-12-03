@@ -1,6 +1,6 @@
 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
     <div class="section-title" style="margin-bottom: 0; border-bottom: none; padding-bottom: 0;">
-        <i class="fa-solid fa-database"></i> Administrativo — Usuários, Visões e Backup
+        <i class="fa-solid fa-database"></i> Administrativo — Central de Gerenciamento
     </div>
     <button type="button" class="btn-voltar" onclick="loadModule('inicio', event)">
         <i class="fa-solid fa-house"></i> Página Inicial
@@ -209,7 +209,25 @@
     .vn-admin-primary:hover {background:var(--vn-brand-hover,#A41955);color:#fff;}
 </style>
 
-<!-- Seção 1: Cadastro de Usuários -->
+<style>
+#vnAdminCentral .vn-admin-pane{display:none;min-width:0}
+#vnAdminCentral[data-area="menu"] [data-pane="menu"],#vnAdminCentral[data-area="usuarios"] [data-pane="contas"],#vnAdminCentral[data-area="permissoes"] [data-pane="contas"],#vnAdminCentral[data-area="backup"] [data-pane="backup"],#vnAdminCentral[data-area="life"] [data-pane="life"],#vnAdminCentral[data-area="manual"] [data-pane="manual"],#vnAdminCentral[data-area="ia"] [data-pane="ia"]{display:block}
+#vnAdminCentral .vn-admin-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+#vnAdminCentral .vn-admin-top h3{margin:0;color:var(--primary);font-size:18px}
+#vnAdminCentral .vn-admin-tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}
+#vnAdminCentral .vn-admin-note{border:1px solid var(--border-color);border-left:4px solid var(--primary);padding:14px;border-radius:9px;background:var(--bg-card);margin-bottom:16px;line-height:1.6;font-size:13px;overflow-wrap:anywhere}
+#vnAdminCentral .vn-life-doc{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:14px;line-height:1.7;padding:20px;border:1px solid var(--border-color);border-radius:10px;background:var(--bg-card);color:var(--text-dark)}
+#vnAdminCentral[data-area="permissoes"] .vn-admin-user-only,#vnAdminCentral[data-area="permissoes"] #vnAdminUsersTable th:nth-child(7),#vnAdminCentral[data-area="permissoes"] #vnAdminUsersTable td:nth-child(7),#vnAdminCentral[data-area="permissoes"] #vnAdminUsersTable th:nth-child(9),#vnAdminCentral[data-area="permissoes"] #vnAdminUsersTable td:nth-child(9){display:none}
+#vnAdminCentral[data-area="usuarios"] .vn-admin-perm-only{display:none}
+#vnAdminCentral[data-area="permissoes"] .vn-admin-perm-only{display:block}
+#vnAdminCentral #vnPontosSalvamentoCorpo button[onclick*="restaurarPonto"],#vnAdminCentral #vnPontosSalvamentoCorpo button[onclick*="excluirPonto"]{display:none}
+@media print{
+body:has(#vnAdminCentral[data-area="manual"]),body:has(#vnAdminCentral[data-area="ia"]){background:#fff!important;color:#000!important}
+body:has(#vnAdminCentral[data-area="manual"]) aside,body:has(#vnAdminCentral[data-area="ia"]) aside,body:has(#vnAdminCentral[data-area="manual"]) header,body:has(#vnAdminCentral[data-area="ia"]) header,#vnAdminCentral .vn-admin-tools,#vnAdminCentral .vn-admin-top{display:none!important}
+#vnAdminCentral .vn-life-doc{background:#fff!important;color:#000!important;border:0;padding:0;white-space:pre-wrap}
+body:has(#vnAdminCentral[data-area="manual"]) main,body:has(#vnAdminCentral[data-area="ia"]) main,body:has(#vnAdminCentral[data-area="manual"]) #app-container,body:has(#vnAdminCentral[data-area="ia"]) #app-container{margin:0!important;padding:0!important;width:auto!important;max-width:none!important;height:auto!important;overflow:visible!important}
+}
+</style><div id="vnAdminCentral" data-area="menu"><section class="vn-admin-pane" data-pane="menu"><h2 style="color:var(--primary);margin:0 0 8px">Central Administrativa</h2><p style="font-size:13px;opacity:.8">Gerencie a intranet, os acessos, a segurança e o conhecimento.</p><div class="vn-module-card-panel"><div class="vn-audit-grid"><button type="button" class="vn-audit-card" onclick="document.getElementById('vnAdminCentral').dataset.area='usuarios';document.getElementById('vnAdminCentral').scrollIntoView({block:'start'});"><span class="vn-audit-icon"><i class="fa-solid fa-users" aria-hidden="true"></i></span><span class="vn-audit-copy"><strong>Gestão de Usuários</strong><small>Cadastro, edição, status e histórico de usuários.</small></span><i class="fa-solid fa-chevron-right vn-audit-arrow" aria-hidden="true"></i></button><button type="button" class="vn-audit-card" onclick="document.getElementById('vnAdminCentral').dataset.area='permissoes';document.getElementById('vnAdminCentral').scrollIntoView({block:'start'});"><span class="vn-audit-icon"><i class="fa-solid fa-sliders" aria-hidden="true"></i></span><span class="vn-audit-copy"><strong>Visões e Permissões</strong><small>Consulte e configure os acessos por usuário.</small></span><i class="fa-solid fa-chevron-right vn-audit-arrow" aria-hidden="true"></i></button><button type="button" class="vn-audit-card" onclick="document.getElementById('vnAdminCentral').dataset.area='backup';document.getElementById('vnAdminCentral').scrollIntoView({block:'start'});"><span class="vn-audit-icon"><i class="fa-solid fa-database" aria-hidden="true"></i></span><span class="vn-audit-copy"><strong>Backup e Recuperação</strong><small>Consulte cópias antigas e acompanhe a preparação do backup integral.</small></span><i class="fa-solid fa-chevron-right vn-audit-arrow" aria-hidden="true"></i></button><button type="button" class="vn-audit-card" onclick="document.getElementById('vnAdminCentral').dataset.area='life';document.getElementById('vnAdminCentral').scrollIntoView({block:'start'});"><span class="vn-audit-icon"><i class="fa-solid fa-book-open" aria-hidden="true"></i></span><span class="vn-audit-copy"><strong>Vonný Life</strong><small>Manual funcional e contexto para continuidade por IA.</small></span><i class="fa-solid fa-chevron-right vn-audit-arrow" aria-hidden="true"></i></button></div></div></section><section class="vn-admin-pane" data-pane="contas"><div class="vn-admin-top"><button type="button" class="vn-brand-btn" onclick="document.getElementById('vnAdminCentral').dataset.area='menu';document.getElementById('vnAdminCentral').scrollIntoView({block:'start'});"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Voltar</button><h3 class="vn-admin-user-only">Gestão de Usuários</h3><h3 class="vn-admin-perm-only">Visões e Permissões</h3></div><p class="vn-admin-perm-only vn-admin-note">Selecione o botão Visões da pessoa desejada. O catálogo existente é compartilhado com o cadastro; as permissões só mudam quando a gravação é confirmada.</p><!-- Seção 1: Cadastro de Usuários -->
 <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 10px; padding: 16px; margin-bottom: 18px;">
     <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px;">
         <div>
@@ -221,7 +239,7 @@
             </p>
         </div>
         <button type="button" onclick="window.novoCadastroUsuarioVonny()"
-                class="vn-brand-btn vn-admin-primary">
+                class="vn-brand-btn vn-admin-primary vn-admin-user-only">
             <i class="fa-solid fa-plus"></i> Novo Cadastro
         </button>
     </div>
@@ -292,7 +310,7 @@
     </dialog>
 
     <div style="background: var(--bg-main); border: 1px solid var(--border-color); border-radius: 8px; overflow-x: auto;">
-        <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 12px;">
+        <table id="vnAdminUsersTable" style="width: 100%; border-collapse: collapse; text-align: left; font-size: 12px;">
             <thead>
                 <tr style="border-bottom: 1px solid var(--border-color);">
                     <th style="padding: 10px 12px;">Nome</th>
@@ -312,7 +330,7 @@
 </div>
 
 <!-- Histórico de contas excluídas -->
-<section style="background:var(--bg-card);border:1px solid var(--border-color);border-radius:10px;padding:16px;margin:16px 0;">
+<section class="vn-admin-user-only" style="background:var(--bg-card);border:1px solid var(--border-color);border-radius:10px;padding:16px;margin:16px 0;">
   <h3 style="margin:0 0 8px;font-size:15px;"><i class="fa-solid fa-box-archive"></i> Histórico de usuários excluídos</h3>
   <p style="font-size:12px;opacity:.8;">Registros de antigos usuários. Restaurar preenche um novo cadastro: revise as permissões antes de salvar. Senhas antigas não são recuperadas.</p>
   <div style="overflow-x:auto">
@@ -323,30 +341,23 @@
   </div>
 </section>
 
-<!-- Seção 2: Pontos de Salvamento & Backup -->
+</section><section class="vn-admin-pane" data-pane="backup"><div class="vn-admin-top"><button type="button" class="vn-brand-btn" onclick="document.getElementById('vnAdminCentral').dataset.area='menu';document.getElementById('vnAdminCentral').scrollIntoView({block:'start'});"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Voltar</button><h3>Backup e Recuperação</h3></div><div class="vn-admin-note" role="status"><strong>Backup integral: preparação — ainda não configurado nem validado.</strong><p>O Supabase e o GitHub não equivalem, sozinhos, a uma cópia independente de todo o sistema. É necessário definir um destino privado e criptografado, preservar versões e testar a restauração isoladamente.</p><p>Esta tela não agenda backups, não cria falsas confirmações e não permite restaurar ou excluir os pontos locais pela interface. As cópias existentes são preservadas.</p></div><div class="vn-module-card-panel"><h3>Escopo da recuperação integral</h3><p style="font-size:13px;line-height:1.7">Banco e autenticação · arquivos e objetos · código e versões · funções e configurações · integrações · recuperação segura de segredos.</p><h3>Proteção proposta</h3><p style="font-size:13px;line-height:1.7">Versões independentes sem sobrescrita; validação de integridade; quarentena de cópias suspeitas; retenção definida; restauração em ambiente isolado; cópia preventiva antes de qualquer restauração.</p><p><a href="https://supabase.com/docs/guides/platform/backups" target="_blank" rel="noopener noreferrer">Documentação oficial de backups do Supabase</a></p></div><!-- Seção 2: Pontos de Salvamento & Backup -->
 <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 10px; padding: 16px;">
     <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px;">
         <div>
             <h3 style="margin: 0 0 4px 0; font-size: 15px;">
-                <i class="fa-solid fa-bookmark"></i> Pontos de Salvamento & Backup do Sistema
+                <i class="fa-solid fa-bookmark"></i> Pontos locais de unidades — legado
             </h3>
             <p style="margin: 0; font-size: 12px; opacity: 0.75;">
-                Fixe versões do painel de unidades para consultar resumos ou restaurar estados anteriores, e exporte/importe o backup completo em JSON.
+                Consulte as cópias antigas deste navegador. A exportação JSON é parcial: não inclui todos os dados do sistema.
             </p>
         </div>
         <div style="display: flex; flex-wrap: wrap; gap: 8px;">
-            <button type="button" onclick="window.fixarPontoSalvamentoVonny()"
-                    style="padding: 8px 12px; background: var(--primary); color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;">
-                <i class="fa-solid fa-thumbtack"></i> Fixar Ponto de Salvamento
+            
+            <button type="button" onclick="window.exportarBackupVonny()" class="vn-brand-btn">
+                <i class="fa-solid fa-download"></i> Exportar cópia parcial (.json)
             </button>
-            <button type="button" onclick="window.exportarBackupVonny()"
-                    style="padding: 8px 12px; background: #10B981; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;">
-                <i class="fa-solid fa-download"></i> Exportar Backup (.json)
-            </button>
-            <button type="button" onclick="window.acionarImportarBackupVonny()"
-                    style="padding: 8px 12px; background: #3B82F6; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;">
-                <i class="fa-solid fa-upload"></i> Importar Backup (.json)
-            </button>
+            
             <input type="file" id="vnInputImportarBackup" accept=".json,application/json" style="display: none;" onchange="window.importarBackupVonny(event)">
         </div>
     </div>
@@ -366,6 +377,101 @@
     </div>
 </div>
 
+</section><section class="vn-admin-pane" data-pane="life"><div class="vn-admin-top"><button type="button" class="vn-brand-btn" onclick="document.getElementById('vnAdminCentral').dataset.area='menu';document.getElementById('vnAdminCentral').scrollIntoView({block:'start'});"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Voltar</button><h3>Vonný Life — Central de Conhecimento</h3></div><p>Documentação funcional e técnica, com revisão e exportação. Não contém credenciais ou dados reais.</p><div class="vn-module-card-panel"><div class="vn-audit-grid"><button type="button" class="vn-audit-card" onclick="document.getElementById('vnAdminCentral').dataset.area='manual';document.getElementById('vnAdminCentral').scrollIntoView({block:'start'});"><span class="vn-audit-icon"><i class="fa-solid fa-book" aria-hidden="true"></i></span><span class="vn-audit-copy"><strong>Manual Completo da Intranet</strong><small>Aprenda como utilizar os módulos, processos e regras.</small></span><i class="fa-solid fa-chevron-right vn-audit-arrow" aria-hidden="true"></i></button><button type="button" class="vn-audit-card" onclick="document.getElementById('vnAdminCentral').dataset.area='ia';document.getElementById('vnAdminCentral').scrollIntoView({block:'start'});"><span class="vn-audit-icon"><i class="fa-solid fa-brain" aria-hidden="true"></i></span><span class="vn-audit-copy"><strong>Contexto Técnico para IA</strong><small>Leve arquitetura, comportamento, decisões e checklist para outra IA ou desenvolvedor.</small></span><i class="fa-solid fa-chevron-right vn-audit-arrow" aria-hidden="true"></i></button></div></div></section><section class="vn-admin-pane" data-pane="manual"><div class="vn-admin-top"><button type="button" class="vn-brand-btn" onclick="document.getElementById('vnAdminCentral').dataset.area='life';document.getElementById('vnAdminCentral').scrollIntoView({block:'start'});"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Voltar</button><h3>Manual Completo da Intranet</h3></div><p>Revisão: 03/12/2026 · Homologação · Conteúdo sanitizado, sem credenciais ou dados reais.</p><div class="vn-admin-tools"><button type="button" class="vn-brand-btn" onclick="var t=document.getElementById('vnLifeDoc-manual').textContent; navigator.clipboard.writeText(t).then(()=>{this.nextElementSibling.textContent='Copiado.'}).catch(()=>{this.nextElementSibling.textContent='Não foi possível copiar; selecione o texto manualmente.'})"><i class="fa-solid fa-copy"></i> Copiar texto</button><span role="status" aria-live="polite"></span><button type="button" class="vn-brand-btn" onclick="var u=URL.createObjectURL(new Blob([document.getElementById('vnLifeDoc-manual').textContent],{type:'text/markdown;charset=utf-8'}));var a=document.createElement('a');a.href=u;a.download='vonny-life-manual-20261203.md';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000)"><i class="fa-solid fa-download"></i> Exportar Markdown</button><button type="button" class="vn-brand-btn" onclick="window.print()"><i class="fa-solid fa-print"></i> Imprimir / salvar PDF</button></div><pre class="vn-life-doc" id="vnLifeDoc-manual"># Vonný Life — Manual da Intranet
+Revisão: 03/12/2026 | versão inicial de homologação
+Escopo: funcionalidades identificadas no código atual. Não substitui treinamento, políticas internas ou testes de aceitação.
+
+## 1. Para que serve
+A intranet reúne ferramentas de Controladoria, Prevenção de Perdas, Inventários, Recebimento, Auditoria, Histórico e Administração. É um hub corporativo com acesso por perfil. Os ambientes de homologação e produção têm dados independentes.
+
+## 2. Acesso e navegação
+Entre com a conta autorizada. O menu exibe as visões liberadas no perfil; uma aba ausente pode indicar falta de permissão, não necessariamente ausência do módulo. A sessão é revalidada e usuários inativos são bloqueados. Use a configuração de aparência (claro, escuro ou padrão Vonný). Se necessário, solicite um link de acesso ou redefinição ao responsável.
+
+## 3. Controladoria
+• Agenda: consulte a agenda de Controladoria e Prevenção disponível no módulo.
+• Painel Geral de Unidades &amp; Redes: consulte as lojas, seus códigos, nomes, status, regional, gestores e demais campos cadastrados; filtre e revise a unidade antes de alterar.
+• Alterações de unidades são enviadas à base central. O sistema verifica a revisão para evitar gravar por cima de mudanças concorrentes. Reabra a tela quando houver conflito.
+• Auditoria de unidades: consulte registros de alterações e exclusões quando tiver a visão correspondente.
+
+## 4. Recebimento
+• Recebimento de Mercadorias: abra a listagem de unidades, filtre e consulte a planilha de recebimento disponível.
+• Avarias / Vencimentos / Furtos: área destinada a registros e planilhas desse processo. A disponibilidade dos arquivos depende do cadastro e das integrações existentes; não presuma que todo processo já esteja automatizado.
+
+## 5. Auditoria
+• Depósito Individual: selecione um depósito antes de importar um Excel SAP (.xlsx).
+• Múltiplos Depósitos: importe uma extração contendo ao menos dois depósitos cadastrados. O histórico é independente do individual.
+• Confirme o escopo e a quantidade de linhas; acompanhe o progresso e aguarde a confirmação. Se falhar, consulte o histórico antes de tentar novamente. A leitura aceita arquivos até 50 MB, sujeita à capacidade disponível. O teste com arquivo de 31 MB ainda está pendente.
+• O modelo contém Material, Texto breve material, Centro, Depósito, Descrição do depósito, Utilização livre, Val.utiliz.livre, Grupo de mercadorias, Estoque em trânsito e Lote.
+• Consulte as importações anteriores, selecione a base, aplique filtros de depósito (quando cabível), centro, grupo e busca. Use os parâmetros de atenção disponíveis na tela. Os dashboards e as exportações respeitam os filtros. A tabela pode limitar a exibição sem limitar toda a exportação.
+• Dashboards: analise saldo, valor, centros e distribuição. Painel de atenção: investigue prioridades; valores altos não provam perda ou erro.
+• A comparação de histórico usa dias distintos de importação, não necessariamente dias da extração. Ausência de item não significa saldo zero.
+• Exclusão de importação arquiva o registro; a restauração depende de autorização e do escopo original.
+• Administração da Auditoria: alterações/exclusões de unidades e registros de usuários excluídos, conforme permissões.
+
+## 6. Conhecendo a Vonný
+O guia operacional explica a finalidade dos depósitos. Somente 0050 é classificado como depósito de perdas na auditoria; os demais representam estoques ou tratativas. Uma linha sem depósito físico e com trânsito positivo é tratada separadamente. Saldos não são, por si só, perdas do período.
+
+## 7. Histórico
+Consulte os eventos de acesso e ações. Use os filtros disponíveis. O histórico central recebe novos eventos associados à sessão autenticada; registros antigos podem existir apenas no navegador. Se houver aviso de sincronização pendente, não considere o evento confirmado até o servidor aceitar.
+
+## 8. Administrativo
+• Gestão de Usuários: cadastro, edição, status, reenvio de e-mail e redefinição de senha conforme autorização. O próprio usuário define a senha por link. A senha não é exibida nem recuperada.
+• Visões e Permissões: escolha a pessoa e abra Visões. Revise os itens e confirme a gravação. O próprio perfil e a conta master têm proteções específicas. Histórico de usuários excluídos permite preencher um novo cadastro, não recuperar a senha anterior.
+• Backup e Recuperação: a exportação atual é parcial, voltada às unidades e registros locais. Pontos legados são locais, não equivalem a recuperação integral. Na homologação, importação e restauração antigas estão bloqueadas; a nova central mantém os pontos em consulta.
+• Vonný Life: consulte este manual e o contexto de continuidade para IA. Copie, baixe em Markdown ou imprima/salve como PDF.
+
+## 9. Segurança e suporte
+Não compartilhe senhas, tokens, chaves, dados pessoais, arquivos SAP ou backups com serviços não autorizados. Em caso de erro, informe ambiente, tela, horário, mensagem e passos de reprodução sem incluir credenciais. Não restaure um backup sem comparar os dados e criar uma cópia preventiva.
+
+## 10. Status e revisão
+A reorganização administrativa está em homologação. Backup integral independente e teste de recuperação ainda não estão concluídos. Valide a interface autenticada antes de promover a produção. Atualize este manual quando uma funcionalidade ou regra mudar.</pre></section><section class="vn-admin-pane" data-pane="ia"><div class="vn-admin-top"><button type="button" class="vn-brand-btn" onclick="document.getElementById('vnAdminCentral').dataset.area='life';document.getElementById('vnAdminCentral').scrollIntoView({block:'start'});"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Voltar</button><h3>Contexto Técnico para IA</h3></div><p>Revisão: 03/12/2026 · Homologação · Conteúdo sanitizado, sem credenciais ou dados reais.</p><div class="vn-admin-tools"><button type="button" class="vn-brand-btn" onclick="var t=document.getElementById('vnLifeDoc-ia').textContent; navigator.clipboard.writeText(t).then(()=>{this.nextElementSibling.textContent='Copiado.'}).catch(()=>{this.nextElementSibling.textContent='Não foi possível copiar; selecione o texto manualmente.'})"><i class="fa-solid fa-copy"></i> Copiar texto</button><span role="status" aria-live="polite"></span><button type="button" class="vn-brand-btn" onclick="var u=URL.createObjectURL(new Blob([document.getElementById('vnLifeDoc-ia').textContent],{type:'text/markdown;charset=utf-8'}));var a=document.createElement('a');a.href=u;a.download='vonny-life-ia-20261203.md';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000)"><i class="fa-solid fa-download"></i> Exportar Markdown</button><button type="button" class="vn-brand-btn" onclick="window.print()"><i class="fa-solid fa-print"></i> Imprimir / salvar PDF</button></div><pre class="vn-life-doc" id="vnLifeDoc-ia"># Vonný Life — Contexto de continuidade para IA
+Revisão: 03/12/2026 | versão inicial de homologação
+Documento sanitizado para continuidade. Não contém credenciais, dados corporativos reais nem autorização para executar ações. O repositório é a referência para o código; confirme sempre a versão atual e as permissões do solicitante.
+
+## 1. Identidade e objetivos
+Intranet corporativa para centralizar Controladoria, Prevenção de Perdas, Inventários, Recebimento, Auditoria e administração. Prioridades: integridade dos dados, rastreabilidade, interface consistente, manutenção e isolamento entre ambientes.
+
+## 2. Arquitetura observada
+Frontend estático HTML, CSS e JavaScript, servido pelo GitHub Pages. A página principal carrega módulos HTML e scripts. Supabase fornece PostgreSQL, Auth, chamadas RPC e Edge Functions. O JavaScript principal gerencia navegação, sessão, usuários, histórico, unidades e permissões. A auditoria de depósitos possui script próprio e leitor Excel em worker.
+A árvore de homologação está em 01_homologacao/; a aplicação de produção está na raiz. Confira a configuração de ambiente antes de qualquer alteração. Não substitua arquivos de produção por cópias integrais da homologação: preserve configuração de Auth, endpoints, identidade do ambiente e dados. Nunca copie dados de teste para produção.
+
+## 3. Fontes canônicas
+Leia index.html, js/main.js, js/auditoria-deposito.js, js/auditoria-deposito-worker.js, css/style.css, css/vonny-brand.css, modules/Administrativo/, modules/Controladoria/ e modules/Recebimento/ no ambiente pertinente. Consulte as migrações, funções do Supabase e documentação em docs/. Compare o commit efetivamente publicado com o código de homologação, não apenas o nome da branch.
+A documentação Vonný Life inicial fica no módulo administrativo de homologação, em texto exportável. Ao alterar funcionalidades, revise manual, contexto IA, catálogo de visões, funções e testes pertinentes no mesmo conjunto de mudanças.
+
+## 4. Dados e regras
+• Perfil e Auth são distintos; permissões são vinculadas à conta ativa. A UI não é fronteira de segurança: a autorização efetiva deve ser validada no servidor e por RLS.
+• Unidades: base central com revisão concorrente; preserve identificadores e histórico de alterações. Não use cache local como fonte oficial quando o banco falhar.
+• Auditoria de depósitos: cada importação é uma fotografia de estoque SAP. Valide as dez colunas, escopo, identificadores, números e classificação do trânsito. Históricos individuais e múltiplos são independentes. Não apresente gravações parciais como concluídas; confira finalização e preserve a base anterior em caso de erro.
+• Somente 0050 é depósito de perdas. Saldos dos demais depósitos e trânsito não são perdas automáticas. Saldo persistente não prova perda recorrente.
+• Histórico: eventos novos centralizados, fila local para falhas de sincronização e confirmação pelo servidor. Não confunda histórico local com autoria validada.
+• Usuários: cadastro, status, edição, convite/reenvio, redefinição, arquivamento de excluídos e novo cadastro a partir de arquivo histórico. Não recuperar senhas antigas. Respeitar proteção de conta master e do próprio perfil.
+• Recebimento: listagem/consulta das planilhas e área para avarias, vencimentos e furtos; verificar quais integrações estão efetivamente disponíveis.
+• Catálogo de visões: as rotas protegidas precisam constar no catálogo do cliente, validação do servidor e permissões de cada perfil; aliases legados só cobrem funcionalidades originais, nunca concedem novas permissões implicitamente. Após deploy, comparar visões dos perfis autorizados nos dois ambientes.
+
+## 5. Interface
+Reutilizar cartões, botões, tokens de cor, foco visível e temas do padrão Vonný. Preservar IDs usados pelos scripts, evitar overflow em dashboards e tabelas, respeitar filtros e estados de carregamento. Não mascarar falhas como sucesso. O Administrativo inicial separa gestão de usuários, permissões, backup e Vonný Life; utiliza o mesmo cadastro existente, não duplica a tabela nem os formulários.
+
+## 6. Backup e recuperação (projeto pendente)
+Não chamar o JSON de unidades de backup integral. A recuperação integral exige banco (dados, estrutura, políticas, funções, Auth e papéis compatíveis), objetos de Storage, código e versões, configurações e funções implantadas, dependências externas e procedimento separado de recuperação de segredos. Não guardar segredos em documentação, GitHub público ou frontend.
+Proposta: cópias criptografadas em destino independente e privado, versões únicas sem sobrescrita, manifesto com escopo, data, revisão, checksum e resultado de validação. Cópias suspeitas ficam em quarentena e não substituem a última válida; alterações legítimas de quantidade igual ou menor também merecem versão. Retenção e proteção contra exclusão devem ser definidas e testadas; sem agendamento ou custo adicional sem autorização. Teste de restauração em ambiente isolado, nunca diretamente na produção. Backup preventivo e aprovação explícita antes de restaurar.
+Os projetos consultados estão no plano gratuito. Confirme o backup de infraestrutura e as opções vigentes no painel do Supabase; o plano não comprova a existência de uma cópia restaurável. Referência: https://supabase.com/docs/guides/platform/backups
+
+## 7. Checklist de desenvolvimento e publicação
+1. Identificar ambiente, escopo autorizado, commit e versão atual.
+2. Ler o código e regras reais; criar mudanças pequenas e verificáveis.
+3. Testar sintaxe e comportamento; validar login, permissões, erros, isolamento por perfil, integração de banco, responsividade, histórico e concorrência.
+4. Para mudanças de banco, revisar migrações, RLS, grants e funções. Testar perfis autorizados e não autorizados.
+5. Atualizar documentação funcional e técnica, registrar limitações e fontes.
+6. Publicar primeiro homologação; verificar build e sessão autenticada. Não promover a produção sem autorização e teste.
+7. Na promoção, verificar diferenças entre arquivos, migrações, funções, configurações e permissões. Validar todos os módulos com os perfis envolvidos. Não confundir build verde com teste funcional aprovado.
+
+## 8. Decisões e pendências
+• A implantação de 02/12/2026 revelou divergência de permissões entre ambientes; os dois perfis autorizados foram posteriormente equalizados e consultados novamente.
+• Backup completo, destino privado, retenção, testes de recuperação e interface de acompanhamento real ainda precisam de implantação e validação. Não alegar que estão ativos.
+• Testes autenticados completos, envio real de e-mail e importação do Excel de 31 MB permanecem pendentes até evidência.
+• Este texto é um ponto de partida e não um inventário exaustivo de cada linha de código. Revalide antes de qualquer alteração.
+</pre></section></div>
 <!-- Modal de Resumo do Ponto de Salvamento -->
 <div id="vnModalResumoOverlay" onclick="if(event.target===this) window.fecharResumoPontoSalvamentoVonny()">
     <div id="vnModalResumoBox">

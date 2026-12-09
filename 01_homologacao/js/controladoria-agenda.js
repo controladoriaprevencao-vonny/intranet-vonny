@@ -1,0 +1,100 @@
+/* Agenda nativa da Controladoria - homologação */
+(function(){
+'use strict';
+const TABLE='vn_agenda_homologacao';
+const colors={'Feriado':'#d34444','Ponto Facultativo':'#d18a15','Inauguração':'#168c70','Aniversário':'#a855c5','Nota / Lembrete':'#64748b','Auditoria':'#3979c5','Inventário':'#8054bb','Visita técnica':'#168c96','Reunião':'#b51f6a','Evento':'#cb6c3a','Treinamento':'#4477a4','Prazo':'#c67c1d','Outros':'#64748b'};
+const statuses=['Registrado','Agendado','Em andamento','Concluído','Cancelado'];
+const priorities=['Normal','Alta','Urgente'];
+const dayNames=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+const date=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d,12);};
+const shift=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n,12);
+const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const long=s=>date(s).toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
+const short=s=>date(s).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
+const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const allowed=()=>window.usuarioTemVisaoVonny?.('controladoria-agenda')===true;
+window.initAgendaControladoriaVonny=function(){
+const root=document.getElementById('vnAgenda');
+if(!root||!allowed()||root.dataset.ready)return;
+root.dataset.ready='1';
+const $=id=>root.querySelector('#'+id);
+const client=obterClienteSupabase();
+const dialog=$('agDialog'),form=$('agForm');
+let selected=today(),view='month',rows=[],loading=false,saving=false,loaded=false,editing=null;
+const el=(tag,text,parent,cls)=>{const n=document.createElement(tag);if(text!==null)n.textContent=text;if(cls)n.className=cls;if(parent)parent.append(n);return n;};
+const options=(node,values,first)=>{node.replaceChildren();if(first){const o=el('option',first,node);o.value='';}for(const value of values){const o=el('option',value,node);o.value=value;}};
+options($('agCategory'),Object.keys(colors),'Todas as categorias');options($('agStatus'),statuses,'Todos os status');options($('agPriority'),priorities,'Todas as prioridades');
+options(form.elements.categoria,Object.keys(colors));options(form.elements.status,statuses);options(form.elements.prioridade,priorities);
+const notice=(t,error=false)=>{$('agNotice').textContent=t;$('agNotice').classList.toggle('ag-error',error);};
+const active=()=>root.isConnected&&allowed();
+const color=r=>colors[r.categoria]||colors.Outros;
+const sort=(a,b)=>a.data.localeCompare(b.data)||(a.hora||'').localeCompare(b.hora||'')||a.titulo.localeCompare(b.titulo,'pt-BR');
+const filtered=()=>{const q=norm($('agSearch').value.trim());return rows.filter(r=>(!$('agCategory').value||r.categoria===$('agCategory').value)&&(!$('agStatus').value||r.status===$('agStatus').value)&&(!$('agPriority').value||r.prioridade===$('agPriority').value)&&(!q||norm([r.titulo,r.unidade,r.responsavel,r.observacoes,r.categoria,r.categoria_original].join(' ')).includes(q))).sort(sort);};
+const makeItem=(r,parent,withDate=true)=>{const btn=el('button',null,parent,'ag-item');btn.type='button';const bar=el('span','',btn);bar.style.background=color(r);bar.style.borderRadius='6px';const copy=el('span',null,btn);el('strong',r.titulo,copy);el('small',[withDate?short(r.data):'',r.hora?.slice(0,5),r.categoria,r.status,r.prioridade!=='Normal'?r.prioridade:''].filter(Boolean).join(' • '),copy);btn.onclick=()=>open(r);};
+const empty=(p,t)=>el('p',t,p,'ag-empty');
+const legend=$('agLegend');for(const [c,v] of Object.entries(colors)){const s=el('span',null,legend);const dot=el('i','',s,'ag-dot');dot.style.background=v;el('span',c,s);}
+function render(){
+if(!active())return;
+const d=date(selected),y=d.getFullYear(),month=selected.slice(0,7),matches=filtered(),yearRows=rows.filter(r=>r.data.startsWith(String(y)+'-'));
+const kpis=$('agKpis');kpis.replaceChildren();
+const cards=[['Compromissos no ano',yearRows.length,'fa-calendar-days'],['Neste mês',yearRows.filter(r=>r.data.startsWith(month)).length,'fa-calendar'],['Feriados e pontos',yearRows.filter(r=>['Feriado','Ponto Facultativo'].includes(r.categoria)).length,'fa-flag'],['Inaugurações',yearRows.filter(r=>r.categoria==='Inauguração').length,'fa-store'],['Aniversários',yearRows.filter(r=>r.categoria==='Aniversário').length,'fa-cake-candles'],['Concluídos',yearRows.filter(r=>r.status==='Concluído').length,'fa-circle-check']];
+for(const [label,num,icon] of cards){const card=el('div',null,kpis,'ag-kpi');el('small',label,card);el('strong',loaded?String(num):'—',card);const i=el('i','',card,'fa-solid '+icon);i.setAttribute('aria-hidden','true');}
+root.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===view)));
+const cal=$('agCalendar');cal.replaceChildren();
+const weekStart=shift(d,-d.getDay());
+$('agPeriod').textContent=view==='year'?String(y):view==='day'?long(selected)+' de '+y:view==='week'?short(iso(weekStart))+' – '+short(iso(shift(weekStart,6)))+' · '+y:d.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+const byDay=new Map();for(const r of matches){if(!byDay.has(r.data))byDay.set(r.data,[]);byDay.get(r.data).push(r);}
+if(view==='month'||view==='week'){
+const start=view==='week'?weekStart:shift(new Date(y,d.getMonth(),1,12),-new Date(y,d.getMonth(),1,12).getDay());
+const grid=el('div',null,cal,'ag-grid');for(const n of dayNames)el('div',n,grid,'ag-weekday');
+const count=view==='week'?7:42;
+for(let i=0;i<count;i++){const dt=shift(start,i),s=iso(dt);const cell=el('div',null,grid,'ag-day'+(view==='month'&&dt.getMonth()!==d.getMonth()?' ag-out':'')+(s===selected?' ag-selected':''));
+const btn=el('button',String(dt.getDate()),cell,'ag-date'+(s===today()?' ag-today':''));btn.type='button';btn.setAttribute('aria-label',long(s));btn.onclick=()=>{selected=s;render();};
+const list=byDay.get(s)||[];for(const r of list.slice(0,view==='month'?3:12)){const e=el('button',(r.hora?r.hora.slice(0,5)+' ':'')+r.titulo,cell,'ag-event');e.type='button';e.style.setProperty('--ag-event-color',color(r));e.title=r.titulo;e.onclick=()=>open(r);}
+if(list.length>(view==='month'?3:12)){const more=el('button','+'+(list.length-(view==='month'?3:12))+' compromisso(s)',cell,'ag-more');more.type='button';more.onclick=()=>{selected=s;view='day';render();};}
+}
+}else{
+const list=el('div',null,cal,'ag-list');const items=view==='day'?(byDay.get(selected)||[]):matches.filter(r=>r.data.startsWith(String(y)+'-'));let prev='';
+for(const r of items){if(view==='year'&&r.data!==prev){el('h4',long(r.data),list);prev=r.data;}makeItem(r,list,view==='year');}if(!items.length)empty(list,'Nenhum compromisso neste período.');
+}
+$('agSelectedTitle').textContent=long(selected);const dayList=$('agSelected');dayList.replaceChildren();const sel=byDay.get(selected)||[];sel.forEach(r=>makeItem(r,dayList,false));if(!sel.length)empty(dayList,'Nenhum compromisso neste dia.');
+const upcoming=$('agUpcoming');upcoming.replaceChildren();const next=matches.filter(r=>r.data>=today()&&!['Concluído','Cancelado'].includes(r.status)).slice(0,6);next.forEach(r=>makeItem(r,upcoming));if(!next.length)empty(upcoming,'Nenhum compromisso futuro.');
+}
+async function refresh(){
+if(loading||!active())return;loading=true;notice('Consultando a agenda…');
+try{
+if(!client)throw Error('Conexão indisponível');
+let data=[];for(let from=0;;from+=500){const r=await client.from(TABLE).select('*').is('excluido_em',null).order('data',{ascending:true}).order('id',{ascending:true}).range(from,from+499);if(r.error)throw r.error;data.push(...r.data);if(r.data.length<500)break;}
+if(!active())return;rows=data;loaded=true;notice(rows.length+' compromissos cadastrados • dados compartilhados na homologação');render();
+}catch(e){if(active()){notice('Não foi possível carregar a agenda. Clique em atualizar para tentar novamente.',true);console.error('Agenda:',e);}}finally{loading=false;}
+}
+function open(r){
+if(!active()||!loaded||saving)return;editing=r||null;form.reset();
+const values=r||{titulo:'',data:selected,hora:'',categoria:'Reunião',prioridade:'Normal',status:'Agendado',unidade:'',responsavel:'',observacoes:''};
+for(const name of ['titulo','data','hora','categoria','prioridade','status','unidade','responsavel','observacoes']){let v=values[name]??'';if(name==='hora')v=v.slice(0,5);form.elements[name].value=v;}
+$('agDialogTitle').textContent=r?'Detalhes do compromisso':'Novo compromisso';$('agSource').textContent=r?'Origem: '+r.origem+(r.categoria_original?' • Categoria original: '+r.categoria_original:''):'O compromisso será salvo na agenda compartilhada.';$('agFormNotice').textContent='';root.querySelector('[data-ag=delete]').hidden=!r;dialog.showModal();
+}
+function lock(b){saving=b;dialog.querySelectorAll('button,input,select,textarea').forEach(n=>n.disabled=b);}
+function audit(type,text){try{window.registrarHistoricoVonny?.(type,text,'CONTROLADORIA-AGENDA');}catch(e){console.warn('Histórico da agenda:',e);}}
+async function save(remove=false){
+if(!active()||saving||!loaded)return;
+if(remove&&(!editing||!confirm('Excluir este compromisso da agenda?')))return;
+if(!remove&&!form.reportValidity())return;
+let payload=Object.fromEntries(new FormData(form));payload.titulo=payload.titulo.trim();payload.hora=payload.hora||null;
+if(!remove&&!payload.titulo){$('agFormNotice').textContent='Informe um título válido.';return;}
+const previous=editing;lock(true);$('agFormNotice').textContent='Salvando…';
+try{
+const result=remove?await client.from(TABLE).update({excluido_em:new Date().toISOString()}).eq('id',previous.id).is('excluido_em',null).select('id').single():previous?await client.from(TABLE).update(payload).eq('id',previous.id).is('excluido_em',null).select('id').single():await client.from(TABLE).insert(payload).select('id').single();
+if(result.error||!result.data)throw result.error||Error('Registro não encontrado');
+if(!active())return;
+audit(remove?'EXCLUIR':previous?'EDITAR':'ADICIONAR',(remove?'Excluiu':previous?'Editou':'Cadastrou')+' compromisso da agenda.');
+if(!remove)selected=payload.data;dialog.close();await refresh();
+}catch(e){if(active()){$('agFormNotice').textContent='Não foi possível salvar. Confira sua conexão e a permissão de acesso.';console.error('Agenda:',e);}}finally{lock(false);}
+}
+form.addEventListener('submit',e=>{e.preventDefault();void save();});dialog.addEventListener('cancel',e=>{if(saving)e.preventDefault();});
+root.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!root.contains(b))return;if(b.dataset.view){view=b.dataset.view;render();return;}switch(b.dataset.ag){case 'back':loadModule('controladoria');break;case 'new':open(null);break;case 'cancel':if(!saving)dialog.close();break;case 'delete':void save(true);break;case 'refresh':void refresh();break;case 'print':window.print();break;case 'today':selected=today();render();break;case 'prev':case 'next':{const n=b.dataset.ag==='next'?1:-1,d=date(selected);selected=iso(view==='year'?new Date(d.getFullYear()+n,d.getMonth(),1,12):view==='month'?new Date(d.getFullYear(),d.getMonth()+n,1,12):shift(d,n*(view==='week'?7:1)));render();break;}}});
+['agSearch','agCategory','agStatus','agPriority'].forEach(id=>$(id).addEventListener(id==='agSearch'?'input':'change',render));
+render();void refresh();
+};
+})();

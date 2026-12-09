@@ -178,7 +178,7 @@ async function vnRestaurarSessao(abrirModulo) {
     }
     vnConta = perfil.data;
     vnTrocaObrigatoria = data.user.app_metadata?.vn_troca_obrigatoria === true;
-    if (vnTrocaObrigatoria) { var app = document.getElementById('app-container'); if (app) app.replaceChildren(); }
+    if (vnTrocaObrigatoria || vnRecuperacao) { var app = document.getElementById('app-container'); if (app) app.replaceChildren(); }
     vnUsuarios = [];
     window.atualizarInterfaceSessaoVonny();
     if(!window.precisaTrocarSenhaVonny())void vnHistSincronizar();
@@ -296,6 +296,7 @@ window.atualizarInterfaceSessaoVonny = function() {
 
     if (loginOverlay) {
         loginOverlay.style.display = autenticado ? 'none' : 'flex';
+        if(autenticado&&document.getElementById('vnRecuperarForm')&&!document.getElementById('vnRecuperarForm').hidden)window.voltarLoginVonny?.();
     }
     if (trocaOverlay) {
         
@@ -331,6 +332,40 @@ sub.textContent = 'Olá, ' + (conta.nome || conta.usuario) + '! Defina sua nova 
             navEl.style.display = podeVer ? '' : 'none';
         }
     });
+};
+
+
+/* Recuperação individual: apenas Supabase Auth, sem consultar cadastros. */
+var vnRecuperacaoEmEnvio=false, vnRecuperacaoProximoEnvio=0;
+window.abrirRecuperacaoVonny=function(){
+    if(window.estaAutenticadoVonny())return;
+    const login=document.getElementById('vnLoginForm'),form=document.getElementById('vnRecuperarForm'),email=document.getElementById('vnRecuperarEmail'),senha=document.getElementById('vnLoginSenha');
+    if(!login||!form||!email)return;
+    const origem=document.getElementById('vnLoginUsuario');email.value=origem?.validity.valid?origem.value.trim():'';
+    if(senha)senha.value='';
+    document.getElementById('vnRecuperarStatus').textContent='';
+    login.hidden=true;form.hidden=false;email.focus();
+};
+window.voltarLoginVonny=function(){
+    const login=document.getElementById('vnLoginForm'),form=document.getElementById('vnRecuperarForm');
+    if(!login||!form)return;form.hidden=true;login.hidden=false;document.getElementById('vnRecuperarEmail').value='';document.getElementById('vnRecuperarStatus').textContent='';document.getElementById('vnLoginUsuario')?.focus();
+};
+window.solicitarRecuperacaoVonny=async function(event){
+    event.preventDefault();if(window.estaAutenticadoVonny()||vnRecuperacaoEmEnvio)return;
+    const email=document.getElementById('vnRecuperarEmail'),status=document.getElementById('vnRecuperarStatus'),btn=document.getElementById('vnRecuperarEnviar');
+    if(!email?.checkValidity()){email?.reportValidity();return;}
+    if(Date.now()<vnRecuperacaoProximoEnvio){status.textContent='Aguarde um minuto antes de solicitar novamente.';return;}
+    vnRecuperacaoEmEnvio=true;vnRecuperacaoProximoEnvio=Date.now()+60000;btn.disabled=true;status.textContent='Processando solicitação…';
+    const mensagem='Se houver uma conta apta à recuperação, verifique sua caixa de entrada e o spam. Se não receber o link, aguarde e procure o responsável pela intranet.';
+    try{
+        const db=obterClienteSupabase();
+        if(!db)throw Error('Auth indisponível');
+        const destino=new URL('./',window.location.href);
+        if(!destino.pathname.split('/').includes('01_homologacao'))throw Error('Ambiente inválido');
+        await db.auth.resetPasswordForEmail(email.value.trim().toLowerCase(),{redirectTo:destino.href});
+        status.textContent=mensagem;
+    }catch{status.textContent=mensagem;}
+    finally{vnRecuperacaoEmEnvio=false;btn.disabled=false;}
 };
 
 window.realizarLoginVonny = async function(event) {
@@ -2687,7 +2722,7 @@ async function vnAbrirManualPorVisao(rota){
         // Falas derivadas exclusivamente das visões efetivas, nunca do cargo informado.
         const saida = [
           [1,'Oi, pessoal! Eu sou o Serafim. Que bom ter você aqui! Vamos conhecer as ferramentas que estão liberadas para você. Bora começar?'],
-          [2,'Primeiro, entre com a sua própria conta. Viu o menu? Ele mostra as opções que você pode usar. E lembre-se: ao terminar, saia da intranet. Combinado?'],
+          [2,'Primeiro, entre com a sua própria conta. Se esquecer a senha, use a opção Esqueci minha senha na tela de acesso. Viu o menu? Ele mostra as opções que você pode usar. E lembre-se: ao terminar, saia da intranet. Combinado?'],
           [3,'Vamos organizar nossa rotina! '+[agenda?'Na agenda, confira os compromissos.':'',unidades?'No painel de unidades, confira os dados antes de fazer alterações.':'',auditL?'Na auditoria de unidades, consulte os registros disponíveis.':''].filter(Boolean).join(' ')+' Tudo certo? Vamos em frente!'],
           [4,'Hora de conferir! '+[rec?'No recebimento, escolha a unidade e consulte a planilha disponível.':'',ava?'Na área de avarias, vencimentos e furtos, consulte os registros disponíveis.':''].filter(Boolean).join(' ')+' Sempre confira as informações com atenção.'],
           [5,'Vamos juntos conferir os resultados! '+[depI?'No depósito individual, selecione o depósito antes de importar.':'',depM?'Na análise de múltiplos depósitos, confira o escopo do arquivo.':'',auditL?'Consulte os registros autorizados de unidades.':'',auditU?'Consulte os registros autorizados de usuários excluídos.':''].filter(Boolean).join(' ')+' Revise os dados antes de concluir.'],

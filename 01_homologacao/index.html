@@ -29,7 +29,7 @@
                 <p style="font-size:12px;opacity:0.75;margin:6px 0 0;color:var(--text-dark);">Informe seu usuário e senha para acessar o painel.</p>
             </div>
 
-            <form onsubmit="window.realizarLoginVonny(event)">
+            <form id="vnLoginForm" onsubmit="window.realizarLoginVonny(event)">
                 <div style="margin-bottom:14px;">
                     <label for="vnLoginUsuario" style="display:block;font-size:12px;font-weight:600;margin-bottom:6px;color:var(--text-dark);">Usuário</label>
                     <input type="text" id="vnLoginUsuario" required autocomplete="username" placeholder="Digite seu usuário" style="width:100%;box-sizing:border-box;padding:10px 12px;background:var(--bg-main);border:1px solid var(--border-color);border-radius:8px;color:var(--text-dark);font-size:14px;">
@@ -45,6 +45,16 @@
                 <button type="submit" style="width:100%;padding:11px 16px;background:var(--primary);color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;">
                     <i class="fa-solid fa-right-to-bracket"></i> Entrar no Sistema
                 </button>
+                <button type="button" onclick="window.abrirRecuperacaoVonny()" style="display:block;margin:16px auto 0;border:0;background:transparent;color:var(--primary);font-size:13px;font-weight:700;text-decoration:underline;cursor:pointer;">Esqueci minha senha</button>
+            </form>
+            <form id="vnRecuperarForm" hidden onsubmit="window.solicitarRecuperacaoVonny(event)" style="margin-top:12px;">
+                <h3 style="color:var(--primary);margin:0 0 8px;font-size:17px;">Recuperar acesso</h3>
+                <p style="font-size:13px;line-height:1.5;color:var(--text-dark);margin:0 0 15px;">Informe seu e-mail cadastrado. Se houver uma conta apta à recuperação, você receberá um link para criar uma nova senha.</p>
+                <label for="vnRecuperarEmail" style="display:block;font-size:12px;font-weight:600;margin-bottom:6px;color:var(--text-dark);">E-mail cadastrado</label>
+                <input id="vnRecuperarEmail" type="email" required autocomplete="email" maxlength="254" placeholder="Seu e-mail" style="width:100%;box-sizing:border-box;padding:10px 12px;background:var(--bg-main);border:1px solid var(--border-color);border-radius:8px;color:var(--text-dark);font-size:14px;">
+                <p id="vnRecuperarStatus" role="status" aria-live="polite" style="font-size:13px;line-height:1.5;color:var(--text-dark);margin:12px 0;"></p>
+                <button id="vnRecuperarEnviar" type="submit" style="width:100%;padding:11px 16px;background:var(--primary);color:white;border:0;border-radius:8px;font-weight:700;cursor:pointer;">Enviar link de recuperação</button>
+                <button type="button" onclick="window.voltarLoginVonny()" style="display:block;margin:16px auto 0;border:0;background:transparent;color:var(--primary);font-size:13px;font-weight:700;cursor:pointer;">← Voltar para entrar</button>
             </form>
         </div>
     </div>
@@ -182,6 +192,6 @@
     <script src="js/env.js"></script>
     <!-- Login exclusivo pelo Supabase Auth; script legado não deve alterar a produção. -->
     <script src="js/auditoria-deposito.js?v=20261202-v10b-historico-central-dashboard"></script>
-    <script src="js/main.js?v=20261209-v17-serafim-voz-perfil"></script>
+    <script src="js/main.js?v=20261209-v18-recuperacao-acesso"></script>
 </body>
 </html>

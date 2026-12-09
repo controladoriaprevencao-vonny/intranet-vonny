@@ -2681,9 +2681,10 @@ async function vnAbrirManualPorVisao(rota){
             if(n===5){filter(i=>i===0?depI:i===1?depM:i===8?false:depI||depM);if(!(depI&&depM))sec.querySelector('.vn-life-flow')?.remove();
                 if(auditL||auditU){const p=doc.createElement('p');p.textContent='Auditoria administrativa: '+[auditL?'consulte alterações e exclusões de unidades':'',auditU?'consulte os registros autorizados de usuários excluídos':''].filter(Boolean).join('; ')+'.';sec.querySelector('.vn-life-prose').appendChild(p);}}
             if(n===11&&!master){filter(i=>i===0);sec.querySelector('.vn-life-flow')?.remove();sec.querySelector('h3').textContent='Painel administrativo';}
-            if(n===9&&!admin){sec.querySelector('.vn-life-prose').textContent='Não compartilhe senhas, tokens ou dados confidenciais. Em caso de erro, informe ambiente, tela, horário e mensagem ao responsável, sem incluir credenciais.';} if(n===1&&!admin){sec.querySelector('.vn-life-prose').textContent='A intranet reúne as ferramentas corporativas liberadas ao seu perfil. Utilize o menu e os capítulos deste manual conforme suas permissões.';}
+            if(n===9&&!admin){sec.querySelector('.vn-life-flow')?.remove();sec.querySelector('.vn-life-prose').textContent='Não compartilhe senhas, tokens ou dados confidenciais. Em caso de erro, informe ambiente, tela, horário e mensagem ao responsável, sem incluir credenciais.';} if(n===1&&!admin){sec.querySelector('.vn-life-prose').textContent='A intranet reúne as ferramentas corporativas liberadas ao seu perfil. Utilize o menu e os capítulos deste manual conforme suas permissões.';}
         });
         [...reader.querySelectorAll('.vn-life-index-item')].forEach((b,i)=>{if(!keep.has(i+1))b.remove();});
+        if(!master){const b=[...reader.querySelectorAll('.vn-life-index-item')].find(x=>x.getAttribute('onclick')?.includes('vnLife-manual-11'));if(b)b.textContent='11 · Painel administrativo';}
         const intro=reader.querySelector('.vn-life-intro');if(intro)intro.textContent='Manual personalizado conforme as visões liberadas ao seu perfil. Não concede acesso a funcionalidades.';
         const meta=reader.querySelector('.vn-life-meta span');if(meta)meta.textContent=reader.querySelectorAll('.vn-life-chapter').length+' capítulos disponíveis';
         const central=document.createElement('div');central.id='vnAdminCentral';central.dataset.area='manual';
@@ -2693,10 +2694,11 @@ async function vnAbrirManualPorVisao(rota){
         const exportText=()=> '# Vonný Life — Manual do meu perfil\n\n'+[...section.querySelectorAll('.vn-life-chapter')].map(c=>'## '+c.querySelector('h3').textContent+'\n'+[...c.querySelectorAll('.vn-life-prose p,.vn-life-prose li,.vn-serafim-text')].map(t=>t.textContent).join('\n')).join('\n\n');
         btn('Copiar manual',async()=>{try{await navigator.clipboard.writeText(exportText());alert('Manual copiado.');}catch{alert('Não foi possível copiar.');}});
         btn('Exportar Markdown',()=>{const url=URL.createObjectURL(new Blob([exportText()],{type:'text/markdown;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='vonny-life-manual-do-perfil.md';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);});
-        btn('Imprimir / PDF',()=>window.print());
+        btn('Imprimir / PDF',()=>{vnPararNarracaoSerafim();window.print();});
         if(admin)btn('Central Administrativa',()=>loadModule('administrativo'));
         section.append(tools,document.importNode(reader,true));central.appendChild(section);
-        const style=doc.querySelector('style');app.replaceChildren(...(style?[document.importNode(style,true)]:[]),central);
+        const styles=[...doc.querySelectorAll('style')].map(s=>document.importNode(s,true));app.replaceChildren(...styles,central);
+        vnMontarJornadaSerafim(central);
     }catch(e){if(rota===vnRotaGeracao)app.textContent='Não foi possível carregar o manual. Tente novamente.';}
 }
 
@@ -2704,7 +2706,7 @@ async function vnAbrirManualPorVisao(rota){
 var vnSerafimAtivo=null;
 function vnPararNarracaoSerafim(){
     const anterior=vnSerafimAtivo;vnSerafimAtivo=null;
-    if(anterior){anterior.observer.disconnect();anterior.status.textContent='Narração encerrada.';try{window.speechSynthesis.cancel();}catch{}}
+    if(anterior){anterior.observer.disconnect();anterior.status.closest('.vn-serafim-guide')?.classList.remove('vn-serafim-speaking');anterior.status.textContent='Narração encerrada.';try{window.speechSynthesis.cancel();}catch{}}
 }
 function vnOuvirSerafim(btn){
     vnPararNarracaoSerafim();
@@ -2719,7 +2721,36 @@ function vnOuvirSerafim(btn){
     const observer=new MutationObserver(()=>{if(!card.isConnected||central?.dataset.area!=='manual')vnPararNarracaoSerafim();});
     observer.observe(document.getElementById('app-container'),{childList:true,subtree:true,attributes:true,attributeFilter:['data-area']});
     vnSerafimAtivo={speech,status,observer};
-    const done=msg=>{if(vnSerafimAtivo?.speech!==speech)return;observer.disconnect();vnSerafimAtivo=null;status.textContent=msg;};
+    const done=msg=>{if(vnSerafimAtivo?.speech!==speech)return;observer.disconnect();card.classList.remove('vn-serafim-speaking');vnSerafimAtivo=null;status.textContent=msg;};
     speech.onend=()=>done('Narração concluída.');speech.onerror=()=>done('Não foi possível narrar. Leia a dica acima.');
-    status.textContent='Serafim está falando…';try{window.speechSynthesis.speak(speech);}catch{done('Narração indisponível.');}
+    card.classList.add('vn-serafim-speaking');status.textContent='Serafim está falando…';try{window.speechSynthesis.speak(speech);}catch{done('Narração indisponível.');}
+}
+
+function vnMontarJornadaSerafim(central){
+    const reader=central.querySelector('.vn-life-reader'),chapters=[...reader.querySelectorAll('.vn-life-chapter')],index=[...reader.querySelectorAll('.vn-life-index-item')];
+    if(!chapters.length)return;
+    central.classList.add('vn-jornada');
+    const make=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt)el.textContent=txt;return el;};
+    const button=(label,cls,fn)=>{const b=make('button',cls,label);b.type='button';b.onclick=fn;return b;};
+    const welcome=make('div','vn-jornada-welcome'), image=make('img');
+    image.src='assets/serafim-guia.webp';image.alt='Serafim apontando para as opções';
+    const bubble=make('div','vn-jornada-welcome-copy');
+    bubble.append(make('span','vn-jornada-eyebrow','VONNÝ LIFE • SEU GUIA INTERATIVO'),make('h2','','Olá! Eu sou o Serafim.'),make('p','','Vamos aprender juntos? Escolha como prefere acompanhar as orientações. Você pode mudar o som a qualquer momento.'));
+    const options=make('div','vn-jornada-buttons');
+    welcome.append(image,bubble);bubble.append(options);
+    reader.prepend(welcome);
+    const layout=reader.querySelector('.vn-life-layout'),hero=reader.querySelector('.vn-life-hero'),intro=reader.querySelector('.vn-life-intro');
+    const bar=make('div','vn-jornada-bar'),progress=make('div','vn-jornada-progress'),fill=make('div','vn-jornada-fill'),counter=make('span','vn-jornada-counter'),sound=button('','vn-jornada-btn',()=>{audio=!audio;refreshSound();if(audio)read();else vnPararNarracaoSerafim();});
+    progress.append(fill);bar.append(counter,progress,sound);layout.before(bar);
+    const controls=make('div','vn-jornada-nav'),prev=button('← Anterior','vn-jornada-btn',()=>show(current-1)),next=button('Próximo →','vn-jornada-btn vn-jornada-primary',()=>{if(current===chapters.length-1){start(false);show(0);}else show(current+1);});
+    controls.append(prev,next);layout.after(controls);
+    let current=0,audio=false;
+    function refreshSound(){sound.textContent=audio?'🔊 Som ligado':'🔇 Som desligado';sound.setAttribute('aria-pressed',String(audio));}
+    function read(){if(!audio)return;const card=chapters[current].querySelector('.vn-serafim-guide');if(card)vnOuvirSerafim(card);}
+    function show(n){if(n<0||n>=chapters.length)return;vnPararNarracaoSerafim();current=n;chapters.forEach((c,k)=>{c.hidden=k!==n;});index.forEach((b,k)=>{b.classList.toggle('vn-jornada-selected',k===n);b.setAttribute('aria-current',k===n?'step':'false');});counter.textContent='Capítulo '+(n+1)+' de '+chapters.length;fill.style.width=((n+1)/chapters.length*100)+'%';prev.disabled=n===0;next.textContent=n===chapters.length-1?'Recomeçar ↻':'Próximo →';if(audio)read();}
+    function start(withAudio){audio=withAudio;welcome.hidden=true;[layout,hero,intro,bar,controls].forEach(e=>{if(e)e.hidden=false;});refreshSound();show(0);}
+    options.append(button('🔊 Começar com som','vn-jornada-btn vn-jornada-primary',()=>start(true)),button('🔇 Começar sem som','vn-jornada-btn',()=>start(false)));
+    index.forEach((b,k)=>{b.removeAttribute('onclick');b.onclick=()=>show(k);});
+    chapters.forEach(c=>{const guide=c.querySelector('.vn-serafim-guide');if(!guide)return;const flow=c.querySelector('.vn-life-flow');if(flow)flow.before(guide);guide.querySelectorAll('.vn-serafim-actions button').forEach(b=>b.remove());});
+    [layout,hero,intro,bar,controls].forEach(e=>{if(e)e.hidden=true;});
 }

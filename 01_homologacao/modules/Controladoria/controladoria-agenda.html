@@ -1,25 +1,39 @@
-<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-    <div class="section-title" style="margin-bottom: 0; border-bottom: none; padding-bottom: 0;">
-        <i class="fa-solid fa-calendar-check"></i> Agenda Controladoria - Prevenção
-    </div>
-    <button type="button" class="btn-voltar" onclick="loadModule('inicio', event)">
-        <i class="fa-solid fa-house"></i> Página Inicial
-    </button>
-</div>
-<div style="border-bottom: 2px solid var(--pink-light); margin-bottom: 16px;"></div>
-
-<div id="controladoria-agenda" style="display: flex; flex-direction: column; height: 100%;">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-        <button type="button" class="btn-voltar" onclick="voltarMenuControladoria()">
-            <i class="fa-solid fa-arrow-left"></i> Voltar ao Menu
-        </button>
-        <a href="https://docs.google.com/spreadsheets/d/1fImVQ4oOFA5SPbp1KnQKEdfyLcyMyZmb-5vuedNW4QM/edit?usp=drivesdk" target="_blank" style="font-size: 13px; color: var(--primary); text-decoration: none; font-weight: 500;">
-            <i class="fa-solid fa-up-right-from-square"></i> Abrir em nova aba (Editor)
-        </a>
-    </div>
-    <div style="background-color: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 16px; flex-grow: 1; display: flex; flex-direction: column; min-height: 70vh;">
-        <iframe src="https://docs.google.com/spreadsheets/d/e/2PACX-1vSP9EbgXWHR7LvFSOdrbexqb8jndLEkIO-KqA9KrlHwo_2dij8ir3f1H885_C5VVe3LG34Ft2B8f08a/pubhtml"
-                style="width: 100%; flex-grow: 1; border: none; border-radius: 8px; background-color: #ffffff;">
-        </iframe>
-    </div>
-</div>
+<section id="vnAgenda" aria-label="Agenda Controladoria - Prevenção">
+<style>
+#vnAgenda{--ag-accent:var(--primary,#df277d);--ag-card:var(--bg-card);--ag-bg:var(--bg-main);--ag-border:var(--border-color);--ag-text:var(--text-main);color:var(--ag-text);width:100%;font-size:13px}
+#vnAgenda *{box-sizing:border-box}#vnAgenda button,#vnAgenda input,#vnAgenda select,#vnAgenda textarea{font:inherit}#vnAgenda button{cursor:pointer}#vnAgenda button:disabled{cursor:wait;opacity:.55}
+#vnAgenda .ag-hero{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;border-radius:18px;padding:26px;background:linear-gradient(120deg,#732458,#b51f6a 65%,#e4287e);color:#fff;margin-bottom:16px}
+#vnAgenda .ag-hero h2{font-size:clamp(21px,3vw,30px);margin:7px 0;color:#fff}#vnAgenda .ag-hero p{color:#fff;margin:0;opacity:.9}#vnAgenda .ag-eyebrow{font-size:11px;letter-spacing:1.6px;font-weight:700;text-transform:uppercase}
+#vnAgenda .ag-actions,#vnAgenda .ag-toolbar,#vnAgenda .ag-nav,#vnAgenda .ag-filters{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#vnAgenda .ag-btn{border:1px solid var(--ag-border);background:var(--ag-card);color:var(--ag-text);border-radius:9px;padding:9px 13px;font-weight:600;min-height:38px}
+#vnAgenda .ag-btn:hover,#vnAgenda .ag-btn[aria-pressed=true]{border-color:var(--ag-accent);color:var(--ag-accent)}
+#vnAgenda .ag-primary{background:#b51f6a;border-color:#b51f6a;color:white}#vnAgenda .ag-primary:hover{background:#922052;color:#fff}#vnAgenda .ag-hero .ag-primary{background:#fff;color:#8c174f;border-color:#fff}
+#vnAgenda .ag-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin-bottom:15px}
+#vnAgenda .ag-kpi,#vnAgenda .ag-panel{border:1px solid var(--ag-border);background:var(--ag-card);border-radius:15px;padding:16px;min-width:0}
+#vnAgenda .ag-kpi{display:grid;gap:6px;position:relative;overflow:hidden}#vnAgenda .ag-kpi i{color:var(--ag-accent);font-size:16px;position:absolute;right:16px;top:16px}#vnAgenda .ag-kpi strong{font-size:30px;line-height:1.05}#vnAgenda .ag-kpi small{opacity:.75}
+#vnAgenda .ag-toolbar{justify-content:space-between;margin-bottom:14px}#vnAgenda .ag-toolbar h3{margin:0;font-size:20px;text-transform:capitalize}
+#vnAgenda .ag-filters{margin-bottom:13px}#vnAgenda input,#vnAgenda select,#vnAgenda textarea{border:1px solid var(--ag-border);border-radius:8px;background:var(--ag-bg);color:var(--ag-text);padding:9px;min-width:0}#vnAgenda .ag-filters input{flex:1;min-width:160px}#vnAgenda .ag-filters select{max-width:100%}
+#vnAgenda .ag-layout{display:grid;grid-template-columns:minmax(0,3fr) minmax(240px,1fr);gap:12px;align-items:start}
+#vnAgenda .ag-calendar-scroll{overflow:auto}#vnAgenda .ag-grid{display:grid;grid-template-columns:repeat(7,minmax(96px,1fr));min-width:672px;border-left:1px solid var(--ag-border);border-top:1px solid var(--ag-border);border-radius:10px;overflow:hidden}
+#vnAgenda .ag-weekday{padding:10px 4px;text-align:center;font-weight:700;background:var(--ag-bg);border-bottom:1px solid var(--ag-border);border-right:1px solid var(--ag-border)}
+#vnAgenda .ag-day{min-height:115px;display:flex;flex-direction:column;gap:5px;padding:6px;border-right:1px solid var(--ag-border);border-bottom:1px solid var(--ag-border);background:var(--ag-card)}
+#vnAgenda .ag-day.ag-out{opacity:.6;background:var(--ag-bg)}#vnAgenda .ag-day.ag-selected{outline:2px solid var(--ag-accent);outline-offset:-2px}
+#vnAgenda .ag-date{align-self:flex-start;border:0;background:transparent;color:inherit;border-radius:7px;padding:5px 8px;font-weight:700}#vnAgenda .ag-today{background:#b51f6a;color:white}
+#vnAgenda .ag-event{border:0;border-left:4px solid var(--ag-event-color,#b51f6a);background:var(--ag-bg);color:var(--ag-text);border-radius:5px;padding:6px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:600}
+#vnAgenda .ag-event:hover{outline:1px solid var(--ag-event-color)}#vnAgenda .ag-more{border:0;background:transparent;color:var(--ag-accent);font-size:11px;text-align:left}
+#vnAgenda .ag-side h3{margin:0 0 12px;font-size:16px}#vnAgenda .ag-side h4{margin:18px 0 8px;font-size:13px}#vnAgenda .ag-list{display:grid;gap:8px}#vnAgenda .ag-item{display:grid;grid-template-columns:4px 1fr;gap:10px;align-items:stretch;text-align:left;width:100%;border:1px solid var(--ag-border);background:var(--ag-card);color:inherit;padding:9px;border-radius:9px;overflow-wrap:anywhere}#vnAgenda .ag-item:hover{border-color:var(--ag-accent)}#vnAgenda .ag-item span:last-child{display:grid;gap:4px}#vnAgenda .ag-item small{opacity:.75}#vnAgenda .ag-empty{padding:15px;opacity:.72;text-align:center}
+#vnAgenda .ag-legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:13px;font-size:11px}#vnAgenda .ag-legend span{display:flex;align-items:center;gap:5px}#vnAgenda .ag-dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+#vnAgenda dialog{width:min(600px,calc(100% - 24px));max-height:90vh;overflow:auto;border:1px solid var(--ag-border);border-radius:17px;background:var(--ag-card);color:var(--ag-text);padding:22px;margin:auto}#vnAgenda dialog::backdrop{background:rgba(0,0,0,.55)}#vnAgenda .ag-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#vnAgenda label{display:grid;gap:5px;font-weight:600}#vnAgenda .ag-full{grid-column:1/-1}#vnAgenda .ag-dialog-footer{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:16px}#vnAgenda .ag-danger{color:#d34444;border-color:#d34444}#vnAgenda .ag-notice{margin:12px 0;min-height:20px;font-weight:600}#vnAgenda .ag-error{color:#d34444}#vnAgenda .ag-muted{opacity:.7}
+@media(max-width:1100px){#vnAgenda .ag-layout{grid-template-columns:1fr}#vnAgenda .ag-side{display:grid;grid-template-columns:1fr 1fr;gap:15px}}
+@media(max-width:600px){#vnAgenda .ag-hero{padding:18px}#vnAgenda .ag-panel{padding:10px}#vnAgenda .ag-side,#vnAgenda .ag-form{grid-template-columns:1fr}#vnAgenda .ag-full{grid-column:auto}#vnAgenda .ag-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media print{#vnAgenda .ag-actions,#vnAgenda .ag-filters,#vnAgenda .ag-nav,#vnAgenda .ag-views,#vnAgenda dialog{display:none!important}#vnAgenda .ag-layout{display:block}#vnAgenda .ag-grid{min-width:0;grid-template-columns:repeat(7,minmax(0,1fr))}#vnAgenda .ag-calendar-scroll{overflow:visible}}
+</style>
+<div class="ag-hero"><div><div class="ag-eyebrow">Planejamento • Controladoria &amp; Prevenção</div><h2><i class="fa-regular fa-calendar-days"></i> Agenda Corporativa Vonný</h2><p>Organize compromissos, inaugurações, auditorias e datas especiais em um só lugar.</p></div><div class="ag-actions"><button class="ag-btn" type="button" data-ag="back">← Controladoria</button><button class="ag-btn ag-primary" type="button" data-ag="new">＋ Novo compromisso</button></div></div>
+<div class="ag-kpis" id="agKpis"></div>
+<div class="ag-panel">
+<div class="ag-toolbar"><div class="ag-nav"><button type="button" class="ag-btn" data-ag="prev" aria-label="Período anterior">‹</button><button type="button" class="ag-btn" data-ag="today">Hoje</button><button type="button" class="ag-btn" data-ag="next" aria-label="Próximo período">›</button><h3 id="agPeriod"></h3></div><div class="ag-actions ag-views"><button class="ag-btn" data-view="month" type="button">Mês</button><button class="ag-btn" data-view="week" type="button">Semana</button><button class="ag-btn" data-view="day" type="button">Dia</button><button class="ag-btn" data-view="year" type="button">Lista anual</button><button class="ag-btn" data-ag="print" type="button" title="Imprimir"><i class="fa-solid fa-print"></i></button><button class="ag-btn" data-ag="refresh" type="button" title="Atualizar"><i class="fa-solid fa-rotate"></i></button></div></div>
+<div class="ag-filters"><input id="agSearch" type="search" aria-label="Pesquisar" placeholder="Buscar compromisso, responsável ou unidade…"><select id="agCategory" aria-label="Categoria"></select><select id="agStatus" aria-label="Status"></select><select id="agPriority" aria-label="Prioridade"></select></div>
+<div id="agNotice" class="ag-notice" role="status">Carregando agenda…</div>
+<div class="ag-layout"><div><div id="agCalendar" class="ag-calendar-scroll"></div><div id="agLegend" class="ag-legend"></div></div><aside class="ag-side"><div><h3 id="agSelectedTitle"></h3><div id="agSelected" class="ag-list"></div><button type="button" class="ag-btn" data-ag="new" style="width:100%;margin-top:10px">＋ Adicionar neste dia</button></div><div><h4>Próximos compromissos</h4><div id="agUpcoming" class="ag-list"></div></div></aside></div></div>
+<dialog id="agDialog"><form id="agForm"><h3 id="agDialogTitle" style="margin:0 0 16px;font-size:20px"></h3><div class="ag-form"><label class="ag-full">Título do compromisso<input name="titulo" maxlength="250" required></label><label>Data<input name="data" type="date" required></label><label>Horário (opcional)<input name="hora" type="time"></label><label>Categoria<select name="categoria" required></select></label><label>Prioridade<select name="prioridade"></select></label><label>Status<select name="status"></select></label><label>Unidade<input name="unidade" maxlength="120" placeholder="Ex.: B025"></label><label class="ag-full">Responsável<input name="responsavel" maxlength="160"></label><label class="ag-full">Observações<textarea name="observacoes" rows="3" maxlength="4000"></textarea></label></div><p id="agSource" class="ag-muted"></p><p id="agFormNotice" role="status"></p><div class="ag-dialog-footer"><button class="ag-btn ag-danger" type="button" data-ag="delete" hidden>Excluir</button><button class="ag-btn" type="button" data-ag="cancel">Cancelar</button><button class="ag-btn ag-primary" type="submit">Salvar compromisso</button></div></form></dialog>
+</section>

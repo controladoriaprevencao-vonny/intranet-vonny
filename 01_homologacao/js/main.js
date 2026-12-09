@@ -50,8 +50,7 @@ const modulePaths = {
 window._VN_HISTORICO_KEY = 'homologacao:vonny_controladoria_historico_v1';
 window._VN_LOJAS_CUSTOM_KEY = 'homologacao:vonny_controladoria_lojas_v3';
 window._VN_PONTOS_KEY = 'homologacao:vonny_controladoria_pontos_salvamento_v1';
-window._VN_USUARIOS_KEY = 'homologacao:vonny_intranet_usuarios_v1';
-window._VN_SESSAO_KEY = 'homologacao:vonny_intranet_sessao_v1';
+// Usuários e sessão são gerenciados exclusivamente pelo Supabase Auth.
 
 window._VN_TODAS_VISOES = ['inicio', 'controladoria', 'recebimento', 'auditoria', 'historico', 'administrativo','conhecendo-vonny'];
 // Catálogo único de visões da interface. Novas rotas protegidas devem ser registradas aqui e validadas no banco e na função de cadastro.
@@ -749,12 +748,31 @@ window.abrirVisoesUsuarioVonny=async function(id){
     }catch(e){alert('Não foi possível consultar as visões: '+(e.message||'erro desconhecido'));}
 };
 
+function vnIndicadoresUsuarios(lista) {
+    const total=lista.length;
+    const ativos=lista.filter(u=>String(u.status||'').toUpperCase()==='ATIVO').length;
+    const inativos=lista.filter(u=>String(u.status||'').toUpperCase()==='INATIVO').length;
+    return {total,ativos,inativos,admin:lista.filter(u=>Array.isArray(u.visoes)&&u.visoes.includes('administrativo')).length,dept:new Set(lista.map(u=>String(u.departamento||'').trim().toLocaleLowerCase('pt-BR')).filter(Boolean)).size,outros:total-ativos-inativos};
+}
+function vnAtualizarPainelUsuarios(lista, mensagem) {
+    const painel=document.getElementById('vnPainelUsuariosKpis');
+    if(!painel||!window.usuarioTemVisaoVonny('administrativo'))return;
+    const dados=Array.isArray(lista)?vnIndicadoresUsuarios(lista):null;
+    painel.querySelectorAll('[data-vn-kpi]').forEach(el=>{el.textContent=dados?String(dados[el.dataset.vnKpi]):'—';});
+    const pct=dados?.total?Math.round(dados.ativos/dados.total*100):0;
+    const barra=document.getElementById('vnPainelUsuariosBarra');if(barra)barra.style.width=pct+'%';
+    const estado=document.getElementById('vnPainelUsuariosEstado');
+    if(estado)estado.textContent=mensagem||(pct+'% dos perfis ativos • Atualizado às '+new Date().toLocaleTimeString('pt-BR'));
+}
+
 window.renderizarUsuariosVonny = async function() {
     var corpo = document.getElementById('vnUsuariosCorpo');
     if (!corpo || !window.usuarioTemVisaoVonny('administrativo')) return;
-    try { await vnCarregarUsuarios(); } catch(e) { console.error(e); corpo.textContent='Erro ao consultar perfis no Supabase.'; return; }
+    vnAtualizarPainelUsuarios(null,'Consultando o Supabase…');
+    try { await vnCarregarUsuarios(); } catch(e) { console.error(e); if(corpo.isConnected){corpo.textContent='Erro ao consultar perfis no Supabase.';vnAtualizarPainelUsuarios(null,'Não foi possível consultar os perfis. Tente atualizar.');} return; }
     if (!window.usuarioTemVisaoVonny('administrativo') || !corpo.isConnected) return;
     var usuarios = window.obterUsuariosVonny();
+    vnAtualizarPainelUsuarios(usuarios);
     await window.renderizarUsuariosArquivadosVonny();
 
     if (!usuarios.length) {
@@ -1438,6 +1456,7 @@ function loadModule(moduleName, event) {
                         <span style="font-size: 11px; color: var(--text-dark); opacity: 0.7;">Será fim das perdas</span>
                     </div>
                 </div>
+                <blockquote style="margin:0 0 24px;padding:18px 22px;border-left:4px solid var(--primary);border-radius:0 10px 10px 0;background:var(--bg-card);"><p style="margin:0 0 8px;font-size:16px;font-weight:600;line-height:1.6;">“Quem não vive o processo, lá na frente não dá valor para o resultado.”</p><cite style="display:block;text-align:right;font-size:12px;color:var(--primary);font-style:normal;">— Second house</cite></blockquote>
                 ${cardsHtml ? `
                     <div style="margin-bottom: 16px; font-size: 14px; font-weight: bold; color: var(--primary); display: flex; align-items: center; gap: 8px;">
                         <i class="fa-solid fa-compass"></i> Acesso Rápido aos Departamentos

@@ -1,6 +1,6 @@
 /* Padrão Vonný — tokens inspirados no site institucional, não manual oficial. */
 :root{--vn-brand:#E73582;--vn-brand-action:#B91E63;--vn-brand-hover:#A41955;--vn-brand-soft:#FCE5F0;--vn-brand-radius:12px;--text-main:var(--text-dark)}
-[data-theme="vonny"]{--primary:#B91E63;--magenta:#E73582;--pink-vivid:#E73582;--pink-light:#FCE5F0;--bg-main:#FFF;--bg-card:#F8F6F7;--text-dark:#353238;--border-color:#E7DDE2;--header-bg:#B91E63;--header-text:#FFF;color-scheme:light}
+[data-theme="vonny"]{--primary:#B91E63;--magenta:#D92878;--pink-vivid:#E73582;--pink-light:#FCE5F0;--bg-main:#FFF4F9;--bg-card:#FFFFFF;--text-dark:#382631;--border-color:#EBCBD9;--header-bg:#B91E63;--header-text:#FFF;color-scheme:light}
 [data-theme="vonny"] aside{background:#fff;border-right:1px solid var(--border-color)}
 [data-theme="vonny"] .nav-links li a.active,[data-theme="vonny"] .nav-links li a:hover{background:var(--pink-light);color:var(--primary)}
 [data-theme="vonny"] .card{background:#fff;box-shadow:0 3px 14px #4820390a}
@@ -35,3 +35,26 @@
 .vn-audit-kpi{font-variant-numeric:tabular-nums;}
 
 .vn-module-card-panel{padding:18px;background:var(--bg-card);border:1px solid var(--border-color);border-radius:12px;min-width:0;}.vn-module-card-panel .vn-audit-grid{margin-top:0}.vn-audit-card{box-sizing:border-box;min-width:0}.vn-card-count{display:inline-block;margin-top:8px;padding:4px 8px;border-radius:999px;background:var(--pink-light);color:var(--primary);font-size:11px;font-weight:700;}
+
+/* Aparência global da homologação: aplica-se também aos módulos carregados dinamicamente. */
+[data-theme="light"]{--primary:#A91D60;--magenta:#C72C73;--pink-vivid:#D72D7B;--pink-light:#F1E5EC;--bg-main:#F1F4F7;--bg-card:#FFFFFF;--text-dark:#303C4B;--border-color:#D9E0E8;--header-bg:#FFFFFF;--header-text:#303C4B;color-scheme:light}
+[data-theme="dark"]{color-scheme:dark}
+[data-theme="light"] aside{background:#FFFFFF}
+[data-theme="light"] main>header{border-bottom-color:#D9E0E8}
+[data-theme="light"] .welcome-hero{background:#fff;border-color:#D9E0E8;box-shadow:none}
+[data-theme="light"] .section-title{border-bottom-color:#D9E0E8}
+[data-theme="vonny"] main{background:linear-gradient(135deg,#FFF4F9,#FCE8F2)}
+[data-theme="vonny"] main>header{background:linear-gradient(105deg,#9D174D,#C72170);border-bottom-color:#F08BBB;box-shadow:0 3px 12px #9D174D24}
+[data-theme="vonny"] aside{background:linear-gradient(180deg,#fff 0%,#fff 62%,#FCE5F0 100%);border-right-color:#EBCBD9}
+[data-theme="vonny"] .nav-links li.active a,[data-theme="vonny"] .nav-links li a.active{background:#FCE5F0;color:#9D174D;box-shadow:inset 3px 0 #B91E63}
+[data-theme="vonny"] .welcome-hero{background:linear-gradient(125deg,#fff,#FCE5F0);border-color:#EBCBD9;box-shadow:0 8px 22px #B91E6314}
+[data-theme="vonny"] .card,[data-theme="vonny"] .vn-audit-card,[data-theme="vonny"] .vn-module-card-panel{background:#fff;border-color:#EBCBD9;box-shadow:0 4px 16px #9D174D0C}
+[data-theme="vonny"] .card:hover,[data-theme="vonny"] .vn-audit-card:hover{border-color:#D92878;box-shadow:0 6px 20px #B91E631A}
+[data-theme="vonny"] .section-title{border-bottom-color:#EBCBD9}
+[data-theme="vonny"] .theme-toggle,[data-theme="vonny"] .btn-voltar,[data-theme="vonny"] .vn-brand-btn{background:#fff;border-color:#EBCBD9}
+[data-theme="vonny"] .btn-action:hover{background:#99164E;opacity:1}
+[data-theme="vonny"] #app-container :where(thead th){background-color:#FCE5F0;color:#792044}
+[data-theme="vonny"] #app-container :where(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=button]):not([type=submit]),select,textarea){accent-color:#B91E63}
+[data-theme="vonny"] #app-container :where(input,select,textarea,button,a):focus-visible{outline:2px solid #B91E63;outline-offset:2px}
+[data-theme="vonny"] #vnTrocaSenhaOverlay{background:linear-gradient(135deg,#46132E,#9D174D) !important}
+[data-theme="light"] #vnTrocaSenhaOverlay{background:#EEF2F6 !important}

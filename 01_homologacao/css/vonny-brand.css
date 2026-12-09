@@ -58,3 +58,25 @@
 [data-theme="vonny"] #app-container :where(input,select,textarea,button,a):focus-visible{outline:2px solid #B91E63;outline-offset:2px}
 [data-theme="vonny"] #vnTrocaSenhaOverlay{background:linear-gradient(135deg,#46132E,#9D174D) !important}
 [data-theme="light"] #vnTrocaSenhaOverlay{background:#EEF2F6 !important}
+
+/* Acabamento compartilhado dos três temas — homologação. */
+[data-theme="light"]{--vn-action:#455569;--vn-action-text:#fff;--vn-table-head:#E7ECF2;--vn-table-alt:#F5F7FA;--vn-focus:#455569;--vn-success:#166534;--vn-error:#B91C1C;--vn-warning:#854D0E}
+[data-theme="dark"]{--bg-main:#202126;--bg-card:#2B2D33;--border-color:#454750;--header-bg:#101114;--header-text:#F4F4F5;--vn-action:#F4F4F5;--vn-action-text:#202126;--vn-table-head:#353740;--vn-table-alt:#25272D;--vn-focus:#F9A8D4;--vn-success:#86EFAC;--vn-error:#FCA5A5;--vn-warning:#FDE047}
+[data-theme="vonny"]{--vn-action:#B91E63;--vn-action-text:#fff;--vn-table-head:#FCE5F0;--vn-table-alt:#FFF4F9;--vn-focus:#B91E63;--vn-success:#166534;--vn-error:#B91C1C;--vn-warning:#854D0E}
+[data-theme="dark"] aside{background:#292B31}
+html[data-theme] .btn-action{background:var(--vn-action);color:var(--vn-action-text)}
+html[data-theme] .btn-action:hover{filter:brightness(.92)}
+html[data-theme] :where(button,a,input,select,textarea,summary):focus-visible{outline:2px solid var(--vn-focus);outline-offset:3px}
+#app-container :where(table){color:var(--text-dark);border-color:var(--border-color)}
+#app-container :where(thead th){background-color:var(--vn-table-head);color:var(--text-dark)}
+#app-container :where(tbody tr:nth-child(even)){background-color:var(--vn-table-alt)}
+#app-container :where(td,th){border-color:var(--border-color)}
+#app-container :where(input:not([type]),input[type=text],input[type=search],input[type=email],input[type=password],input[type=number],input[type=date],select,textarea){background-color:var(--bg-card);color:var(--text-dark);border-color:var(--border-color)}
+#app-container :where(input,textarea)::placeholder{color:var(--text-dark);opacity:.7}
+#app-container :where(dialog){background-color:var(--bg-card);color:var(--text-dark);border-color:var(--border-color)}
+#app-container :where(progress,input[type=checkbox],input[type=radio],input[type=range]){accent-color:var(--primary)}
+#app-container :where(.text-success){color:var(--vn-success)}
+#app-container :where(.text-danger,.text-error){color:var(--vn-error)}
+#app-container :where(.text-warning){color:var(--vn-warning)}
+main,#app-container{min-width:0}
+@media(prefers-reduced-motion:reduce){html[data-theme] *,html[data-theme] *::before,html[data-theme] *::after{transition-duration:0s!important;scroll-behavior:auto!important}}

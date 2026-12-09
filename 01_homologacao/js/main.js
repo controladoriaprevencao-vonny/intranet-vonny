@@ -1533,6 +1533,10 @@ function loadModule(moduleName, event) {
                     }).catch(()=>{if(badge.isConnected)badge.textContent='Total indisponível';});
                 }
             }
+            if (moduleName === 'controladoria-agenda' && typeof window.initAgendaControladoriaVonny === 'function') {
+                window.initAgendaControladoriaVonny();
+            }
+
             if (moduleName === 'controladoria-unidades' && typeof window.initControladoriaLojasVonny === 'function') {
                 window.initControladoriaLojasVonny();
             }

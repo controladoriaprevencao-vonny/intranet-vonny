@@ -2067,7 +2067,7 @@ window.initControladoriaLojasVonny = async function() {
             const hoje=hojeSP(), anoAtual=hoje.getUTCFullYear(), dia=86400000;
             const base=obterLojas().map(l=>({l,d:parseDataBR(l.inauguracao).dateObj,reg:formatarRegionalComResponsavel(l.regional,l.nome),status:String(l.status||'').trim().toUpperCase()}));
             const realizadas=base.filter(x=>x.d&&x.d<=hoje&&['ATIVO','ENCERRADA'].includes(x.status));
-            const dlg=document.createElement('dialog');dlg.className='vn-upload-dialog';dlg.style.cssText='width:min(1100px,94vw);max-height:90vh;text-align:left;';
+            const dlg=document.createElement('dialog');dlg.className='vn-upload-dialog vn-exp-dashboard';dlg.style.cssText='width:97vw;max-width:1800px;height:95vh;max-height:95vh;text-align:left;';
             function el(tag,t,parent){const e=document.createElement(tag);if(t!=null)e.textContent=t;if(parent)parent.appendChild(e);return e;}
             const fechar=el('button','Fechar',dlg);fechar.type='button';fechar.className='vn-brand-btn';fechar.style.float='right';fechar.onclick=()=>dlg.close();
             el('h2','Inteligência de Expansão & Redes',dlg);
@@ -2081,7 +2081,7 @@ window.initControladoriaLojasVonny = async function() {
             const mes=seletor('Mês',[['','Todos'],...meses.map((m,i)=>[String(i),m])],'');
             const reg=seletor('Regional',[['','Todas'],...[...new Set(base.map(x=>x.reg))].sort().map(v=>[v,v])],'');
             const limpar=el('button','Limpar filtros',filtros);limpar.className='vn-brand-btn';limpar.onclick=()=>{ano.value=mes.value=reg.value='';render();};
-            const corpo=el('div',null,dlg);
+            const corpo=el('div',null,dlg);corpo.className='vn-exp-body';
             function render(){
                 corpo.replaceChildren();
                 const universo=base.filter(x=>!reg.value||x.reg===reg.value);
@@ -2089,25 +2089,48 @@ window.initControladoriaLojasVonny = async function() {
                 const lista=hist.filter(x=>(!ano.value||x.d.getUTCFullYear()===+ano.value)&&(!mes.value||x.d.getUTCMonth()===+mes.value));
                 const atual=hist.filter(x=>x.d.getUTCFullYear()===anoAtual);
                 const anterior=hist.filter(x=>x.d.getUTCFullYear()===anoAtual-1&& (x.d.getUTCMonth()<hoje.getUTCMonth()||(x.d.getUTCMonth()===hoje.getUTCMonth()&&x.d.getUTCDate()<=hoje.getUTCDate())));
-                const cards=el('div',null,corpo);cards.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px';
-                function k(t,v){const c=el('div',null,cards);c.className='vn-module-card-panel';el('small',t,c);const h=el('h2',String(v),c);h.style.color='var(--primary)';}
+                const cards=el('div',null,corpo);cards.className='vn-exp-kpis';
+                function k(t,v){const c=el('div',null,cards);c.className='vn-module-card-panel vn-exp-kpi';el('small',t,c);const h=el('h2',String(v),c);h.style.color='var(--primary)';}
                 k('Unidades cadastradas (regional)',universo.length);k('Ativas',universo.filter(x=>x.status==='ATIVO').length);k('A inaugurar',universo.filter(x=>x.status==='A INAUGURAR').length);k('Encerradas',universo.filter(x=>x.status==='ENCERRADA').length);
                 k('Inaugurações no período',lista.length);k('Inaugurações no ano atual',atual.length);k('Inaugurações no mês atual',atual.filter(x=>x.d.getUTCMonth()===hoje.getUTCMonth()).length);
                 k('Variação anual até hoje',anterior.length?((atual.length/anterior.length-1)*100).toFixed(1)+'%':'—');
                 k('Sem data válida',universo.filter(x=>!x.d).length);
                 const ultimo=hist[hist.length-1];k('Última inauguração',ultimo?ultimo.l.nome:'—');k('Dias desde a última',ultimo?Math.floor((hoje-ultimo.d)/dia):'—');k('Intervalo médio (dias)',hist.length>1?Math.round((ultimo.d-hist[0].d)/dia/(hist.length-1)):'—');k('Unidade mais antiga registrada',hist.length?hist[0].l.nome:'—');
-                const detalhe=el('div',null,corpo);detalhe.style.margin='16px 0';
-                function mostrar(t,rows){detalhe.replaceChildren();el('h3',t+' ('+rows.length+')',detalhe);const ul=el('ul',null,detalhe);rows.forEach(x=>el('li',(x.l.codigo||'')+' • '+(x.l.nome||'—')+' • '+(x.l.inauguracao||'—'),ul));}
-                function graf(t,grupos){el('h3',t,corpo);const max=Math.max(1,...grupos.map(g=>g[1].length));grupos.forEach(([nome,rows])=>{const b=el('button',null,corpo);b.type='button';b.className='vn-brand-btn';b.style.cssText='display:grid;grid-template-columns:minmax(85px,1fr) 2fr 35px;width:100%;margin:4px 0;text-align:left';el('span',nome,b);const trilho=el('span',null,b);trilho.style.cssText='background:var(--bg-main);height:12px;border-radius:5px';const barra=el('span',null,trilho);barra.style.cssText='display:block;background:var(--primary);height:100%;border-radius:5px;width:'+100*rows.length/max+'%';el('span',String(rows.length),b);b.onclick=()=>{mostrar(t+' — '+nome,rows);detalhe.scrollIntoView({block:'nearest'});};});}
-                graf('Inaugurações por mês',meses.map((m,i)=>[m,lista.filter(x=>x.d.getUTCMonth()===i)]));
+                const charts=el('div',null,corpo);charts.className='vn-exp-charts';const detalhe=el('div',null,corpo);detalhe.className='vn-exp-panel vn-exp-details';
+                function mostrar(t,rows){detalhe.replaceChildren();el('h3',t+' ('+rows.length+')',detalhe);const ul=el('ul',null,detalhe);ul.className='vn-exp-list';rows.forEach(x=>el('li',(x.l.codigo||'')+' • '+(x.l.nome||'—')+' • '+(x.l.inauguracao||'—'),ul));}
+                function graf(t,grupos,modo='horizontal'){
+                    const painel=el('section',null,charts);painel.className='vn-exp-panel';el('h3',t,painel);
+                    const max=Math.max(1,...grupos.map(g=>g[1].length)),total=grupos.reduce((a,g)=>a+g[1].length,0);
+                    const plot=el('div',null,painel);plot.className='vn-exp-plot '+(modo==='vertical'?'vn-exp-columns':'');
+                    const selecionar=(nome,rows)=>{mostrar(t+' — '+nome,rows);detalhe.scrollIntoView({block:'nearest'});};
+                    if(modo==='linha'&&grupos.length){
+                        const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 640 210');svg.setAttribute('role','img');svg.setAttribute('aria-label',t);svg.style.width='100%';plot.appendChild(svg);
+                        const pontos=grupos.map((g,i)=>[30+i*580/Math.max(1,grupos.length-1),175-145*g[1].length/max]);
+                        function shape(tag,attrs){const e=document.createElementNS(ns,tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));svg.appendChild(e);return e;}
+                        [30,78,126,175].forEach(y=>shape('line',{x1:30,x2:610,y1:y,y2:y,stroke:'var(--border-color)'}));
+                        shape('polygon',{points:'30,175 '+pontos.map(p=>p.join(',')).join(' ')+' '+pontos[pontos.length-1][0]+',175',fill:'var(--primary)','fill-opacity':'.12'});
+                        shape('polyline',{points:pontos.map(p=>p.join(',')).join(' '),fill:'none',stroke:'var(--primary)','stroke-width':3});
+                        pontos.forEach(([x,y],i)=>{shape('circle',{cx:x,cy:y,r:5,fill:'var(--primary)'});const tx=shape('text',{x,y:y-10,'text-anchor':'middle',fill:'var(--text-dark)','font-size':12});tx.textContent=grupos[i][1].length;});
+                        const legend=el('div',null,painel);legend.className='vn-exp-legend';grupos.forEach(([nome,rows])=>{const b=el('button',nome+' · '+rows.length,legend);b.className='vn-brand-btn';b.onclick=()=>selecionar(nome,rows);});return;
+                    }
+                    if(modo==='donut'){
+                        const pal=['#16a34a','#d97706','#dc2626','#64748b'];let acc=0;
+                        const stops=grupos.map((g,i)=>{const ini=acc;acc+=total?100*g[1].length/total:0;return pal[i%pal.length]+' '+ini+'% '+acc+'%';});
+                        const ring=el('div',null,plot);ring.className='vn-exp-ring';ring.style.background=total?'conic-gradient('+stops.join(',')+')':'var(--border-color)';const center=el('div',String(total),ring);center.className='vn-exp-ring-center';
+                        grupos.forEach(([nome,rows],i)=>{const b=el('button',nome+' · '+rows.length,plot);b.className='vn-brand-btn';b.style.borderLeft='5px solid '+pal[i%pal.length];b.onclick=()=>selecionar(nome,rows);});return;
+                    }
+                    grupos.forEach(([nome,rows])=>{const b=el('button',null,plot);b.type='button';b.className='vn-exp-bar';b.title=nome+': '+rows.length;const label=el('span',modo==='vertical'?nome.slice(0,3):nome,b);label.className='vn-exp-bar-label';const trilho=el('span',null,b);trilho.className='vn-exp-track';const barra=el('span',null,trilho);barra.className='vn-exp-fill';barra.style.setProperty('--pct',100*rows.length/max+'%');el('strong',String(rows.length),b);b.onclick=()=>selecionar(nome,rows);});
+                }
+                graf('Inaugurações por mês',meses.map((m,i)=>[m,lista.filter(x=>x.d.getUTCMonth()===i)]),'vertical');
                 graf('Inaugurações por dia da semana',[1,2,3,4,5,6,0].map(i=>[dias[i],lista.filter(x=>x.d.getUTCDay()===i)]));
-                graf('Evolução histórica (regional)',anos.map(a=>[String(a),hist.filter(x=>x.d.getUTCFullYear()===a)]));
+                graf('Evolução histórica (regional)',anos.map(a=>[String(a),hist.filter(x=>x.d.getUTCFullYear()===a)]),'linha');
                 function agrupar(fn){const m=new Map();lista.forEach(x=>{const k=fn(x);if(!m.has(k))m.set(k,[]);m.get(k).push(x);});return [...m].sort((a,b)=>b[1].length-a[1].length);}
                 graf('Inaugurações por regional',agrupar(x=>x.reg));graf('Inaugurações por estado',agrupar(x=>x.l.estado||'Não informado'));
-                el('h3','Próximos aniversários (30 dias • unidades ativas)',corpo);
+                graf('Situação das unidades',['ATIVO','A INAUGURAR','ENCERRADA','OUTROS'].map(st=>[st,universo.filter(x=>st==='OUTROS'?!['ATIVO','A INAUGURAR','ENCERRADA'].includes(x.status):x.status===st)]),'donut');
+                const festa=el('section',null,charts);festa.className='vn-exp-panel vn-exp-birthdays';el('h3','🎂 Próximos aniversários • 30 dias',festa);
                 const anivers=hist.filter(x=>x.status==='ATIVO').map(x=>{function data(a){const m=x.d.getUTCMonth();return new Date(Date.UTC(a,m,Math.min(x.d.getUTCDate(),new Date(Date.UTC(a,m+1,0)).getUTCDate())));}let d=data(anoAtual);if(d<hoje)d=data(anoAtual+1);return {x,d};}).filter(x=>x.d-hoje<=30*dia).sort((a,b)=>a.d-b.d);
-                if(!anivers.length)el('p','Nenhum aniversário no período.',corpo);
-                anivers.forEach(({x,d})=>el('p',d.toLocaleDateString('pt-BR',{timeZone:'UTC'})+' • '+x.l.nome+' • '+(d.getUTCFullYear()-x.d.getUTCFullYear())+' anos',corpo));
+                if(!anivers.length)el('p','Nenhum aniversário no período.',festa);
+                anivers.forEach(({x,d})=>{const item=el('div',null,festa);item.className='vn-exp-birthday';el('strong',d.toLocaleDateString('pt-BR',{timeZone:'UTC',day:'2-digit',month:'2-digit'}),item);el('span',x.l.nome||'—',item);el('b',(d.getUTCFullYear()-x.d.getUTCFullYear())+' anos',item);});
                 mostrar('Unidades do período',lista);
             }
             dlg.addEventListener('close',()=>dlg.remove(),{once:true});aviso.appendChild(dlg);render();dlg.showModal();

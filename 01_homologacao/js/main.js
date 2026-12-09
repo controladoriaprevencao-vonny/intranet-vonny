@@ -1623,7 +1623,7 @@ function voltarMenuControladoria() {
 function vnAplicarTema(theme){
     if(!['dark','light','vonny'].includes(theme))theme='dark';
     document.documentElement.setAttribute('data-theme',theme);
-    var select=document.getElementById('vnThemeSelect');if(select)select.value=theme;
+    ['vnThemeSelect','vnLoginThemeSelect'].forEach(function(id){var select=document.getElementById(id);if(select)select.value=theme;});
     try{localStorage.setItem('homologacao:vn_tema_visual',theme);}catch(e){}
 }
 function toggleTheme(){var t=document.documentElement.getAttribute('data-theme');vnAplicarTema(t==='dark'?'light':t==='light'?'vonny':'dark');}

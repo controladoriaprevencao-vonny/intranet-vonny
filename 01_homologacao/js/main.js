@@ -1497,7 +1497,7 @@ function loadModule(moduleName, event) {
                         <span style="font-size: 11px; color: var(--text-dark); opacity: 0.7;">Será fim das perdas</span>
                     </div>
                 </div>
-                <blockquote style="margin:0 0 24px;padding:18px 22px;border-left:4px solid var(--primary);border-radius:0 10px 10px 0;background:var(--bg-card);"><p style="margin:0 0 8px;font-size:16px;font-weight:600;line-height:1.6;">“Quem não vive o processo, lá na frente não dá valor para o resultado.”</p><cite style="display:block;text-align:right;font-size:12px;color:var(--primary);font-style:normal;">— Second house</cite></blockquote>
+                <blockquote style="margin:0 0 24px;padding:18px 22px;border-left:4px solid var(--primary);border-radius:0 10px 10px 0;background:var(--bg-card);"><p style="margin:0 0 8px;font-size:16px;font-weight:600;line-height:1.6;">“Quem não vive o processo, não dá valor para o resultado.”</p><cite style="display:block;text-align:right;font-size:12px;color:var(--primary);font-style:normal;">— Second house</cite></blockquote>
                 ${cardsHtml ? `
                     <div style="margin-bottom: 16px; font-size: 14px; font-weight: bold; color: var(--primary); display: flex; align-items: center; gap: 8px;">
                         <i class="fa-solid fa-compass"></i> Acesso Rápido aos Departamentos

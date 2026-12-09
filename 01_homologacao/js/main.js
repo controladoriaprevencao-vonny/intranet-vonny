@@ -202,6 +202,7 @@ window.usuarioTemVisaoVonny = function(chave) {
     var conta=window.obterContaLogadaVonny();
     if(!conta||String(conta.status||'').toUpperCase()!=='ATIVO')return false;
     var v=vnExpandirVisoes(conta.visoes);
+    if(chave==='vonny-life')return true;
     if(chave==='auditoria-administracao')return v.has('auditoria-lojas')||v.has('auditoria-usuarios');
     if(vnGruposVisoes[chave])return vnGruposVisoes[chave].some(k=>v.has(k));
     return VN_VISOES_CHAVES.has(chave)&&v.has(chave);
@@ -318,7 +319,7 @@ sub.textContent = 'Olá, ' + (conta.nome || conta.usuario) + '! Defina sua nova 
         }
     }
 
-    window._VN_TODAS_VISOES.forEach(function(chave) {
+    [...window._VN_TODAS_VISOES,'vonny-life'].forEach(function(chave) {
         var navEl = document.getElementById('nav-' + chave);
         if (!navEl) return;
         var liEl = navEl.parentElement;
@@ -776,7 +777,7 @@ window.renderizarUsuariosVonny = async function() {
     await window.renderizarUsuariosArquivadosVonny();
 
     if (!usuarios.length) {
-        corpo.innerHTML = '<tr><td colspan="9" style="padding:14px;text-align:center;opacity:0.7;">Nenhum usuário cadastrado.</td></tr>';
+        corpo.innerHTML = '<tr><td colspan="10" style="padding:14px;text-align:center;opacity:0.7;">Nenhum usuário cadastrado.</td></tr>';
         return;
     }
 
@@ -788,6 +789,7 @@ window.renderizarUsuariosVonny = async function() {
             : 'background:rgba(239,68,68,0.16);color:#EF4444;';
         var trocaBadge = '<span style="opacity:0.65;font-size:11px;">Gerenciada pelo Supabase Auth</span>';
 
+        var perfilAcesso=vnNomePerfilAcesso(u);
         var totalVisoes=vnContarVisoes(u.visoes);
         var badgesVisoes='<button type="button" class="vn-brand-btn" style="white-space:nowrap;min-height:30px;padding:6px 10px;font-size:11px;" onclick="window.abrirVisoesUsuarioVonny('+idArg+')" title="Consultar e gerenciar visões"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Visões ('+totalVisoes+')</button>';
 
@@ -797,6 +799,7 @@ window.renderizarUsuariosVonny = async function() {
             '<td style="padding:9px 12px;">' + escaparHtmlEmail(u.cargo || '—') + '</td>' +
             '<td style="padding:9px 12px;">' + escaparHtmlEmail(u.departamento || '—') + '</td>' +
             '<td style="padding:9px 12px;color:var(--primary);font-weight:600;">' + escaparHtmlEmail(u.usuario) + '</td>' +
+            '<td style="padding:9px 12px;"><span style="display:inline-block;padding:4px 8px;border-radius:6px;border:1px solid var(--border-color);font-weight:700;font-size:11px;white-space:nowrap;color:var(--primary);">' + perfilAcesso + '</span></td>' +
             '<td style="padding:9px 12px;"><span style="padding:3px 8px;border-radius:4px;font-size:11px;font-weight:700;' + stStyle + '">' + escaparHtmlEmail(st) + '</span></td>' +
             '<td style="padding:9px 12px;">' + trocaBadge + '</td>' +
             '<td style="padding:9px 12px;">' + badgesVisoes + '</td>' +
@@ -1338,6 +1341,7 @@ function loadModule(moduleName, event) {
 
     document.getElementById('header-title').innerText = titles[moduleName] || titles[navKey] || 'Intranet Corporativa';
 
+    if(moduleName==='vonny-life'){void vnAbrirManualPorVisao(rota);return;}
     if(moduleName==='conhecendo-vonny'){
         const app=document.getElementById('app-container');app.replaceChildren();
         const box=document.createElement('section');box.style.cssText='width:100%;max-width:1100px;margin:0 auto;padding:20px;box-sizing:border-box;background:var(--bg-card);border:1px solid var(--border-color);border-radius:14px;';app.appendChild(box);
@@ -1602,7 +1606,7 @@ async function vnAtualizarPermissoesSessao(){
   if(antes!==depois){
    if(!window.usuarioTemVisaoVonny('administrativo'))document.getElementById('vnDialogVisoesUsuario')?.remove();
    if(vnModuloAtual&&!window.usuarioTemVisaoVonny(vnModuloAtual)){const k=window.obterPrimeiraVisaoLiberadaVonny();if(k)loadModule(k);else document.getElementById('app-container').replaceChildren();}
-   else if(['controladoria','recebimento','auditoria','auditoria-administracao'].includes(vnModuloAtual))loadModule(vnModuloAtual);
+   else if(['controladoria','recebimento','auditoria','auditoria-administracao','vonny-life'].includes(vnModuloAtual))loadModule(vnModuloAtual);
   }
   if(vnModuloAtual==='administrativo'&&window.usuarioTemVisaoVonny('administrativo')&&!vnCadastroOcupado()&&!document.querySelector('dialog[open]')&&document.getElementById('vnUsuariosCorpo'))await window.renderizarUsuariosVonny();
  }catch(e){console.warn('Revalidação de permissões indisponível:',e.message);}
@@ -2644,4 +2648,52 @@ function vnMontarCentralMaster() {
             });
         } catch(e){info.textContent='Não foi possível consultar os administradores.';}
     };
+}
+
+function vnNomePerfilAcesso(u){
+    if(u?.id==='8e039fbd-d9ab-437a-8dca-41468afc8d40')return 'Administrador Master';
+    return Array.isArray(u?.visoes)&&u.visoes.includes('administrativo')?'Administrador':'Usuário';
+}
+async function vnAbrirManualPorVisao(rota){
+    const app=document.getElementById('app-container'),actor=vnConta?.id;
+    document.getElementById('header-title').textContent='Vonný Life — Manual Completo';
+    app.textContent='Carregando manual…';
+    try{
+        const html=await buscarHtmlComFallback(modulePaths.administrativo);
+        if(rota!==vnRotaGeracao||vnConta?.id!==actor||!window.usuarioTemVisaoVonny('vonny-life'))return;
+        const doc=new DOMParser().parseFromString(html,'text/html');
+        const reader=doc.querySelector('[data-pane="manual"] .vn-life-reader');
+        if(!reader)throw Error('Manual indisponível');
+        const can=k=>window.usuarioTemVisaoVonny(k),admin=can('administrativo'),master=vnNomePerfilAcesso(vnConta)==='Administrador Master';
+        const depI=can('auditoria-deposito-perdas'),depM=can('auditoria-depositos-multiplos'),auditL=can('auditoria-lojas'),auditU=can('auditoria-usuarios');
+        const agenda=can('controladoria-agenda'),unidades=can('controladoria-unidades'),rec=can('recebimento-mercadorias'),ava=can('recebimento-avarias');
+        const keep=new Set([1,2,9,13]);
+        if(agenda||unidades||auditL)keep.add(3);if(rec||ava)keep.add(4);if(depI||depM||auditL||auditU)keep.add(5);
+        if(can('conhecendo-vonny'))keep.add(6);if(can('historico'))keep.add(7);if(admin){keep.add(8);keep.add(10);keep.add(11);}
+        reader.querySelectorAll('.vn-life-chapter').forEach(sec=>{
+            const n=Number(sec.id.split('-').pop());if(!keep.has(n)){sec.remove();return;}
+            const li=[...sec.querySelectorAll('.vn-life-prose li')];
+            const filter=allowed=>li.forEach((x,i)=>{if(!allowed(i))x.remove();});
+            if(n===3){filter(i=>i===0?agenda:i===1||i===2?unidades:auditL);if(!(agenda&&unidades&&auditL))sec.querySelector('.vn-life-flow')?.remove();}
+            if(n===4){filter(i=>i===0?rec:ava);if(!(rec&&ava))sec.querySelector('.vn-life-flow')?.remove();}
+            if(n===5){filter(i=>i===0?depI:i===1?depM:i===8?false:depI||depM);if(!(depI&&depM))sec.querySelector('.vn-life-flow')?.remove();
+                if(auditL||auditU){const p=doc.createElement('p');p.textContent='Auditoria administrativa: '+[auditL?'consulte alterações e exclusões de unidades':'',auditU?'consulte os registros autorizados de usuários excluídos':''].filter(Boolean).join('; ')+'.';sec.querySelector('.vn-life-prose').appendChild(p);}}
+            if(n===11&&!master){filter(i=>i===0);sec.querySelector('.vn-life-flow')?.remove();sec.querySelector('h3').textContent='Painel administrativo';}
+            if(n===9&&!admin){sec.querySelector('.vn-life-prose').textContent='Não compartilhe senhas, tokens ou dados confidenciais. Em caso de erro, informe ambiente, tela, horário e mensagem ao responsável, sem incluir credenciais.';} if(n===1&&!admin){sec.querySelector('.vn-life-prose').textContent='A intranet reúne as ferramentas corporativas liberadas ao seu perfil. Utilize o menu e os capítulos deste manual conforme suas permissões.';}
+        });
+        [...reader.querySelectorAll('.vn-life-index-item')].forEach((b,i)=>{if(!keep.has(i+1))b.remove();});
+        const intro=reader.querySelector('.vn-life-intro');if(intro)intro.textContent='Manual personalizado conforme as visões liberadas ao seu perfil. Não concede acesso a funcionalidades.';
+        const meta=reader.querySelector('.vn-life-meta span');if(meta)meta.textContent=reader.querySelectorAll('.vn-life-chapter').length+' capítulos disponíveis';
+        const central=document.createElement('div');central.id='vnAdminCentral';central.dataset.area='manual';
+        const section=document.createElement('section');section.className='vn-admin-pane';section.dataset.pane='manual';
+        const tools=document.createElement('div');tools.className='vn-admin-tools';
+        const btn=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='vn-brand-btn';b.textContent=label;b.onclick=fn;tools.appendChild(b);};
+        const exportText=()=> '# Vonný Life — Manual do meu perfil\n\n'+[...section.querySelectorAll('.vn-life-chapter')].map(c=>'## '+c.querySelector('h3').textContent+'\n'+[...c.querySelectorAll('.vn-life-prose p,.vn-life-prose li')].map(t=>t.textContent).join('\n')).join('\n\n');
+        btn('Copiar manual',async()=>{try{await navigator.clipboard.writeText(exportText());alert('Manual copiado.');}catch{alert('Não foi possível copiar.');}});
+        btn('Exportar Markdown',()=>{const url=URL.createObjectURL(new Blob([exportText()],{type:'text/markdown;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='vonny-life-manual-do-perfil.md';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+        btn('Imprimir / PDF',()=>window.print());
+        if(admin)btn('Central Administrativa',()=>loadModule('administrativo'));
+        section.append(tools,document.importNode(reader,true));central.appendChild(section);
+        const style=doc.querySelector('style');app.replaceChildren(...(style?[document.importNode(style,true)]:[]),central);
+    }catch(e){if(rota===vnRotaGeracao)app.textContent='Não foi possível carregar o manual. Tente novamente.';}
 }

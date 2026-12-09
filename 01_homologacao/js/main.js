@@ -2683,6 +2683,29 @@ async function vnAbrirManualPorVisao(rota){
             if(n===11&&!master){filter(i=>i===0);sec.querySelector('.vn-life-flow')?.remove();sec.querySelector('h3').textContent='Painel administrativo';}
             if(n===9&&!admin){sec.querySelector('.vn-life-flow')?.remove();sec.querySelector('.vn-life-prose').textContent='Não compartilhe senhas, tokens ou dados confidenciais. Em caso de erro, informe ambiente, tela, horário e mensagem ao responsável, sem incluir credenciais.';} if(n===1&&!admin){sec.querySelector('.vn-life-prose').textContent='A intranet reúne as ferramentas corporativas liberadas ao seu perfil. Utilize o menu e os capítulos deste manual conforme suas permissões.';}
         });
+
+        // Falas derivadas exclusivamente das visões efetivas, nunca do cargo informado.
+        const saida = [
+          [1,'Oi, pessoal! Eu sou o Serafim. Que bom ter você aqui! Vamos conhecer as ferramentas que estão liberadas para você. Bora começar?'],
+          [2,'Primeiro, entre com a sua própria conta. Viu o menu? Ele mostra as opções que você pode usar. E lembre-se: ao terminar, saia da intranet. Combinado?'],
+          [3,'Vamos organizar nossa rotina! '+[agenda?'Na agenda, confira os compromissos.':'',unidades?'No painel de unidades, confira os dados antes de fazer alterações.':'',auditL?'Na auditoria de unidades, consulte os registros disponíveis.':''].filter(Boolean).join(' ')+' Tudo certo? Vamos em frente!'],
+          [4,'Hora de conferir! '+[rec?'No recebimento, escolha a unidade e consulte a planilha disponível.':'',ava?'Na área de avarias, vencimentos e furtos, consulte os registros disponíveis.':''].filter(Boolean).join(' ')+' Sempre confira as informações com atenção.'],
+          [5,'Vamos juntos conferir os resultados! '+[depI?'No depósito individual, selecione o depósito antes de importar.':'',depM?'Na análise de múltiplos depósitos, confira o escopo do arquivo.':'',auditL?'Consulte os registros autorizados de unidades.':'',auditU?'Consulte os registros autorizados de usuários excluídos.':''].filter(Boolean).join(' ')+' Revise os dados antes de concluir.'],
+          [6,'Que tal conhecer melhor a Vonný? Aqui você encontra orientações sobre as operações. Consulte as informações com calma e use o que for importante para sua rotina.'],
+          [7,'Precisa lembrar o que aconteceu? O histórico ajuda você a conferir os registros disponíveis. Se aparecer um aviso de sincronização, aguarde a confirmação. Beleza?'],
+          [8,'Vamos cuidar dos cadastros! Confira os dados e as permissões que você pode administrar. Antes de salvar, revise tudo com atenção.'],
+          [9,'Uma dica de amigo: sua senha é só sua! Se acontecer algum erro, anote a tela, o horário e a mensagem. Não envie dados confidenciais.'],
+          [10,'Antes de considerar uma novidade pronta, confira o status e os testes. Assim, a gente mantém a intranet organizada e confiável.'],
+          [11,master?'Vamos à sua central exclusiva. Confira os indicadores e gerencie os administradores delegados com atenção.':'Aqui você acompanha os indicadores autorizados da Central Administrativa. Atualize a consulta e confira os resultados.'],
+          [13,'Muito bem! Agora você já sabe como navegar pelo nosso guia. Sempre que precisar, volte aqui e escolha o assunto que deseja revisar. Até a próxima!']
+        ];
+        const falas=new Map(saida);
+        reader.querySelectorAll('.vn-life-chapter').forEach(sec=>{
+            const n=Number(sec.id.split('-').pop()),tip=sec.querySelector('.vn-serafim-text');
+            if(tip&&falas.has(n))tip.textContent=falas.get(n);
+            if(n===1){sec.querySelector('.vn-life-prose').textContent='A intranet reúne as ferramentas corporativas liberadas ao seu perfil. Utilize o menu e os capítulos deste manual conforme suas permissões. Escolha a opção com som ou sem som para acompanhar o Serafim.';}
+            if(n===8&&!master){sec.querySelectorAll('.vn-life-prose li').forEach(el=>{el.textContent=el.textContent.replace('O próprio perfil e a conta master têm proteções específicas.','O próprio perfil tem proteções específicas.');});}
+        });
         [...reader.querySelectorAll('.vn-life-index-item')].forEach((b,i)=>{if(!keep.has(i+1))b.remove();});
         if(!master){const b=[...reader.querySelectorAll('.vn-life-index-item')].find(x=>x.getAttribute('onclick')?.includes('vnLife-manual-11'));if(b)b.textContent='11 · Painel administrativo';}
         const intro=reader.querySelector('.vn-life-intro');if(intro)intro.textContent='Manual personalizado conforme as visões liberadas ao seu perfil. Não concede acesso a funcionalidades.';
@@ -2714,9 +2737,12 @@ function vnOuvirSerafim(btn){
     if(!status||!card.getClientRects().length)return;
     if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){status.textContent='Narração indisponível neste navegador. Leia a dica acima.';return;}
     const voices=window.speechSynthesis.getVoices().filter(v=>v.localService===true&&/^pt(?:-|$)/i.test(v.lang));
-    const voice=voices.find(v=>/^pt-BR$/i.test(v.lang))||voices[0];
+    // Prioriza qualidade observável pelo nome, pt-BR e nomes de vozes masculinas comuns.
+    // O navegador não informa gênero/qualidade de modo padronizado.
+    const rank=v=> (/^pt-BR$/i.test(v.lang)?100:0)+(/natural|neural|enhanced|premium|online natural/i.test(v.name)?40:0)+(/antonio|antônio|daniel|ricardo|felipe|diego|joão|joao|male|masculin/i.test(v.name)?25:0)+(v.default?2:0);
+    const voice=voices.sort((a,b)=>rank(b)-rank(a))[0];
     if(!voice){status.textContent='Nenhuma voz local em português disponível. Leia a dica acima ou tente novamente.';return;}
-    const speech=new SpeechSynthesisUtterance(card.querySelector('.vn-serafim-text').textContent);speech.voice=voice;speech.lang=voice.lang;speech.rate=.92;
+    const speech=new SpeechSynthesisUtterance(card.querySelector('.vn-serafim-text').textContent);speech.voice=voice;speech.lang=voice.lang;speech.rate=.96;speech.pitch=1.04;speech.volume=1;
     const central=card.closest('#vnAdminCentral');
     const observer=new MutationObserver(()=>{if(!card.isConnected||central?.dataset.area!=='manual')vnPararNarracaoSerafim();});
     observer.observe(document.getElementById('app-container'),{childList:true,subtree:true,attributes:true,attributeFilter:['data-area']});
@@ -2727,6 +2753,8 @@ function vnOuvirSerafim(btn){
 }
 
 function vnMontarJornadaSerafim(central){
+    // Antecipar inicialização do catálogo local antes da escolha de áudio.
+    try{window.speechSynthesis?.getVoices();}catch{}
     const reader=central.querySelector('.vn-life-reader'),chapters=[...reader.querySelectorAll('.vn-life-chapter')],index=[...reader.querySelectorAll('.vn-life-index-item')];
     if(!chapters.length)return;
     central.classList.add('vn-jornada');
@@ -2742,7 +2770,7 @@ function vnMontarJornadaSerafim(central){
     const layout=reader.querySelector('.vn-life-layout'),hero=reader.querySelector('.vn-life-hero'),intro=reader.querySelector('.vn-life-intro');
     const bar=make('div','vn-jornada-bar'),progress=make('div','vn-jornada-progress'),fill=make('div','vn-jornada-fill'),counter=make('span','vn-jornada-counter'),sound=button('','vn-jornada-btn',()=>{audio=!audio;refreshSound();if(audio)read();else vnPararNarracaoSerafim();});
     progress.append(fill);bar.append(counter,progress,sound);layout.before(bar);
-    const controls=make('div','vn-jornada-nav'),prev=button('← Anterior','vn-jornada-btn',()=>show(current-1)),next=button('Próximo →','vn-jornada-btn vn-jornada-primary',()=>{if(current===chapters.length-1){start(false);show(0);}else show(current+1);});
+    const controls=make('div','vn-jornada-nav'),prev=button('← Anterior','vn-jornada-btn',()=>show(current-1)),next=button('Próximo →','vn-jornada-btn vn-jornada-primary',()=>{if(current===chapters.length-1){show(0);}else show(current+1);});
     controls.append(prev,next);layout.after(controls);
     let current=0,audio=false;
     function refreshSound(){sound.textContent=audio?'🔊 Som ligado':'🔇 Som desligado';sound.setAttribute('aria-pressed',String(audio));}

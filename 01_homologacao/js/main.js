@@ -1498,6 +1498,7 @@ function loadModule(moduleName, event) {
 
             if (moduleName === 'administrativo') {
                 vnMontarVisoesCadastro();
+                vnMontarCentralMaster();
                 if (typeof window.renderizarPontosSalvamentoVonny === 'function') {
                     window.renderizarPontosSalvamentoVonny();
                 }
@@ -2614,3 +2615,33 @@ function vnBackupAutomaticoLojasLocal() {
     } catch(e){console.warn('Backup automático local indisponível; confira o espaço do navegador e exporte um backup manual.');}
 }
 // O backup do banco é a referência após a centralização; pontos locais antigos preservados.
+
+// Central exclusiva: a autorização de leitura e mutação permanece no Supabase.
+function vnMontarCentralMaster() {
+    if (!window.usuarioTemVisaoVonny('administrativo') || vnConta?.id !== '8e039fbd-d9ab-437a-8dca-41468afc8d40') return;
+    const grid=document.querySelector('#vnAdminCentral [data-pane="menu"] .vn-audit-grid');
+    if(!grid || document.getElementById('vnCentralMasterCard')) return;
+    const card=document.createElement('button');card.type='button';card.id='vnCentralMasterCard';card.className='vn-audit-card';
+    card.innerHTML='<span class="vn-audit-icon"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i></span><span class="vn-audit-copy"><strong>Central Administrador Master</strong><small>Gestão exclusiva de administradores e segurança.</small></span><i class="fa-solid fa-chevron-right vn-audit-arrow" aria-hidden="true"></i>';
+    grid.appendChild(card);
+    card.onclick=async()=>{
+        if(vnConta?.id!=='8e039fbd-d9ab-437a-8dca-41468afc8d40'||!window.usuarioTemVisaoVonny('administrativo'))return;
+        const dialog=document.createElement('dialog');dialog.className='vn-admin-dialog';dialog.setAttribute('aria-label','Central Administrador Master');
+        const title=document.createElement('h3');title.textContent='Central Administrador Master';dialog.appendChild(title);
+        const info=document.createElement('p');info.textContent='Consultando administradores…';dialog.appendChild(info);
+        const list=document.createElement('div');dialog.appendChild(list);
+        const close=document.createElement('button');close.type='button';close.className='vn-brand-btn';close.textContent='Fechar';close.onclick=()=>dialog.close();dialog.appendChild(close);
+        dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.appendChild(dialog);dialog.showModal();
+        try {
+            await vnCarregarUsuarios();
+            if(!dialog.open||vnConta?.id!=='8e039fbd-d9ab-437a-8dca-41468afc8d40')return;
+            const admins=window.obterUsuariosVonny().filter(u=>u.id!==vnConta.id&&Array.isArray(u.visoes)&&u.visoes.includes('administrativo'));
+            info.textContent=admins.length+' administrador(es) delegado(s). Somente o Master pode alterar suas permissões.';
+            admins.forEach(u=>{
+                const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--border-color);';
+                const name=document.createElement('span');name.textContent=u.nome+' — '+u.status;row.appendChild(name);
+                const edit=document.createElement('button');edit.type='button';edit.className='vn-brand-btn';edit.textContent='Gerenciar perfil';edit.onclick=()=>{dialog.close();document.getElementById('vnAdminCentral').dataset.area='usuarios';window.editarUsuarioVonny(u.id);};row.appendChild(edit);list.appendChild(row);
+            });
+        } catch(e){info.textContent='Não foi possível consultar os administradores.';}
+    };
+}

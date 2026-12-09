@@ -144,6 +144,7 @@ function vnErro(id, mensagem) {
     if (el) { el.textContent = mensagem; el.style.display = mensagem ? 'block' : 'none'; }
 }
 function vnLimparSessao() {
+    vnPararNarracaoSerafim();
     vnGeracaoSessao++;
     vnConta = null;
     vnUsuarios = [];
@@ -1305,6 +1306,7 @@ function buscarHtmlComFallback(caminhos, idx) {
 
 let vnModuloAtual=null,vnRotaGeracao=0;
 function loadModule(moduleName, event) {
+    vnPararNarracaoSerafim();
     if (event) event.preventDefault();
 
     if (typeof window.estaAutenticadoVonny === 'function' && !window.estaAutenticadoVonny()) {
@@ -2688,7 +2690,7 @@ async function vnAbrirManualPorVisao(rota){
         const section=document.createElement('section');section.className='vn-admin-pane';section.dataset.pane='manual';
         const tools=document.createElement('div');tools.className='vn-admin-tools';
         const btn=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='vn-brand-btn';b.textContent=label;b.onclick=fn;tools.appendChild(b);};
-        const exportText=()=> '# Vonný Life — Manual do meu perfil\n\n'+[...section.querySelectorAll('.vn-life-chapter')].map(c=>'## '+c.querySelector('h3').textContent+'\n'+[...c.querySelectorAll('.vn-life-prose p,.vn-life-prose li')].map(t=>t.textContent).join('\n')).join('\n\n');
+        const exportText=()=> '# Vonný Life — Manual do meu perfil\n\n'+[...section.querySelectorAll('.vn-life-chapter')].map(c=>'## '+c.querySelector('h3').textContent+'\n'+[...c.querySelectorAll('.vn-life-prose p,.vn-life-prose li,.vn-serafim-text')].map(t=>t.textContent).join('\n')).join('\n\n');
         btn('Copiar manual',async()=>{try{await navigator.clipboard.writeText(exportText());alert('Manual copiado.');}catch{alert('Não foi possível copiar.');}});
         btn('Exportar Markdown',()=>{const url=URL.createObjectURL(new Blob([exportText()],{type:'text/markdown;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='vonny-life-manual-do-perfil.md';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);});
         btn('Imprimir / PDF',()=>window.print());
@@ -2696,4 +2698,28 @@ async function vnAbrirManualPorVisao(rota){
         section.append(tools,document.importNode(reader,true));central.appendChild(section);
         const style=doc.querySelector('style');app.replaceChildren(...(style?[document.importNode(style,true)]:[]),central);
     }catch(e){if(rota===vnRotaGeracao)app.textContent='Não foi possível carregar o manual. Tente novamente.';}
+}
+
+// Vonný Life: narração opcional, exclusivamente por voz local.
+var vnSerafimAtivo=null;
+function vnPararNarracaoSerafim(){
+    const anterior=vnSerafimAtivo;vnSerafimAtivo=null;
+    if(anterior){anterior.observer.disconnect();anterior.status.textContent='Narração encerrada.';try{window.speechSynthesis.cancel();}catch{}}
+}
+function vnOuvirSerafim(btn){
+    vnPararNarracaoSerafim();
+    const card=btn.closest('.vn-serafim-guide'),status=card?.querySelector('.vn-serafim-status');
+    if(!status||!card.getClientRects().length)return;
+    if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){status.textContent='Narração indisponível neste navegador. Leia a dica acima.';return;}
+    const voices=window.speechSynthesis.getVoices().filter(v=>v.localService===true&&/^pt(?:-|$)/i.test(v.lang));
+    const voice=voices.find(v=>/^pt-BR$/i.test(v.lang))||voices[0];
+    if(!voice){status.textContent='Nenhuma voz local em português disponível. Leia a dica acima ou tente novamente.';return;}
+    const speech=new SpeechSynthesisUtterance(card.querySelector('.vn-serafim-text').textContent);speech.voice=voice;speech.lang=voice.lang;speech.rate=.92;
+    const central=card.closest('#vnAdminCentral');
+    const observer=new MutationObserver(()=>{if(!card.isConnected||central?.dataset.area!=='manual')vnPararNarracaoSerafim();});
+    observer.observe(document.getElementById('app-container'),{childList:true,subtree:true,attributes:true,attributeFilter:['data-area']});
+    vnSerafimAtivo={speech,status,observer};
+    const done=msg=>{if(vnSerafimAtivo?.speech!==speech)return;observer.disconnect();vnSerafimAtivo=null;status.textContent=msg;};
+    speech.onend=()=>done('Narração concluída.');speech.onerror=()=>done('Não foi possível narrar. Leia a dica acima.');
+    status.textContent='Serafim está falando…';try{window.speechSynthesis.speak(speech);}catch{done('Narração indisponível.');}
 }

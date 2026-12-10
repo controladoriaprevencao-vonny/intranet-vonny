@@ -133,10 +133,12 @@ var vnRecuperacao = false;
 var vnTrocaObrigatoria = false;
 var vnGeracaoSessao = 0;
 var vnSessaoEmRestauracao = false;
-var vnCamposPerfil = 'id,nome,email,usuario,cargo,departamento,status,visoes';
+var vnCamposPerfil = 'id,nome,email,usuario,cargo,departamento,status,visoes,perfil_acesso,grupo_acesso';
 const VN_MASTER_PERFIL_ID='8e039fbd-d9ab-437a-8dca-41468afc8d40';
-function vnPodeVerPerfil(u){return !!vnConta&&!!u&&(u.id!==VN_MASTER_PERFIL_ID||vnConta.id===VN_MASTER_PERFIL_ID);}
-function vnPodeGerirPerfil(u){return vnPodeVerPerfil(u)&&u.id!==VN_MASTER_PERFIL_ID&&u.id!==vnConta.id&&(vnConta.id===VN_MASTER_PERFIL_ID||!Array.isArray(u.visoes)||!u.visoes.includes('administrativo'));}
+function vnEhMaster(u=vnConta){return !!u&&(u.perfil_acesso==='master'||u.id===VN_MASTER_PERFIL_ID);}
+function vnPodeVerPerfil(u){return !!vnConta&&!!u&&(!vnEhMaster(u)||vnEhMaster());}
+function vnPodeGerirPerfil(u){return vnPodeVerPerfil(u)&&!vnEhMaster(u)&&u.id!==vnConta.id&&(vnEhMaster()||u.perfil_acesso==='usuario');}
+function vnPodeEditarPerfil(u){return vnPodeVerPerfil(u)&&(vnEhMaster()||vnPodeGerirPerfil(u));}
 window.obterUsuariosVonny = function() { return vnUsuarios.filter(vnPodeVerPerfil); };
 window.obterSessaoAtualVonny = function() {
     return vnConta ? { autenticado: true, usuario: vnConta.usuario, nome: vnConta.nome } : null;
@@ -150,6 +152,7 @@ function vnLimparSessao() {
     vnPararNarracaoSerafim();
     vnGeracaoSessao++;
     vnConta = null;
+    document.documentElement.removeAttribute('data-vn-grupo-restrito');
     vnUsuarios = [];
     vnRecuperacao = false;
     vnTrocaObrigatoria = false;
@@ -180,6 +183,7 @@ async function vnRestaurarSessao(abrirModulo) {
         return false;
     }
     vnConta = perfil.data;
+    document.documentElement.toggleAttribute('data-vn-grupo-restrito',!!vnConta.grupo_acesso);
     vnTrocaObrigatoria = data.user.app_metadata?.vn_troca_obrigatoria === true;
     if (vnTrocaObrigatoria || vnRecuperacao) { var app = document.getElementById('app-container'); if (app) app.replaceChildren(); }
     vnUsuarios = [];
@@ -472,6 +476,7 @@ var vnEdicaoUsuarioEmAndamento=false;
 function vnCadastroOcupado(){return vnCadastroEmAndamento||vnEdicaoUsuarioEmAndamento;}
 function vnChecksCadastro(){return Array.from(document.querySelectorAll('#vnFormUsuario .vn-chk-visao'));}
 function vnMontarVisoesCadastro(){
+ vnMontarPerfilCampos();
  const box=document.getElementById('vnCadastroCatalogo');if(!box)return;
  box.replaceChildren();
  for(const g of vnCatalogoVisoes()){
@@ -522,12 +527,13 @@ function vnFecharCadastroSalvo(){
 }
 window.marcarTodasVisoesUsuarioVonny = function(marcar) {
     document.querySelectorAll('.vn-chk-visao').forEach(function(chk) {
-        chk.checked = Boolean(marcar);
+        if(!chk.disabled)chk.checked = Boolean(marcar);
     });
     vnAtualizarResumoCadastro();
 };
 
 window.limparFormularioUsuarioVonny = function() {
+    void vnPreencherPerfilCampos(null);
     var idEl = document.getElementById('vnUserIdEdicao');
     var nomeEl = document.getElementById('vnUserNome');
     var emailEl = document.getElementById('vnUserEmail');
@@ -567,13 +573,14 @@ window.limparFormularioUsuarioVonny = function() {
 
 window.editarUsuarioVonny = function(idUsuario) {
     var alvo = vnUsuarios.find(function(u) { return u.id === idUsuario; });
-    if (!vnPodeGerirPerfil(alvo) || !window.usuarioTemVisaoVonny('administrativo') || vnCadastroOcupado()) return;
+    if (!vnPodeEditarPerfil(alvo) || !window.usuarioTemVisaoVonny('administrativo') || vnCadastroOcupado()) return;
     var campos = {vnUserIdEdicao:alvo.id,vnUserNome:alvo.nome,vnUserEmail:alvo.email,vnUserCargo:alvo.cargo,vnUserDepartamento:alvo.departamento,vnUserLogin:alvo.usuario,vnUserStatus:alvo.status};
     Object.keys(campos).forEach(function(id){var el=document.getElementById(id); if(el) el.value=campos[id] || '';});
     document.querySelectorAll('.vn-chk-visao').forEach(function(chk){chk.checked=vnExpandirVisoes(alvo.visoes).has(chk.value);});
-    ['vnUserEmail','vnUserSenha','vnUserTrocaObrigatoria'].forEach(function(id){var el=document.getElementById(id); if(el) el.disabled=true;});
+    ['vnUserSenha','vnUserTrocaObrigatoria'].forEach(function(id){var el=document.getElementById(id); if(el) el.disabled=true;});
     var senha=document.getElementById('vnUserSenha'); if(senha){senha.value=''; senha.placeholder='Gerenciada no Supabase Auth'; senha.required=false;}
-    var hint=document.getElementById('vnHintSenhaUsuario'); if(hint) hint.textContent='Para redefinir o acesso, utilize Resetar Senha na tabela.';
+    var hint=document.getElementById('vnHintSenhaUsuario'); if(hint) hint.textContent='A senha não é exibida. Alterar e-mail exige confirmação de identidade.';
+    document.getElementById('vnUserEmail').disabled=false;void vnPreencherPerfilCampos(alvo);
     var btn=document.getElementById('vnBtnSalvarUsuario'); if(btn) btn.textContent='Atualizar perfil';
     vnAbrirCadastroUsuario('Editar cadastro');
 };
@@ -595,53 +602,36 @@ async function vnChamarGestaoUsuarios(payload) {
     return result.data;
 }
 window.salvarUsuarioVonny = async function(event) {
-    if (event) event.preventDefault();
-    if (!window.usuarioTemVisaoVonny('administrativo') || vnCadastroOcupado() || !document.getElementById('vnModalUsuario')?.open || document.getElementById('vnModalVisoesCadastro')?.open) return;
-    function valor(id) { var el=document.getElementById(id); return (el ? el.value : '').trim(); }
-    var id = valor('vnUserIdEdicao');
-    if (!id) {
-        if (vnCadastroEmAndamento) return;
-        var novoPerfil = {
-            acao:'criar_usuario', nome:valor('vnUserNome'), email:valor('vnUserEmail').toLowerCase(),
-            usuario:valor('vnUserLogin').toLowerCase(), cargo:valor('vnUserCargo'),
-            departamento:valor('vnUserDepartamento'), status:valor('vnUserStatus').toUpperCase(),
-            visoes:Array.from(document.querySelectorAll('.vn-chk-visao:checked'), function(c){return c.value;})
-        };
-        if (!novoPerfil.nome || !novoPerfil.usuario || !novoPerfil.email || !novoPerfil.visoes.length) {
-            alert('Preencha nome, e-mail, usuário e visões.'); return;
-        }
-        vnCadastroEmAndamento = true;
-        var btn = document.getElementById('vnBtnSalvarUsuario');
-        if (btn) btn.disabled = true;
-        try {
-            var resposta = await vnChamarGestaoUsuarios(novoPerfil);
-            vnFecharCadastroSalvo();
-            alert('Usuário cadastrado com sucesso. ' + vnMensagemEmail(resposta.emailStatus));
-            await window.renderizarUsuariosVonny();
-            window.registrarHistoricoVonny('ADICIONAR','Cadastrou perfil de '+novoPerfil.usuario,'USUARIOS');
-        } catch(e) {
-            alert(e.message || 'Não foi possível cadastrar. Confira o Supabase antes de repetir.');
-        } finally {
-            vnCadastroEmAndamento = false;
-            if (btn) btn.disabled = false;
-        }
-        return;
-    }
-    if (id === vnConta.id) { alert('Seu próprio perfil deve ser alterado por outro administrador ou pelo painel.'); return; }
-    var visoes = Array.from(document.querySelectorAll('.vn-chk-visao:checked'), function(c){return c.value;});
-    var perfil = {nome:valor('vnUserNome'), usuario:valor('vnUserLogin').toLowerCase(), cargo:valor('vnUserCargo'), departamento:valor('vnUserDepartamento'), status:valor('vnUserStatus').toUpperCase(), visoes:visoes};
-    if (!perfil.nome || !perfil.usuario || !visoes.length) { alert('Preencha nome, usuário e visões.'); return; }
-    vnEdicaoUsuarioEmAndamento=true;
-    var botaoEdicao=document.getElementById('vnBtnSalvarUsuario');if(botaoEdicao)botaoEdicao.disabled=true;
-    try {
-        var {error} = await obterClienteSupabase().from('intranet_perfis').update(perfil).eq('id',id).select('id').single();
-        if (error) throw error;
-        await window.renderizarUsuariosVonny();
-        vnFecharCadastroSalvo();
-        window.registrarHistoricoVonny('EDITAR','Atualizou perfil de '+perfil.usuario,'USUARIOS');
-        alert('Perfil atualizado no Supabase.');
-    } catch(e) { console.error(e); alert('Falha ao atualizar perfil: '+(e.message || 'erro desconhecido')); }
-    finally{vnEdicaoUsuarioEmAndamento=false;if(botaoEdicao)botaoEdicao.disabled=false;}
+    event?.preventDefault();
+    if(!window.usuarioTemVisaoVonny('administrativo')||vnCadastroOcupado()||!document.getElementById('vnModalUsuario')?.open||document.getElementById('vnModalVisoesCadastro')?.open)return;
+    const valor=id=>(document.getElementById(id)?.value||'').trim(),id=valor('vnUserIdEdicao');
+    const perfil={nome:valor('vnUserNome'),email:valor('vnUserEmail').toLowerCase(),usuario:valor('vnUserLogin').toLowerCase(),cargo:valor('vnUserCargo'),departamento:valor('vnUserDepartamento'),status:valor('vnUserStatus'),role:valor('vnUserPerfilAcesso')||'usuario',grupo:valor('vnUserGrupoAcesso')||null,visoes:vnChecksCadastro().filter(c=>c.checked).map(c=>c.value)};
+    if(!vnPerfilFormReady){alert('Aguarde a consulta dos grupos de acesso.');return;}
+    if(!perfil.nome||!perfil.usuario||!perfil.email||!perfil.visoes.length){alert('Confira nome, usuário, e-mail e visões.');return;}
+    if(perfil.role!=='usuario'&&!vnEhMaster()){alert('Somente o Master pode conceder acesso administrativo.');return;}
+    const alvo=id?vnUsuarios.find(u=>u.id===id):null;
+    if(id&&!vnPodeEditarPerfil(alvo))return;
+    const emailMudou=!!alvo&&alvo.email.toLowerCase()!==perfil.email;
+    if(emailMudou&&!confirm('Confirma alterar o e-mail de acesso? O novo endereço deverá ser usado no próximo login. Confira cuidadosamente o endereço.'))return;
+    vnCadastroEmAndamento=true;const btn=document.getElementById('vnBtnSalvarUsuario');if(btn)btn.disabled=true;
+    let criado=false, emailAlterado=false;
+    try{
+      let target=id, statusEmail='';
+      if(!target){
+        const resposta=await vnChamarGestaoUsuarios({acao:'criar_usuario',nome:perfil.nome,email:perfil.email,usuario:perfil.usuario,cargo:perfil.cargo,departamento:perfil.departamento,status:perfil.status,visoes:['inicio']});
+        criado=true;statusEmail=vnMensagemEmail(resposta.emailStatus);
+        const r=await obterClienteSupabase().from('intranet_perfis').select('id').eq('usuario',perfil.usuario).eq('email',perfil.email).single();if(r.error||!r.data)throw Error('Cadastro criado; não foi possível confirmar o perfil.');
+        target=r.data.id;
+      }
+      if(emailMudou){await vnAlterarEmailPerfil(target,perfil.email);emailAlterado=true;}
+      const r=await obterClienteSupabase().rpc('vn_perfil_configurar',{p_id:target,p_nome:perfil.nome,p_usuario:perfil.usuario,p_cargo:perfil.cargo,p_departamento:perfil.departamento,p_status:perfil.status,p_role:perfil.role,p_grupo:perfil.grupo,p_visoes:perfil.visoes});
+      if(r.error||r.data!==true)throw r.error||Error('Permissão não confirmada.');
+      if(target===vnConta?.id){await vnRestaurarSessao(false);}
+      vnFecharCadastroSalvo();await window.renderizarUsuariosVonny();
+      window.registrarHistoricoVonny(id?'EDITAR':'ADICIONAR','Configurou perfil e visões.','USUARIOS');
+      alert((id?'Perfil atualizado.':'Usuário cadastrado. ')+statusEmail+(emailAlterado?' Novo e-mail atualizado no Auth.':''));
+    }catch(e){alert((criado?'Cadastro criado com acesso inicial; revise o perfil antes de repetir. ':emailAlterado?'E-mail atualizado; outras alterações não confirmadas. ':'')+(e.message||'Operação não confirmada.'));}
+    finally{vnCadastroEmAndamento=false;if(btn)btn.disabled=false;}
 };
 var vnStatusUsuariosEmAndamento = new Set();
 async function vnAlterarStatusUsuario(id, novoStatus) {
@@ -726,11 +716,11 @@ window.abrirVisoesUsuarioVonny=async function(id){
     const tabela=document.getElementById('vnUsuariosCorpo');
     const actor=vnConta.id;
     try{
-        const res=await obterClienteSupabase().from('intranet_perfis').select('id,nome,usuario,visoes').eq('id',id).single();
+        const res=await obterClienteSupabase().from('intranet_perfis').select('id,nome,usuario,visoes,perfil_acesso,grupo_acesso').eq('id',id).single();
         if(res.error)throw res.error;
         if(!tabela?.isConnected||vnConta?.id!==actor||!window.usuarioTemVisaoVonny('administrativo')||document.getElementById('vnDialogVisoesUsuario'))return;
         const alvo=res.data, original=Array.isArray(alvo.visoes)?alvo.visoes.slice():[], exp=vnExpandirVisoes(original);
-        const protegido=!vnPodeGerirPerfil(alvo);
+        const protegido=!vnPodeGerirPerfil(alvo)||!!alvo.grupo_acesso||alvo.perfil_acesso!=='usuario';
         const dlg=document.createElement('dialog');
         dlg.id='vnDialogVisoesUsuario';dlg.style.cssText='margin:auto;width:min(94vw,760px);max-height:85vh;overflow:auto;padding:22px;border:1px solid var(--border-color);border-radius:14px;background:var(--bg-card);color:var(--text-dark);';
         function el(tag,text,parent,css){const e=document.createElement(tag);if(text!==null)e.textContent=text;if(css)e.style.cssText=css;parent.appendChild(e);return e;}
@@ -740,6 +730,7 @@ window.abrirVisoesUsuarioVonny=async function(id){
         el('p',protegido?'Consulta somente leitura: este perfil está protegido pela hierarquia administrativa.':'Marque ou desmarque as funcionalidades desejadas. As alterações só serão aplicadas ao salvar.',dlg,'font-size:13px;margin-bottom:12px;');
         const resumo=el('p','',dlg,'font-size:13px;font-weight:700;color:var(--primary);margin-bottom:10px;');
         const ferramentas=el('div',null,dlg,'display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;');
+        if(vnPodeEditarPerfil(alvo))button('Configurar perfil / regionais',dlg,()=>{dlg.close();window.editarUsuarioVonny(id);});
         const grid=el('div',null,dlg,'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px;');
         const checks=[],groups=[];
         const labels=VN_VISOES_LABELS;
@@ -830,7 +821,7 @@ window.renderizarUsuariosVonny = async function() {
             : 'background:rgba(239,68,68,0.16);color:#EF4444;';
         var trocaBadge = '<span style="opacity:0.65;font-size:11px;">Gerenciada pelo Supabase Auth</span>';
 
-        var perfilAcesso=vnNomePerfilAcesso(u), podeGerir=vnPodeGerirPerfil(u);
+        var perfilAcesso=vnNomePerfilAcesso(u), podeGerir=vnPodeGerirPerfil(u), podeEditar=vnPodeEditarPerfil(u);
         var totalVisoes=vnContarVisoes(u.visoes);
         var badgesVisoes='<button type="button" class="vn-brand-btn" style="white-space:nowrap;min-height:30px;padding:6px 10px;font-size:11px;" onclick="window.abrirVisoesUsuarioVonny('+idArg+')" title="Consultar e gerenciar visões"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Visões ('+totalVisoes+')</button>';
 
@@ -845,7 +836,7 @@ window.renderizarUsuariosVonny = async function() {
             '<td style="padding:9px 12px;">' + trocaBadge + '</td>' +
             '<td style="padding:9px 12px;">' + badgesVisoes + '</td>' +
             '<td style="padding:9px 12px;white-space:nowrap;">' +
-                (podeGerir ? '<button type="button" onclick="window.editarUsuarioVonny(' + idArg + ')" style="padding:4px 9px;background:#3B82F6;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:5px;">Editar</button>' : '<span style="opacity:.7">Perfil protegido</span>') +
+                (podeEditar ? '<button type="button" onclick="window.editarUsuarioVonny(' + idArg + ')" style="padding:4px 9px;background:#3B82F6;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:5px;">Editar</button>' : '<span style="opacity:.7">Perfil protegido</span>') +
 
                 (podeGerir && u.status === 'ATIVO' ? '<button type="button" onclick="window.reenviarEmailUsuarioVonny(' + idArg + ')" title="Reenviar e-mail de acesso" style="padding:4px 9px;background:#E83B84;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:5px;"><i class="fa-solid fa-envelope"></i> Reenviar E-mail</button>' : '') +
                 (podeGerir && u.status === 'ATIVO' ? '<button type="button" onclick="window.resetarSenhaUsuarioVonny(' + idArg + ')" title="Resetar senha e enviar link de redefinição" style="padding:4px 9px;background:#B45309;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:5px;"><i class="fa-solid fa-key"></i> Resetar Senha</button>' : '') +
@@ -1548,6 +1539,7 @@ function loadModule(moduleName, event) {
 
             if (moduleName === 'administrativo') {
                 vnMontarVisoesCadastro();
+                vnMontarGruposAcesso();
                 vnMontarCentralMaster();
                 if (typeof window.renderizarPontosSalvamentoVonny === 'function') {
                     window.renderizarPontosSalvamentoVonny();
@@ -2006,6 +1998,7 @@ window.initControladoriaLojasVonny = async function() {
     function listaServidor(){return estadoCentral?estadoCentral.lojas.map(converter):[];}
     async function consultar(){if(consultando)throw Error('Consulta em andamento.');consultando=true;try{var r=await obterClienteSupabase().rpc('vn_lojas_estado');if(r.error)throw r.error;estadoCentral=r.data;return estadoCentral;}finally{consultando=false;}}
     async function salvarLojas(lista,inicializar){
+        if(vnConta?.grupo_acesso)throw Error('Seu grupo possui acesso de consulta.');
         if(gravando||consultando||!estadoCentral)throw Error('Aguarde a conexão com o banco.');
         gravando=true;informar('Salvando no Supabase...');
         try{
@@ -2750,14 +2743,14 @@ function vnBackupAutomaticoLojasLocal() {
 
 // Central exclusiva: a autorização de leitura e mutação permanece no Supabase.
 function vnMontarCentralMaster() {
-    if (!window.usuarioTemVisaoVonny('administrativo') || vnConta?.id !== '8e039fbd-d9ab-437a-8dca-41468afc8d40') return;
+    if (!window.usuarioTemVisaoVonny('administrativo') || !vnEhMaster()) return;
     const grid=document.querySelector('#vnAdminCentral [data-pane="menu"] .vn-audit-grid');
     if(!grid || document.getElementById('vnCentralMasterCard')) return;
     const card=document.createElement('button');card.type='button';card.id='vnCentralMasterCard';card.className='vn-audit-card';
     card.innerHTML='<span class="vn-audit-icon"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i></span><span class="vn-audit-copy"><strong>Central Administrador Master</strong><small>Gestão exclusiva de administradores e segurança.</small></span><i class="fa-solid fa-chevron-right vn-audit-arrow" aria-hidden="true"></i>';
     grid.appendChild(card);
     card.onclick=async()=>{
-        if(vnConta?.id!=='8e039fbd-d9ab-437a-8dca-41468afc8d40'||!window.usuarioTemVisaoVonny('administrativo'))return;
+        if(!vnEhMaster()||!window.usuarioTemVisaoVonny('administrativo'))return;
         const dialog=document.createElement('dialog');dialog.className='vn-admin-dialog';dialog.setAttribute('aria-label','Central Administrador Master');
         const title=document.createElement('h3');title.textContent='Central Administrador Master';dialog.appendChild(title);
         const info=document.createElement('p');info.textContent='Consultando administradores…';dialog.appendChild(info);
@@ -2766,7 +2759,7 @@ function vnMontarCentralMaster() {
         dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.appendChild(dialog);dialog.showModal();
         try {
             await vnCarregarUsuarios();
-            if(!dialog.open||vnConta?.id!=='8e039fbd-d9ab-437a-8dca-41468afc8d40')return;
+            if(!dialog.open||!vnEhMaster())return;
             const admins=window.obterUsuariosVonny().filter(u=>u.id!==vnConta.id&&Array.isArray(u.visoes)&&u.visoes.includes('administrativo'));
             info.textContent=admins.length+' administrador(es) delegado(s). Somente o Master pode alterar suas permissões.';
             admins.forEach(u=>{
@@ -2779,7 +2772,8 @@ function vnMontarCentralMaster() {
 }
 
 function vnNomePerfilAcesso(u){
-    if(u?.id==='8e039fbd-d9ab-437a-8dca-41468afc8d40')return 'Administrador Master';
+    if(vnEhMaster(u))return 'Administrador Master';
+    if(u?.grupo_acesso)return 'Usuário • grupo restrito';
     return Array.isArray(u?.visoes)&&u.visoes.includes('administrativo')?'Administrador':'Usuário';
 }
 async function vnAbrirManualPorVisao(rota){
@@ -2907,4 +2901,107 @@ function vnMontarJornadaSerafim(central){
     index.forEach((b,k)=>{b.removeAttribute('onclick');b.onclick=()=>show(k);});
     chapters.forEach(c=>{const guide=c.querySelector('.vn-serafim-guide');if(!guide)return;const flow=c.querySelector('.vn-life-flow');if(flow)flow.before(guide);guide.querySelectorAll('.vn-serafim-actions button').forEach(b=>b.remove());});
     [layout,hero,intro,bar,controls].forEach(e=>{if(e)e.hidden=true;});
+}
+
+
+/* Perfis e grupos de acesso — homologação. A autorização e o escopo são aplicados no servidor. */
+let vnGruposCache=null,vnPerfilFormReady=false;
+async function vnLerGruposAcesso(){
+ const r=await obterClienteSupabase().rpc('vn_grupos_acesso_estado');
+ if(r.error||!Array.isArray(r.data?.grupos)||!Array.isArray(r.data?.lojas))throw r.error||Error('Grupos indisponíveis.');
+ return vnGruposCache=r.data;
+}
+function vnElemento(tag,texto,pai){const e=document.createElement(tag);if(texto!=null)e.textContent=texto;if(pai)pai.append(e);return e;}
+function vnOpcao(select,val,label){const o=vnElemento('option',label,select);o.value=val;return o;}
+function vnButton(pai,label,fn){const b=vnElemento('button',label,pai);b.type='button';b.className='vn-brand-btn';b.onclick=fn;return b;}
+function vnPerfilPreset(role,grupo=''){
+ const estado=document.getElementById('vnUserPerfilAcesso'),escopo=document.getElementById('vnUserGrupoAcesso');
+ if(!estado||!escopo||(!vnEhMaster()&&role!=='usuario'))return;
+ estado.value=role;escopo.value=grupo;
+ const scoped=!!grupo,full=role==='master'||role==='administrador';
+ vnChecksCadastro().forEach(c=>{c.checked=full||c.value==='inicio'||(scoped&&c.value==='controladoria-unidades');});
+ vnSincronizarCampoPerfil();vnAtualizarResumoCadastro();
+}
+function vnSincronizarCampoPerfil(){
+ const role=document.getElementById('vnUserPerfilAcesso'),group=document.getElementById('vnUserGrupoAcesso');if(!role||!group)return;
+ if(role.value!=='usuario')group.value='';
+ group.disabled=role.value!=='usuario';
+ const scoped=!!group.value,full=role.value!=='usuario';
+ vnChecksCadastro().forEach(c=>{if(full)c.checked=true;else if(scoped)c.checked=['inicio','controladoria-unidades'].includes(c.value);else if(c.value==='administrativo')c.checked=false;c.disabled=full||scoped||c.value==='administrativo';});
+ vnAtualizarResumoCadastro();
+}
+function vnMontarPerfilCampos(){
+ const form=document.querySelector('#vnFormUsuario .vn-user-grid'),catalogo=document.getElementById('vnCadastroCatalogo');
+ if(!form||document.getElementById('vnUserPerfilAcesso'))return;
+ const a=vnElemento('div',null,form);a.className='vn-user-field';vnElemento('label','Perfil de acesso',a).htmlFor='vnUserPerfilAcesso';
+ const r=vnElemento('select',null,a);r.id='vnUserPerfilAcesso';vnOpcao(r,'usuario','Usuário');
+ if(vnEhMaster()){vnOpcao(r,'administrador','Administrador');vnOpcao(r,'master','Administrador Master');}
+ const b=vnElemento('div',null,form);b.className='vn-user-field';vnElemento('label','Grupo de lojas (opcional)',b).htmlFor='vnUserGrupoAcesso';
+ const g=vnElemento('select',null,b);g.id='vnUserGrupoAcesso';vnOpcao(g,'','Sem restrição por grupo');
+ const help=vnElemento('small','Regional ou grupo de produtos: acesso somente às lojas vinculadas. As demais visões não são concedidas.',b);help.style.opacity='.8';
+ r.onchange=()=>vnPerfilPreset(r.value,'');g.onchange=()=>vnPerfilPreset('usuario',g.value);
+ const presets=vnElemento('div');presets.id='vnPerfilPresets';presets.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin:10px 0';
+ catalogo?.before(presets);void vnPreencherPerfilCampos(null);
+}
+async function vnPreencherPerfilCampos(alvo){
+ const r=document.getElementById('vnUserPerfilAcesso'),g=document.getElementById('vnUserGrupoAcesso'),presets=document.getElementById('vnPerfilPresets');if(!r||!g)return;
+ vnPerfilFormReady=false;const alvoId=alvo?.id||'';r.value=alvo?.perfil_acesso||'usuario';r.disabled=!!alvo&&alvo.id===VN_MASTER_PERFIL_ID;
+ try{
+   const dados=await vnLerGruposAcesso();
+   if(!r.isConnected||(document.getElementById('vnUserIdEdicao')?.value||'')!==alvoId)return;
+   g.replaceChildren();vnOpcao(g,'','Sem restrição por grupo');
+   dados.grupos.forEach(x=>vnOpcao(g,x.id,x.nome+' • '+x.lojas.length+' lojas'));
+   g.value=alvo?.grupo_acesso||'';
+   if(presets){presets.replaceChildren();if(vnEhMaster()){vnButton(presets,'Administrador Master',()=>vnPerfilPreset('master'));vnButton(presets,'Administrativo',()=>vnPerfilPreset('administrador'));}vnButton(presets,'Usuário personalizado',()=>vnPerfilPreset('usuario'));dados.grupos.forEach(x=>vnButton(presets,x.nome,()=>vnPerfilPreset('usuario',x.id)));}
+   vnSincronizarCampoPerfil();vnPerfilFormReady=true;
+ }catch(e){g.replaceChildren();vnOpcao(g,'','Grupos indisponíveis');g.disabled=true;console.error('Grupos indisponíveis');}
+}
+function vnAlterarEmailPerfil(id,email){
+ return new Promise((resolve,reject)=>{
+ const d=vnElemento('dialog',null,document.body);d.className='vn-admin-dialog';vnElemento('h3','Confirmar alteração de e-mail',d);
+ vnElemento('p','Informe novamente o novo e-mail e sua própria senha administrativa. Nenhuma senha é armazenada pelo sistema.',d);
+ const f=vnElemento('form',null,d);f.style.cssText='display:grid;gap:12px';
+ const l1=vnElemento('label','Novo e-mail',f),c=vnElemento('input',null,l1);c.type='email';c.required=true;c.autocomplete='off';
+ const l2=vnElemento('label','Sua senha atual',f),p=vnElemento('input',null,l2);p.type='password';p.required=true;p.autocomplete='current-password';
+ const msg=vnElemento('p','',f);msg.setAttribute('role','status');
+ const b=vnElemento('button','Confirmar alteração',f);b.type='submit';b.className='vn-brand-btn vn-admin-primary';
+ let ok=false,busy=false;
+ const cancelar=vnButton(f,'Cancelar',()=>{if(!busy)d.close()});
+ f.onsubmit=async(ev)=>{ev.preventDefault();if(busy)return;if(c.value.trim().toLowerCase()!==email){msg.textContent='Os e-mails não coincidem.';return;}
+  busy=true;b.disabled=cancelar.disabled=true;msg.textContent='Validando identidade e atualizando Auth…';
+  try{const r=await obterClienteSupabase().functions.invoke('vonny-homologacao-perfil-email',{body:{id,email,confirmacao:c.value,senha:p.value}});p.value='';if(r.error||!r.data?.ok){let m=r.data?.message;try{if(!m)m=(await r.error?.context?.json())?.message;}catch{}throw Error(m||'E-mail não confirmado.');}ok=true;d.close();}catch(e){msg.textContent=e.message;}finally{busy=false;b.disabled=cancelar.disabled=false;p.value='';}
+ };
+ d.addEventListener('cancel',e=>{if(busy)e.preventDefault()});d.addEventListener('close',()=>{p.value='';d.remove();ok?resolve():reject(Error('Alteração de e-mail cancelada.'));},{once:true});d.showModal();
+ });
+}
+function vnMontarGruposAcesso(){
+ const grid=document.querySelector('#vnAdminCentral [data-pane="menu"] .vn-audit-grid');if(!grid||document.getElementById('vnGruposAcessoCard')||!window.usuarioTemVisaoVonny('administrativo'))return;
+ const card=vnElemento('button',null,grid);card.id='vnGruposAcessoCard';card.type='button';card.className='vn-audit-card';
+ card.innerHTML='<span class="vn-audit-icon"><i class="fa-solid fa-layer-group"></i></span><span class="vn-audit-copy"><strong>Regionais e Grupos de Acesso</strong><small>Associe unidades a regionais, gerentes de produtos e outros grupos.</small></span><i class="fa-solid fa-chevron-right vn-audit-arrow"></i>';
+ card.onclick=vnAbrirGruposAcesso;
+}
+async function vnAbrirGruposAcesso(){
+ if(!window.usuarioTemVisaoVonny('administrativo'))return;
+ const d=vnElemento('dialog',null,document.body);d.className='vn-admin-dialog';d.style.width='min(95vw,960px)';d.style.maxHeight='92vh';d.style.overflow='auto';
+ vnElemento('h2','Regionais e Grupos de Acesso',d);vnElemento('p','Grupos vinculam lojas pelo identificador central. Alterar o grupo muda o escopo dos usuários vinculados, sem excluir lojas do cadastro oficial.',d);
+ vnButton(d,'Fechar',()=>d.close());const conteudo=vnElemento('div','Consultando…',d);
+ d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();
+ try{
+ let dados=await vnLerGruposAcesso();if(!d.open)return;conteudo.replaceChildren();
+ const f=vnElemento('div',null,conteudo);f.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:16px 0';
+ const sel=vnElemento('select',null,f),nome=vnElemento('input',null,f),tipo=vnElemento('select',null,f);
+ sel.setAttribute('aria-label','Grupo');nome.placeholder='Nome do grupo';nome.setAttribute('aria-label','Nome do grupo');tipo.setAttribute('aria-label','Tipo');
+ vnOpcao(tipo,'regional','Regional');vnOpcao(tipo,'gerente_produto','Gerente de produtos');vnOpcao(tipo,'outro','Outro Grupo');
+ const search=vnElemento('input',null,conteudo);search.placeholder='Buscar por número, código ou nome da loja';search.style.width='100%';
+ const count=vnElemento('p','',conteudo);const lojas=vnElemento('div',null,conteudo);lojas.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;max-height:45vh;overflow:auto';
+ const checks=new Map();for(const l of dados.lojas){const label=vnElemento('label',null,lojas);label.style.cssText='padding:9px;border:1px solid var(--border-color);border-radius:8px;display:flex;gap:8px';const c=vnElemento('input',null,label);c.type='checkbox';c.value=l.uid;vnElemento('span',[l.numero,l.codigo,l.nome].filter(Boolean).join(' • '),label);checks.set(l.uid,{c,label});c.onchange=()=>updateCount();}
+ const updateCount=()=>count.textContent=[...checks.values()].filter(x=>x.c.checked).length+' lojas selecionadas';
+ const render=()=>{sel.replaceChildren();vnOpcao(sel,'','+ Novo grupo');dados.grupos.forEach(g=>vnOpcao(sel,g.id,g.nome+' ('+g.lojas.length+')'));};
+ function preencher(){const g=dados.grupos.find(x=>x.id===sel.value);nome.value=g?.nome||'';tipo.value=g?.tipo||'regional';checks.forEach((x,k)=>x.c.checked=!!g?.lojas.includes(k));updateCount();}
+ sel.onchange=preencher;search.oninput=()=>checks.forEach(x=>x.label.hidden=!x.label.textContent.toLowerCase().includes(search.value.trim().toLowerCase()));
+ const aviso=vnElemento('p','',conteudo);aviso.setAttribute('role','status');
+ const save=vnButton(conteudo,'Salvar grupo e lojas',async()=>{if(!nome.value.trim()){aviso.textContent='Informe um nome.';return;}if(!confirm('Salvar a composição do grupo? O acesso dos usuários vinculados será atualizado.'))return;
+ save.disabled=true;try{const r=await obterClienteSupabase().rpc('vn_grupos_acesso_salvar',{p_id:sel.value||null,p_nome:nome.value.trim(),p_tipo:tipo.value,p_lojas:[...checks].filter(([k,x])=>x.c.checked).map(([k])=>k)});if(r.error)throw r.error;dados=await vnLerGruposAcesso();render();sel.value=r.data;preencher();aviso.textContent='Grupo salvo com sucesso.';window.registrarHistoricoVonny('EDITAR','Atualizou composição de grupo de acesso.','ADMINISTRATIVO');}catch(e){aviso.textContent=e.message||'Não foi possível salvar.';}finally{save.disabled=false;}});
+ render();if(dados.grupos.length)sel.value=dados.grupos.find(x=>x.tipo==='regional')?.id||dados.grupos[0].id;preencher();
+ }catch(e){conteudo.textContent='Não foi possível consultar os grupos: '+(e.message||'erro');}
 }

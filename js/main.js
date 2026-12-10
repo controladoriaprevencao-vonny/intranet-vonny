@@ -1342,7 +1342,7 @@ function loadModule(moduleName, event) {
 
     vnModuloAtual=moduleName;const rota=++vnRotaGeracao;
     document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
-    const navKey = moduleName==='auditoria-administracao'?'auditoria':(Object.keys(vnGruposVisoes).find(g=>vnGruposVisoes[g].includes(moduleName)) || moduleName);
+    const navKey = moduleName==='conhecendo-vonny'?'vonny-life':moduleName==='auditoria-administracao'?'auditoria':(Object.keys(vnGruposVisoes).find(g=>vnGruposVisoes[g].includes(moduleName)) || moduleName);
     const activeNav = document.getElementById('nav-' + navKey);
     if (activeNav) activeNav.classList.add('active');
 
@@ -1350,9 +1350,11 @@ function loadModule(moduleName, event) {
 
     if(moduleName==='vonny-life'){void vnAbrirManualPorVisao(rota);return;}
     if(moduleName==='conhecendo-vonny'){
+        document.getElementById('header-title').textContent='Vonný Life — Conhecendo a Vonný';
         const app=document.getElementById('app-container');app.replaceChildren();
         const box=document.createElement('section');box.style.cssText='width:100%;max-width:1100px;margin:0 auto;padding:20px;box-sizing:border-box;background:var(--bg-card);border:1px solid var(--border-color);border-radius:14px;';app.appendChild(box);
         const el=(tag,t,p)=>{const e=document.createElement(tag);if(t!==null)e.textContent=t;p.appendChild(e);return e;};
+        const voltar=el('button','← Voltar ao Vonný Life',box);voltar.type='button';voltar.className='vn-brand-btn';voltar.onclick=()=>loadModule('vonny-life');
         el('h2','Conhecendo a Vonný',box).style.color='var(--primary)';
         el('p','Seu espaço de consulta sobre os processos e a operação da Vonný.',box).style.cssText='font-size:14px;margin:8px 0;';
         const grid=el('div',null,box);grid.className='vn-audit-grid';const card=el('button',null,grid);card.type='button';card.className='vn-audit-card';card.onclick=()=>window.vnAbrirGuiaDepositos();
@@ -2770,7 +2772,9 @@ async function vnAbrirManualPorVisao(rota){
         btn('Exportar Markdown',()=>{const url=URL.createObjectURL(new Blob([exportText()],{type:'text/markdown;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='vonny-life-manual-do-perfil.md';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);});
         btn('Imprimir / PDF',()=>{vnPararNarracaoSerafim();window.print();});
         if(admin)btn('Central Administrativa',()=>loadModule('administrativo'));
-        section.append(tools,document.importNode(reader,true));central.appendChild(section);
+        section.append(tools);
+        if(can('conhecendo-vonny')){const card=document.createElement('button');card.type='button';card.className='vn-audit-card';card.style.cssText='width:100%;margin:0 0 16px;text-align:left';card.innerHTML='<span class="vn-audit-icon"><i class="fa-solid fa-book-open" aria-hidden="true"></i></span><span class="vn-audit-copy"><strong>Conhecendo a Vonný</strong><small>Informações dos depósitos e conhecimentos sobre a operação.</small></span><i class="fa-solid fa-chevron-right vn-audit-arrow" aria-hidden="true"></i>';card.onclick=()=>loadModule('conhecendo-vonny');section.append(card);}
+        section.append(document.importNode(reader,true));central.appendChild(section);
         const styles=[...doc.querySelectorAll('style')].map(s=>document.importNode(s,true));app.replaceChildren(...styles,central);
         vnMontarJornadaSerafim(central);
     }catch(e){if(rota===vnRotaGeracao)app.textContent='Não foi possível carregar o manual. Tente novamente.';}

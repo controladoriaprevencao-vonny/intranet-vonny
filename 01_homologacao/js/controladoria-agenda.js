@@ -14,8 +14,9 @@ const long=s=>date(s).toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',m
 const short=s=>date(s).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
 const endOf=r=>r.data_fim||r.data;
 const unitCategory=r=>r.automatico===true&&['Inauguração','Reinauguração','Encerramento'].includes(r.categoria);
-const importantDayEvent=r=>unitCategory(r)||['Feriado','Ponto Facultativo'].includes(r.categoria);
-const dayVisible=(list,limit)=>{const important=list.filter(importantDayEvent);return [...important,...list.filter(r=>!importantDayEvent(r)).slice(0,Math.max(0,limit-important.length))];};
+// No calendário resumido, somente feriados ocupam cartões; demais eventos ficam em um contador.
+const isHoliday=r=>r.categoria==='Feriado';
+const splitDayEvents=list=>({holidays:list.filter(isHoliday),events:list.filter(r=>!isHoliday(r))});
 const overlaps=(r,start,end)=>r.data<=end&&endOf(r)>=start;
 const dateLabel=s=>date(s).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'});
 const periodLabel=r=>endOf(r)===r.data?dateLabel(r.data):dateLabel(r.data)+' a '+dateLabel(endOf(r));
@@ -69,9 +70,9 @@ const grid=el('div',null,cal,'ag-grid');for(const n of dayNames)el('div',n,grid,
 const count=view==='week'?7:42;
 for(let i=0;i<count;i++){const dt=shift(start,i),s=iso(dt);const cell=el('div',null,grid,'ag-day'+(view==='month'&&dt.getMonth()!==d.getMonth()?' ag-out':'')+(s===selected?' ag-selected':''));
 cell.dataset.date=s;const btn=el('button',String(dt.getDate()),cell,'ag-date'+(s===today()?' ag-today':''));btn.type='button';btn.setAttribute('aria-label',long(s));btn.onclick=()=>{selected=s;render();};
-const list=eventsOn(s),visible=dayVisible(list,view==='month'?3:12);
-for(const r of visible){const linked=unitCategory(r),holiday=['Feriado','Ponto Facultativo'].includes(r.categoria);const e=el('button',linked?null:(r.hora&&s===r.data?r.hora.slice(0,5)+' ':'')+r.titulo,cell,'ag-event'+(linked||holiday?' ag-unit-event':''));e.type='button';e.dataset.eventId=r.id;e.style.setProperty('--ag-event-color',color(r));e.title=r.titulo+' • '+periodLabel(r)+(linked?' • Vinculado ao painel de unidades':'');e.setAttribute('aria-label',r.titulo+' • '+periodLabel(r));if(linked){el('strong',r.categoria,e);el('span',r.titulo.replace(r.categoria+' — ',''),e);}e.onclick=()=>open(r);}
-if(list.length>visible.length){const more=el('button','+'+(list.length-visible.length)+' compromisso(s)',cell,'ag-more');more.type='button';more.onclick=()=>{selected=s;view='day';render();};}
+const {holidays,events}=splitDayEvents(eventsOn(s));
+for(const r of holidays){const e=el('button',r.titulo,cell,'ag-event ag-unit-event');e.type='button';e.dataset.eventId=r.id;e.style.setProperty('--ag-event-color',color(r));e.title=r.titulo+' • '+periodLabel(r);e.setAttribute('aria-label',r.titulo+' • '+periodLabel(r));e.onclick=()=>open(r);}
+if(events.length){const more=el('button',null,cell,'ag-day-events');more.type='button';const dots=el('span',null,more,'ag-event-dots');dots.setAttribute('aria-hidden','true');const cats=[...new Set(events.map(r=>r.categoria))];for(const c of cats.slice(0,4)){const dot=el('i','',dots,'ag-dot');dot.style.background=colors[c]||colors.Outros;}el('span',events.length+' '+(events.length===1?'evento':'eventos'),more);more.title=events.slice(0,8).map(r=>r.titulo).join('\n')+(events.length>8?'\n… e mais '+(events.length-8):'');more.setAttribute('aria-label',events.length+' '+(events.length===1?'evento':'eventos')+' em '+dateLabel(s)+'; abrir detalhes');more.onclick=()=>{selected=s;view='day';render();};}
 }
 }else{
 const list=el('div',null,cal,'ag-list');const items=view==='day'?eventsOn(selected):matches.filter(r=>overlaps(r,yearStart,yearEnd));let prev='';

@@ -39,6 +39,32 @@
         }
     </style>
 <style>html[data-vn-grupo-restrito] #vnBtnIncluirLojaNova,html[data-vn-grupo-restrito] .vn-btn-acao-row,html[data-vn-grupo-restrito] .vn-btn-excluir-row{display:none!important}</style>
+
+<style>
+.vn-access-dialog{width:min(96vw,1080px)!important;max-height:94vh!important;overflow:auto;padding:0!important;border-radius:20px!important;background:var(--bg-card);color:var(--text-dark);box-shadow:0 22px 80px #0004}
+.vn-access-dialog::backdrop{background:#11182788;backdrop-filter:blur(3px)}
+.vn-access-dialog>div{padding:20px 24px}
+.vn-access-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:24px;background:var(--bg-main);border-bottom:1px solid var(--border-color)}
+.vn-access-head h2{font-size:clamp(20px,3vw,27px);margin:6px 0;color:var(--primary);font-weight:800}
+.vn-access-head p{max-width:740px;font-size:13px;margin:0;line-height:1.5}
+.vn-access-kicker{font-size:10px;letter-spacing:1.1px;color:var(--primary);font-weight:800}
+.vn-access-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin-bottom:20px}
+.vn-access-stat{display:flex;flex-direction:column;gap:8px;border:1px solid var(--border-color);background:var(--bg-main);border-radius:14px;padding:15px 18px}
+.vn-access-stat span{font-size:12px;font-weight:600}.vn-access-stat strong{font-size:30px;color:var(--primary);line-height:1;font-variant-numeric:tabular-nums}
+.vn-access-toolbar,.vn-access-fields{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:14px}.vn-access-toolbar>.vn-access-field,.vn-access-fields>.vn-access-field{flex:1 1 210px}
+.vn-access-field{display:flex;flex-direction:column;gap:7px;font-size:12px;font-weight:700;min-width:0;margin-bottom:8px}
+.vn-access-field input,.vn-access-field select{width:100%;min-height:42px;border:1px solid var(--border-color);border-radius:10px;padding:9px 12px;font:inherit;background:var(--bg-card);color:var(--text-dark);box-sizing:border-box}
+.vn-access-toolbar button{min-height:42px;margin-bottom:8px}.vn-access-panel{border:1px solid var(--border-color);padding:16px;border-radius:15px;background:var(--bg-main)}.vn-access-panel h3{margin:0 0 12px;color:var(--primary)}
+.vn-access-stores{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:9px;max-height:38vh;overflow:auto;padding:2px}
+.vn-access-store{display:flex;gap:11px;align-items:center;min-height:63px;border:1px solid var(--border-color);border-radius:11px;padding:10px 12px;cursor:pointer;background:var(--bg-card);transition:border-color .15s,background .15s}
+.vn-access-store[hidden]{display:none!important}.vn-access-store.is-selected{border-color:var(--primary);box-shadow:inset 3px 0 var(--primary)}.vn-access-store strong{display:block;font-size:12px;line-height:1.35}.vn-access-store small{font-size:11px;opacity:.75}
+.vn-access-store input,.vn-access-model-grid input{accent-color:var(--primary);flex-shrink:0;width:17px;height:17px}
+.vn-access-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:16px;flex-wrap:wrap}.vn-access-foot p{font-size:13px;margin:0;flex:1}
+.vn-access-model-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin-top:14px}
+.vn-access-model-grid fieldset{border:1px solid var(--border-color);border-radius:12px;padding:12px;min-width:0}.vn-access-model-grid legend{font-weight:700;color:var(--primary);padding:0 5px}.vn-access-model-grid label{display:flex;align-items:flex-start;gap:8px;font-size:13px;margin:9px 0;cursor:pointer}
+.vn-access-presets{border:1px solid var(--border-color);border-radius:12px;padding:12px;background:var(--bg-main);margin:12px 0}.vn-access-wrap{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+@media(max-width:600px){.vn-access-dialog>div,.vn-access-head{padding:15px}.vn-access-stat{padding:10px}.vn-access-stat strong{font-size:24px}.vn-access-foot button{width:100%}}
+</style>
 </head>
 <body>
 
@@ -218,6 +244,6 @@
     <!-- Login exclusivo pelo Supabase Auth; script legado não deve alterar a produção. -->
     <script src="js/auditoria-deposito.js?v=20261202-v10b-historico-central-dashboard"></script>
     <script src="js/controladoria-agenda.js?v=20261210-v7-agenda-compacta"></script>
-    <script src="js/main.js?v=20261210-v25-perfis-regionais"></script>
+    <script src="js/main.js?v=20261210-v26-visoes-independentes"></script>
 </body>
 </html>

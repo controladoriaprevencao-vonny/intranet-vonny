@@ -13,6 +13,8 @@ const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',ye
 const long=s=>date(s).toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
 const short=s=>date(s).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
 const endOf=r=>r.data_fim||r.data;
+const unitCategory=r=>r.automatico===true&&['Inauguração','Reinauguração','Encerramento'].includes(r.categoria);
+const dayVisible=(list,limit)=>{const units=list.filter(unitCategory);return [...units,...list.filter(r=>!unitCategory(r)).slice(0,Math.max(0,limit-units.length))];};
 const overlaps=(r,start,end)=>r.data<=end&&endOf(r)>=start;
 const dateLabel=s=>date(s).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'});
 const periodLabel=r=>endOf(r)===r.data?dateLabel(r.data):dateLabel(r.data)+' a '+dateLabel(endOf(r));
@@ -46,12 +48,15 @@ const filtered=()=>{const q=norm($('agSearch').value.trim());return rows.filter(
 const makeItem=(r,parent,withDate=true)=>{const btn=el('button',null,parent,'ag-item');btn.type='button';const bar=el('span','',btn);bar.style.background=color(r);bar.style.borderRadius='6px';const copy=el('span',null,btn);el('strong',r.titulo,copy);el('small',[withDate||endOf(r)!==r.data?periodLabel(r):'',r.hora?.slice(0,5),r.categoria,r.automatico?'Vinculado às unidades':'',r.status,r.prioridade!=='Normal'?r.prioridade:''].filter(Boolean).join(' • '),copy);btn.onclick=()=>open(r);};
 const empty=(p,t)=>el('p',t,p,'ag-empty');
 const legend=$('agLegend');for(const [c,v] of Object.entries(colors)){const s=el('span',null,legend);const dot=el('i','',s,'ag-dot');dot.style.background=v;el('span',c,s);}
+function clearFilters(){['agSearch','agCategory','agStatus','agPriority','agUnit','agOwner'].forEach(id=>$(id).value='');}
 function render(){
 if(!active())return;
 const d=date(selected),y=d.getFullYear(),month=selected.slice(0,7),matches=filtered(),yearStart=String(y)+'-01-01',yearEnd=String(y)+'-12-31',monthStart=month+'-01',monthEnd=iso(new Date(y,d.getMonth()+1,0,12)),yearRows=rows.filter(r=>overlaps(r,yearStart,yearEnd));
 const kpis=$('agKpis');kpis.replaceChildren();
 const cards=[['Compromissos no ano',yearRows.length,'fa-calendar-days'],['Neste mês',yearRows.filter(r=>overlaps(r,monthStart,monthEnd)).length,'fa-calendar'],['Feriados e pontos',yearRows.filter(r=>['Feriado','Ponto Facultativo'].includes(r.categoria)).length,'fa-flag'],['Inaugurações',yearRows.filter(r=>r.categoria==='Inauguração').length,'fa-store'],['Reinaugurações',yearRows.filter(r=>r.categoria==='Reinauguração').length,'fa-arrows-rotate'],['Encerramentos',yearRows.filter(r=>r.categoria==='Encerramento').length,'fa-store-slash'],['Aniversários',yearRows.filter(r=>r.categoria==='Aniversário').length,'fa-cake-candles'],['Concluídos',yearRows.filter(r=>r.status==='Concluído').length,'fa-circle-check']];
-for(const [label,num,icon] of cards){const card=el('div',null,kpis,'ag-kpi');el('small',label,card);el('strong',loaded?String(num):'—',card);const i=el('i','',card,'fa-solid '+icon);i.setAttribute('aria-hidden','true');}
+const unitKpis={'Inaugurações':'Inauguração','Reinaugurações':'Reinauguração','Encerramentos':'Encerramento'};
+for(const [label,num,icon] of cards){const category=unitKpis[label],card=el(category?'button':'div',null,kpis,'ag-kpi'+(category?' ag-kpi-link':''));el('small',label,card);el('strong',loaded?String(num):'—',card);const i=el('i','',card,'fa-solid '+icon);i.setAttribute('aria-hidden','true');if(category){card.type='button';card.title='Ver '+label.toLowerCase()+' de '+y+' na agenda';el('span','Ver datas →',card,'ag-kpi-hint');card.onclick=()=>{clearFilters();$('agCategory').value=category;view='year';render();};}}
+const jump=$('agJumpDate');if(jump)jump.value=selected;
 root.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===view)));
 const cal=$('agCalendar');cal.replaceChildren();
 const weekStart=shift(d,-d.getDay());
@@ -62,13 +67,14 @@ const start=view==='week'?weekStart:shift(new Date(y,d.getMonth(),1,12),-new Dat
 const grid=el('div',null,cal,'ag-grid');for(const n of dayNames)el('div',n,grid,'ag-weekday');
 const count=view==='week'?7:42;
 for(let i=0;i<count;i++){const dt=shift(start,i),s=iso(dt);const cell=el('div',null,grid,'ag-day'+(view==='month'&&dt.getMonth()!==d.getMonth()?' ag-out':'')+(s===selected?' ag-selected':''));
-const btn=el('button',String(dt.getDate()),cell,'ag-date'+(s===today()?' ag-today':''));btn.type='button';btn.setAttribute('aria-label',long(s));btn.onclick=()=>{selected=s;render();};
-const list=eventsOn(s);for(const r of list.slice(0,view==='month'?3:12)){const e=el('button',(r.hora&&s===r.data?r.hora.slice(0,5)+' ':'')+r.titulo,cell,'ag-event');e.type='button';e.style.setProperty('--ag-event-color',color(r));e.title=r.titulo+' • '+periodLabel(r)+(r.automatico?' • Vinculado ao painel de unidades':'');e.setAttribute('aria-label',r.titulo+' • '+periodLabel(r));e.onclick=()=>open(r);}
-if(list.length>(view==='month'?3:12)){const more=el('button','+'+(list.length-(view==='month'?3:12))+' compromisso(s)',cell,'ag-more');more.type='button';more.onclick=()=>{selected=s;view='day';render();};}
+cell.dataset.date=s;const btn=el('button',String(dt.getDate()),cell,'ag-date'+(s===today()?' ag-today':''));btn.type='button';btn.setAttribute('aria-label',long(s));btn.onclick=()=>{selected=s;render();};
+const list=eventsOn(s),visible=dayVisible(list,view==='month'?3:12);
+for(const r of visible){const linked=unitCategory(r);const e=el('button',linked?null:(r.hora&&s===r.data?r.hora.slice(0,5)+' ':'')+r.titulo,cell,'ag-event'+(linked?' ag-unit-event':''));e.type='button';e.dataset.eventId=r.id;e.style.setProperty('--ag-event-color',color(r));e.title=r.titulo+' • '+periodLabel(r)+(linked?' • Vinculado ao painel de unidades':'');e.setAttribute('aria-label',r.titulo+' • '+periodLabel(r));if(linked){el('strong',r.categoria,e);el('span',r.titulo.replace(r.categoria+' — ',''),e);}e.onclick=()=>open(r);}
+if(list.length>visible.length){const more=el('button','+'+(list.length-visible.length)+' compromisso(s)',cell,'ag-more');more.type='button';more.onclick=()=>{selected=s;view='day';render();};}
 }
 }else{
 const list=el('div',null,cal,'ag-list');const items=view==='day'?eventsOn(selected):matches.filter(r=>overlaps(r,yearStart,yearEnd));let prev='';
-for(const r of items){const groupDate=r.data<yearStart?yearStart:r.data;if(view==='year'&&groupDate!==prev){el('h4',long(groupDate),list);prev=groupDate;}makeItem(r,list,view==='year');}if(!items.length)empty(list,'Nenhum compromisso neste período.');
+for(const r of items){const groupDate=r.data<yearStart?yearStart:r.data;if(view==='year'&&groupDate!==prev){const heading=el('h4',null,list);const go=el('button',dateLabel(groupDate)+' · '+long(groupDate)+' →',heading,'ag-date-link');go.type='button';go.onclick=()=>{selected=groupDate;view='month';render();};prev=groupDate;}makeItem(r,list,view==='year');}if(!items.length)empty(list,'Nenhum compromisso neste período.');
 }
 $('agSelectedTitle').textContent=long(selected);const dayList=$('agSelected');dayList.replaceChildren();const sel=eventsOn(selected);sel.forEach(r=>makeItem(r,dayList,false));if(!sel.length)empty(dayList,'Nenhum compromisso neste dia.');
 const upcoming=$('agUpcoming');upcoming.replaceChildren();const next=matches.filter(r=>endOf(r)>=today()&&!['Concluído','Cancelado'].includes(r.status)).slice(0,6);next.forEach(r=>makeItem(r,upcoming));if(!next.length)empty(upcoming,'Nenhum compromisso futuro.');
@@ -130,8 +136,9 @@ if(!remove)selected=payload.data;dialog.close();await refresh();
 }
 if(form.elements.data_fim){const validatePeriod=()=>{const f=form.elements.data_fim;f.min=form.elements.data.value;f.setCustomValidity(f.value&&f.value<form.elements.data.value?'A data fim deve ser igual ou posterior à data início.':'');};form.elements.data.addEventListener('input',validatePeriod);form.elements.data_fim.addEventListener('input',validatePeriod);}
 form.addEventListener('submit',e=>{e.preventDefault();void save();});dialog.addEventListener('cancel',e=>{if(saving)e.preventDefault();});
-root.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!root.contains(b))return;if(b.dataset.view){view=b.dataset.view;render();return;}switch(b.dataset.ag){case 'back':loadModule('controladoria');break;case 'new':open(null);break;case 'cancel':if(!saving)dialog.close();break;case 'delete':void save(true);break;case 'refresh':void refresh();break;case 'export':exportCsv();break;case 'print':window.print();break;case 'today':selected=today();render();break;case 'prev':case 'next':{const n=b.dataset.ag==='next'?1:-1,d=date(selected);selected=iso(view==='year'?new Date(d.getFullYear()+n,d.getMonth(),1,12):view==='month'?new Date(d.getFullYear(),d.getMonth()+n,1,12):shift(d,n*(view==='week'?7:1)));render();break;}}});
+root.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!root.contains(b))return;if(b.dataset.view){view=b.dataset.view;render();return;}switch(b.dataset.ag){case 'back':loadModule('controladoria');break;case 'new':open(null);break;case 'cancel':if(!saving)dialog.close();break;case 'delete':void save(true);break;case 'refresh':void refresh();break;case 'export':exportCsv();break;case 'print':window.print();break;case 'clear-filters':clearFilters();render();break;case 'today':selected=today();render();break;case 'prev':case 'next':{const n=b.dataset.ag==='next'?1:-1,d=date(selected);selected=iso(view==='year'?new Date(d.getFullYear()+n,d.getMonth(),1,12):view==='month'?new Date(d.getFullYear(),d.getMonth()+n,1,12):shift(d,n*(view==='week'?7:1)));render();break;}}});
 ['agSearch','agCategory','agStatus','agPriority','agUnit','agOwner'].forEach(id=>$(id).addEventListener(id==='agSearch'?'input':'change',render));
+const jumpInput=$('agJumpDate');if(jumpInput)jumpInput.addEventListener('change',()=>{if(/^\d{4}-\d{2}-\d{2}$/.test(jumpInput.value)){selected=jumpInput.value;view='month';render();}});
 render();void refresh();
 // Atualiza ao abrir a agenda e a cada minuto enquanto ela estiver visível.
 const timer=setInterval(()=>{if(!active()){clearInterval(timer);return;}if(!dialog.open&&!saving&&!document.hidden)void refresh();},60000);

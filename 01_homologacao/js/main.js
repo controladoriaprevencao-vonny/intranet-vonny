@@ -108,7 +108,7 @@ function vnMensagemEmail(status) {
 window.reenviarEmailUsuarioVonny = async function(idUsuario) {
     if (!window.usuarioTemVisaoVonny('administrativo')) return;
     var alvo = window.obterUsuariosVonny().find(function(u){return u.id === idUsuario;});
-    if (!alvo || alvo.status !== 'ATIVO') { alert('Selecione um usuário ativo.'); return; }
+    if (!vnPodeGerirPerfil(alvo) || alvo.status !== 'ATIVO') { alert('Selecione um usuário ativo e autorizado.'); return; }
     if (vnEmailsEmEnvio.has(idUsuario)) return;
     if (!confirm('Reenviar o e-mail de acesso para '+alvo.email+'? Um novo link individual será gerado.')) return;
     vnEmailsEmEnvio.add(idUsuario);
@@ -134,7 +134,10 @@ var vnTrocaObrigatoria = false;
 var vnGeracaoSessao = 0;
 var vnSessaoEmRestauracao = false;
 var vnCamposPerfil = 'id,nome,email,usuario,cargo,departamento,status,visoes';
-window.obterUsuariosVonny = function() { return vnUsuarios.slice(); };
+const VN_MASTER_PERFIL_ID='8e039fbd-d9ab-437a-8dca-41468afc8d40';
+function vnPodeVerPerfil(u){return !!vnConta&&!!u&&(u.id!==VN_MASTER_PERFIL_ID||vnConta.id===VN_MASTER_PERFIL_ID);}
+function vnPodeGerirPerfil(u){return vnPodeVerPerfil(u)&&u.id!==VN_MASTER_PERFIL_ID&&u.id!==vnConta.id&&(vnConta.id===VN_MASTER_PERFIL_ID||!Array.isArray(u.visoes)||!u.visoes.includes('administrativo'));}
+window.obterUsuariosVonny = function() { return vnUsuarios.filter(vnPodeVerPerfil); };
 window.obterSessaoAtualVonny = function() {
     return vnConta ? { autenticado: true, usuario: vnConta.usuario, nome: vnConta.nome } : null;
 };
@@ -158,7 +161,7 @@ async function vnCarregarUsuarios() {
     if (!window.usuarioTemVisaoVonny('administrativo')) { vnUsuarios = []; return; }
     var { data, error } = await obterClienteSupabase().from('intranet_perfis').select(vnCamposPerfil).order('nome');
     if (error) throw error;
-    vnUsuarios = data || [];
+    vnUsuarios = (data || []).filter(vnPodeVerPerfil);
 }
 async function vnRestaurarSessao(abrirModulo) {
     var geracao = ++vnGeracaoSessao;
@@ -451,7 +454,7 @@ window.resetarSenhaUsuarioVonny = async function(idUsuario) {
     if (!window.usuarioTemVisaoVonny('administrativo')) return;
     if (vnConta && idUsuario === vnConta.id) { alert('Peça a outro administrador para redefinir sua própria senha.'); return; }
     var alvo = window.obterUsuariosVonny().find(function(u){return u.id === idUsuario;});
-    if (!alvo || alvo.status !== 'ATIVO') { alert('Selecione um usuário ativo.'); return; }
+    if (!vnPodeGerirPerfil(alvo) || alvo.status !== 'ATIVO') { alert('Selecione um usuário ativo e autorizado.'); return; }
     if (vnEmailsEmEnvio.has(idUsuario)) return;
     if (!confirm('Resetar a senha de '+alvo.nome+'? A senha atual deixará de funcionar em novos logins. Será enviado um link de redefinição para '+alvo.email+'.')) return;
     vnEmailsEmEnvio.add(idUsuario);
@@ -564,7 +567,7 @@ window.limparFormularioUsuarioVonny = function() {
 
 window.editarUsuarioVonny = function(idUsuario) {
     var alvo = vnUsuarios.find(function(u) { return u.id === idUsuario; });
-    if (!alvo || !window.usuarioTemVisaoVonny('administrativo') || vnCadastroOcupado()) return;
+    if (!vnPodeGerirPerfil(alvo) || !window.usuarioTemVisaoVonny('administrativo') || vnCadastroOcupado()) return;
     var campos = {vnUserIdEdicao:alvo.id,vnUserNome:alvo.nome,vnUserEmail:alvo.email,vnUserCargo:alvo.cargo,vnUserDepartamento:alvo.departamento,vnUserLogin:alvo.usuario,vnUserStatus:alvo.status};
     Object.keys(campos).forEach(function(id){var el=document.getElementById(id); if(el) el.value=campos[id] || '';});
     document.querySelectorAll('.vn-chk-visao').forEach(function(chk){chk.checked=vnExpandirVisoes(alvo.visoes).has(chk.value);});
@@ -577,6 +580,8 @@ window.editarUsuarioVonny = function(idUsuario) {
 
 var vnCadastroEmAndamento = false;
 async function vnChamarGestaoUsuarios(payload) {
+    if(['excluir_usuario','reenviar_email','resetar_senha'].includes(payload?.acao)&&!vnPodeGerirPerfil(window.obterUsuariosVonny().find(u=>u.id===payload.id)))throw Error('Perfil protegido pela hierarquia administrativa.');
+    if(payload?.acao==='criar_usuario'&&Array.isArray(payload.visoes)&&payload.visoes.includes('administrativo')&&vnConta?.id!==VN_MASTER_PERFIL_ID)throw Error('Apenas o Master pode conceder acesso administrativo.');
     var db = obterClienteSupabase();
     var result = await db.functions.invoke('vonny-homologacao-usuarios', {body:payload});
     if (result.error) {
@@ -643,7 +648,7 @@ async function vnAlterarStatusUsuario(id, novoStatus) {
     if (!window.usuarioTemVisaoVonny('administrativo') || !vnConta || id === vnConta.id || id === '8e039fbd-d9ab-437a-8dca-41468afc8d40' || vnStatusUsuariosEmAndamento.has(id)) return;
     if (novoStatus !== 'ATIVO' && novoStatus !== 'INATIVO') return;
     var alvo = window.obterUsuariosVonny().find(function(u){return u.id === id;});
-    if (!alvo || alvo.status === novoStatus) return;
+    if (!vnPodeGerirPerfil(alvo) || alvo.status === novoStatus) return;
     var reativar = novoStatus === 'ATIVO';
     var mensagem = reativar ? 'Reativar o acesso de '+alvo.nome+'? A senha e as permissões existentes serão mantidas.' : 'Desativar o acesso de '+alvo.nome+'? A conta continuará cadastrada no Supabase.';
     if (!confirm(mensagem)) return;
@@ -664,7 +669,7 @@ var vnUsuariosArquivados = [];
 window.excluirUsuarioVonny = async function(id) {
     if (!window.usuarioTemVisaoVonny('administrativo') || !vnConta || id === vnConta.id || id === '8e039fbd-d9ab-437a-8dca-41468afc8d40' || vnExclusoesEmAndamento.has(id)) return;
     var alvo = window.obterUsuariosVonny().find(function(u){return u.id===id;});
-    if (!alvo || !confirm('Excluir definitivamente o acesso de '+alvo.nome+'? O cadastro será preservado no histórico e o e-mail poderá ser reutilizado.')) return;
+    if (!vnPodeGerirPerfil(alvo) || !confirm('Excluir definitivamente o acesso de '+alvo.nome+'? O cadastro será preservado no histórico e o e-mail poderá ser reutilizado.')) return;
     vnExclusoesEmAndamento.add(id);
     try {
         var resposta = await vnChamarGestaoUsuarios({acao:'excluir_usuario',id:id});
@@ -681,7 +686,7 @@ window.renderizarUsuariosArquivadosVonny = async function() {
         var r=await obterClienteSupabase().from('intranet_usuarios_excluidos').select('id,nome,email,usuario,cargo,departamento,visoes,excluido_em,solicitado_em').order('solicitado_em',{ascending:false}).limit(500);
         if (r.error) throw r.error;
         if(!corpo.isConnected || !window.usuarioTemVisaoVonny('administrativo')) return;
-        vnUsuariosArquivados=r.data||[];
+        vnUsuariosArquivados=(r.data||[]).filter(vnPodeVerPerfil);
         var atuais=window.obterUsuariosVonny();
         corpo.innerHTML=vnUsuariosArquivados.map(function(u){
             var existe=atuais.some(function(a){return a.email.toLowerCase()===u.email.toLowerCase() || a.usuario.toLowerCase()===u.usuario.toLowerCase();});
@@ -725,14 +730,14 @@ window.abrirVisoesUsuarioVonny=async function(id){
         if(res.error)throw res.error;
         if(!tabela?.isConnected||vnConta?.id!==actor||!window.usuarioTemVisaoVonny('administrativo')||document.getElementById('vnDialogVisoesUsuario'))return;
         const alvo=res.data, original=Array.isArray(alvo.visoes)?alvo.visoes.slice():[], exp=vnExpandirVisoes(original);
-        const protegido=id===actor||id==='8e039fbd-d9ab-437a-8dca-41468afc8d40';
+        const protegido=!vnPodeGerirPerfil(alvo);
         const dlg=document.createElement('dialog');
         dlg.id='vnDialogVisoesUsuario';dlg.style.cssText='margin:auto;width:min(94vw,760px);max-height:85vh;overflow:auto;padding:22px;border:1px solid var(--border-color);border-radius:14px;background:var(--bg-card);color:var(--text-dark);';
         function el(tag,text,parent,css){const e=document.createElement(tag);if(text!==null)e.textContent=text;if(css)e.style.cssText=css;parent.appendChild(e);return e;}
         function button(text,parent,fn){const b=el('button',text,parent);b.type='button';b.className='vn-brand-btn';b.onclick=fn;return b;}
         el('h2','Visões permitidas',dlg,'color:var(--primary);margin:0 0 6px;');
         el('p',alvo.nome+' · '+alvo.usuario,dlg,'font-weight:700;margin-bottom:8px;');
-        el('p',protegido?'Consulta somente leitura: seu próprio perfil e o Administrador Master estão protegidos nesta janela.':'Marque ou desmarque as funcionalidades desejadas. As alterações só serão aplicadas ao salvar.',dlg,'font-size:13px;margin-bottom:12px;');
+        el('p',protegido?'Consulta somente leitura: este perfil está protegido pela hierarquia administrativa.':'Marque ou desmarque as funcionalidades desejadas. As alterações só serão aplicadas ao salvar.',dlg,'font-size:13px;margin-bottom:12px;');
         const resumo=el('p','',dlg,'font-size:13px;font-weight:700;color:var(--primary);margin-bottom:10px;');
         const ferramentas=el('div',null,dlg,'display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;');
         const grid=el('div',null,dlg,'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px;');
@@ -825,7 +830,7 @@ window.renderizarUsuariosVonny = async function() {
             : 'background:rgba(239,68,68,0.16);color:#EF4444;';
         var trocaBadge = '<span style="opacity:0.65;font-size:11px;">Gerenciada pelo Supabase Auth</span>';
 
-        var perfilAcesso=vnNomePerfilAcesso(u);
+        var perfilAcesso=vnNomePerfilAcesso(u), podeGerir=vnPodeGerirPerfil(u);
         var totalVisoes=vnContarVisoes(u.visoes);
         var badgesVisoes='<button type="button" class="vn-brand-btn" style="white-space:nowrap;min-height:30px;padding:6px 10px;font-size:11px;" onclick="window.abrirVisoesUsuarioVonny('+idArg+')" title="Consultar e gerenciar visões"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Visões ('+totalVisoes+')</button>';
 
@@ -840,11 +845,11 @@ window.renderizarUsuariosVonny = async function() {
             '<td style="padding:9px 12px;">' + trocaBadge + '</td>' +
             '<td style="padding:9px 12px;">' + badgesVisoes + '</td>' +
             '<td style="padding:9px 12px;white-space:nowrap;">' +
-                '<button type="button" onclick="window.editarUsuarioVonny(' + idArg + ')" style="padding:4px 9px;background:#3B82F6;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:5px;">Editar</button>' +
+                (podeGerir ? '<button type="button" onclick="window.editarUsuarioVonny(' + idArg + ')" style="padding:4px 9px;background:#3B82F6;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:5px;">Editar</button>' : '<span style="opacity:.7">Perfil protegido</span>') +
 
-                (u.status === 'ATIVO' ? '<button type="button" onclick="window.reenviarEmailUsuarioVonny(' + idArg + ')" title="Reenviar e-mail de acesso" style="padding:4px 9px;background:#E83B84;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:5px;"><i class="fa-solid fa-envelope"></i> Reenviar E-mail</button>' : '') +
-                (u.status === 'ATIVO' && vnConta && u.id !== vnConta.id ? '<button type="button" onclick="window.resetarSenhaUsuarioVonny(' + idArg + ')" title="Resetar senha e enviar link de redefinição" style="padding:4px 9px;background:#B45309;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:5px;"><i class="fa-solid fa-key"></i> Resetar Senha</button>' : '') +
-                (vnConta && u.id !== vnConta.id && u.id !== '8e039fbd-d9ab-437a-8dca-41468afc8d40' ? (st === 'INATIVO' ? '<button type="button" onclick="window.reativarUsuarioVonny(' + idArg + ')" title="Reativar acesso existente" style="padding:4px 9px;background:#15803D;color:#fff;border:0;border-radius:5px;cursor:pointer;font-size:11px;margin-right:5px;"><i class="fa-solid fa-user-check"></i> Reativar</button>' : '<button type="button" onclick="window.desativarUsuarioVonny(' + idArg + ')" style="padding:4px 9px;color:#B45309;cursor:pointer;margin-right:5px;">Desativar</button>') + '<button type="button" onclick="window.excluirUsuarioVonny(' + idArg + ')" style="padding:4px 9px;background:#B91C1C;color:white;border:0;border-radius:5px;cursor:pointer;">Excluir</button>' : '') +
+                (podeGerir && u.status === 'ATIVO' ? '<button type="button" onclick="window.reenviarEmailUsuarioVonny(' + idArg + ')" title="Reenviar e-mail de acesso" style="padding:4px 9px;background:#E83B84;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:5px;"><i class="fa-solid fa-envelope"></i> Reenviar E-mail</button>' : '') +
+                (podeGerir && u.status === 'ATIVO' ? '<button type="button" onclick="window.resetarSenhaUsuarioVonny(' + idArg + ')" title="Resetar senha e enviar link de redefinição" style="padding:4px 9px;background:#B45309;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:5px;"><i class="fa-solid fa-key"></i> Resetar Senha</button>' : '') +
+                (podeGerir ? (st === 'INATIVO' ? '<button type="button" onclick="window.reativarUsuarioVonny(' + idArg + ')" title="Reativar acesso existente" style="padding:4px 9px;background:#15803D;color:#fff;border:0;border-radius:5px;cursor:pointer;font-size:11px;margin-right:5px;"><i class="fa-solid fa-user-check"></i> Reativar</button>' : '<button type="button" onclick="window.desativarUsuarioVonny(' + idArg + ')" style="padding:4px 9px;color:#B45309;cursor:pointer;margin-right:5px;">Desativar</button>') + '<button type="button" onclick="window.excluirUsuarioVonny(' + idArg + ')" style="padding:4px 9px;background:#B91C1C;color:white;border:0;border-radius:5px;cursor:pointer;">Excluir</button>' : '') +
 
             '</td>' +
         '</tr>';

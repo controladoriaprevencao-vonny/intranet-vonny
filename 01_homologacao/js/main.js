@@ -133,7 +133,7 @@ var vnRecuperacao = false;
 var vnTrocaObrigatoria = false;
 var vnGeracaoSessao = 0;
 var vnSessaoEmRestauracao = false;
-var vnCamposPerfil = 'id,nome,email,usuario,cargo,departamento,status,visoes,perfil_acesso,grupo_acesso';
+var vnCamposPerfil = 'id,nome,email,usuario,cargo,departamento,status,visoes,perfil_acesso,grupo_acesso,modelo_visoes_id';
 const VN_MASTER_PERFIL_ID='8e039fbd-d9ab-437a-8dca-41468afc8d40';
 function vnEhMaster(u=vnConta){return !!u&&(u.perfil_acesso==='master'||u.id===VN_MASTER_PERFIL_ID);}
 function vnPodeVerPerfil(u){return !!vnConta&&!!u&&(!vnEhMaster(u)||vnEhMaster());}
@@ -471,7 +471,7 @@ window.resetarSenhaUsuarioVonny = async function(idUsuario) {
     finally { vnEmailsEmEnvio.delete(idUsuario); }
 };
 
-var vnCadastroVisoesAntes=null, vnCadastroPerfilAntes=null;
+var vnCadastroVisoesAntes=null, vnCadastroPerfilAntes=null, vnModeloCadastro=null, vnModelosCadastro=[];
 var vnEdicaoUsuarioEmAndamento=false;
 function vnCadastroOcupado(){return vnCadastroEmAndamento||vnEdicaoUsuarioEmAndamento;}
 function vnChecksCadastro(){return Array.from(document.querySelectorAll('#vnFormUsuario .vn-chk-visao'));}
@@ -496,12 +496,12 @@ function vnAtualizarResumoCadastro(){
 window.abrirVisoesCadastroVonny=function(){
     const modal=document.getElementById('vnModalVisoesCadastro'), pai=document.getElementById('vnModalUsuario');
     if(!window.usuarioTemVisaoVonny('administrativo')||vnCadastroOcupado()||!pai?.open||!modal||modal.open)return;
-    const checks=vnChecksCadastro();vnCadastroVisoesAntes=checks.map(c=>c.checked);vnCadastroPerfilAntes={role:document.getElementById('vnUserPerfilAcesso')?.value,grupo:document.getElementById('vnUserGrupoAcesso')?.value};
+    const checks=vnChecksCadastro();vnCadastroVisoesAntes=checks.map(c=>c.checked);vnCadastroPerfilAntes={role:document.getElementById('vnUserPerfilAcesso')?.value,grupo:document.getElementById('vnUserGrupoAcesso')?.value,modelo:vnModeloCadastro};
     checks.forEach(c=>c.onchange=vnAtualizarResumoCadastro);vnAtualizarResumoCadastro();modal.showModal();
 };
 window.fecharVisoesCadastroVonny=function(aplicar){
     const modal=document.getElementById('vnModalVisoesCadastro');if(!modal?.open)return;
-    if(!aplicar&&vnCadastroVisoesAntes){const r=document.getElementById('vnUserPerfilAcesso'),g=document.getElementById('vnUserGrupoAcesso');if(r&&g&&vnCadastroPerfilAntes){r.value=vnCadastroPerfilAntes.role;g.value=vnCadastroPerfilAntes.grupo;}vnChecksCadastro().forEach((c,i)=>c.checked=vnCadastroVisoesAntes[i]);vnSincronizarCampoPerfil();}
+    if(!aplicar&&vnCadastroVisoesAntes){const r=document.getElementById('vnUserPerfilAcesso'),g=document.getElementById('vnUserGrupoAcesso');if(r&&g&&vnCadastroPerfilAntes){r.value=vnCadastroPerfilAntes.role;g.value=vnCadastroPerfilAntes.grupo;vnModeloCadastro=vnCadastroPerfilAntes.modelo;}vnChecksCadastro().forEach((c,i)=>c.checked=vnCadastroVisoesAntes[i]);vnSincronizarCampoPerfil();}
     vnCadastroVisoesAntes=null;vnCadastroPerfilAntes=null;modal.close();vnAtualizarResumoCadastro();
 };
 function vnAbrirCadastroUsuario(titulo){
@@ -605,7 +605,7 @@ window.salvarUsuarioVonny = async function(event) {
     event?.preventDefault();
     if(!window.usuarioTemVisaoVonny('administrativo')||vnCadastroOcupado()||!document.getElementById('vnModalUsuario')?.open||document.getElementById('vnModalVisoesCadastro')?.open)return;
     const valor=id=>(document.getElementById(id)?.value||'').trim(),id=valor('vnUserIdEdicao');
-    const perfil={nome:valor('vnUserNome'),email:valor('vnUserEmail').toLowerCase(),usuario:valor('vnUserLogin').toLowerCase(),cargo:valor('vnUserCargo'),departamento:valor('vnUserDepartamento'),status:valor('vnUserStatus'),role:valor('vnUserPerfilAcesso')||'usuario',grupo:valor('vnUserGrupoAcesso')||null,visoes:vnChecksCadastro().filter(c=>c.checked).map(c=>c.value)};
+    const perfil={modelo:vnModeloCadastro,nome:valor('vnUserNome'),email:valor('vnUserEmail').toLowerCase(),usuario:valor('vnUserLogin').toLowerCase(),cargo:valor('vnUserCargo'),departamento:valor('vnUserDepartamento'),status:valor('vnUserStatus'),role:valor('vnUserPerfilAcesso')||'usuario',grupo:valor('vnUserGrupoAcesso')||null,visoes:vnChecksCadastro().filter(c=>c.checked).map(c=>c.value)};
     if(!vnPerfilFormReady){alert('Aguarde a consulta dos grupos de acesso.');return;}
     if(!perfil.nome||!perfil.usuario||!perfil.email||!perfil.visoes.length){alert('Confira nome, usuário, e-mail e visões.');return;}
     if(perfil.role==='master'&&!vnEhMaster()){alert('Somente o Master pode conceder o perfil Master.');return;}
@@ -624,7 +624,7 @@ window.salvarUsuarioVonny = async function(event) {
         target=r.data.id;
       }
       if(emailMudou){await vnAlterarEmailPerfil(target,perfil.email);emailAlterado=true;}
-      const r=await obterClienteSupabase().rpc('vn_perfil_configurar',{p_id:target,p_nome:perfil.nome,p_usuario:perfil.usuario,p_cargo:perfil.cargo,p_departamento:perfil.departamento,p_status:perfil.status,p_role:perfil.role,p_grupo:perfil.grupo,p_visoes:perfil.visoes});
+      const r=await obterClienteSupabase().rpc('vn_perfil_configurar_modelo',{p_modelo:perfil.modelo,p_id:target,p_nome:perfil.nome,p_usuario:perfil.usuario,p_cargo:perfil.cargo,p_departamento:perfil.departamento,p_status:perfil.status,p_role:perfil.role,p_grupo:perfil.grupo,p_visoes:perfil.visoes});
       if(r.error||r.data!==true)throw r.error||Error('Permissão não confirmada.');
       if(target===vnConta?.id){await vnRestaurarSessao(false);}
       vnFecharCadastroSalvo();await window.renderizarUsuariosVonny();
@@ -716,7 +716,7 @@ window.abrirVisoesUsuarioVonny=async function(id){
     const tabela=document.getElementById('vnUsuariosCorpo');
     const actor=vnConta.id;
     try{
-        const res=await obterClienteSupabase().from('intranet_perfis').select('id,nome,usuario,visoes,perfil_acesso,grupo_acesso').eq('id',id).single();
+        const res=await obterClienteSupabase().from('intranet_perfis').select('id,nome,usuario,visoes,perfil_acesso,grupo_acesso,modelo_visoes_id').eq('id',id).single();
         if(res.error)throw res.error;
         if(!tabela?.isConnected||vnConta?.id!==actor||!window.usuarioTemVisaoVonny('administrativo')||document.getElementById('vnDialogVisoesUsuario'))return;
         const alvo=res.data, original=Array.isArray(alvo.visoes)?alvo.visoes.slice():[], exp=vnExpandirVisoes(original);
@@ -734,11 +734,11 @@ window.abrirVisoesUsuarioVonny=async function(id){
         const grid=el('div',null,dlg,'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px;');
         const checks=[],groups=[];
         const labels=VN_VISOES_LABELS;
-        let saving=false,save;
+        let saving=false,save,modelo=alvo.modelo_visoes_id||null,modelos=[];
         const atual=()=>new Set(checks.filter(c=>c.checked).map(c=>c.value));
         const initial=new Set(vnCatalogoVisoes().flatMap(g=>g.keys).filter(k=>exp.has(k)));
-        function mudou(){const v=atual();return v.size!==initial.size||[...v].some(k=>!initial.has(k));}
-        function refresh(){resumo.textContent=atual().size+' de '+checks.length+' visões liberadas';for(const g of groups){const n=g.items.filter(c=>c.checked).length;g.check.checked=n===g.items.length;g.check.indeterminate=n>0&&n<g.items.length;}if(save)save.disabled=protegido||saving||!mudou()||!atual().size;}
+        function mudou(){const v=atual();return modelo!==(alvo.modelo_visoes_id||null)||v.size!==initial.size||[...v].some(k=>!initial.has(k));}
+        function refresh(){resumo.textContent=atual().size+' de '+checks.length+' visões liberadas'+(modelo?' · Modelo: '+(modelos.find(m=>m.id===modelo)?.nome||'vinculado')+' (atualização automática)':' · Visões individuais');checks.forEach(c=>c.disabled=protegido||saving||!!modelo);for(const g of groups){const n=g.items.filter(c=>c.checked).length;g.check.checked=n===g.items.length;g.check.indeterminate=n>0&&n<g.items.length;g.check.disabled=protegido||saving||!!modelo;}if(save)save.disabled=protegido||saving||!mudou()||!atual().size;}
         for(const g of vnCatalogoVisoes().filter(g=>protegido||g.nome!=='Administrativo')){
             const field=el('fieldset',null,grid,'min-width:0;padding:12px;border:1px solid var(--border-color);border-radius:10px;');
             el('legend',g.nome,field,'font-weight:700;color:var(--primary);padding:0 6px;');
@@ -749,23 +749,23 @@ window.abrirVisoesUsuarioVonny=async function(id){
                 const c=el('input',null,l);c.type='checkbox';c.value=k;c.checked=initial.has(k);c.disabled=protegido;c.onchange=refresh;el('span',labels[k]||k,l);checks.push(c);items.push(c);}
             all.onchange=()=>{items.forEach(c=>c.checked=all.checked);refresh();};
         }
-        const liberar=button('Liberar todas',ferramentas,()=>{checks.forEach(c=>c.checked=true);refresh();});
-        const desmarcar=button('Desmarcar todas',ferramentas,()=>{checks.forEach(c=>c.checked=false);refresh();});
+        const liberar=button('Liberar todas',ferramentas,()=>{if(modelo)return;checks.forEach(c=>c.checked=true);refresh();});
+        const desmarcar=button('Desmarcar todas',ferramentas,()=>{if(modelo)return;checks.forEach(c=>c.checked=false);refresh();});
         liberar.disabled=desmarcar.disabled=protegido;
-        if(!protegido){try{const modelos=await vnLerModelosVisoes();modelos.forEach(m=>button(m.nome,ferramentas,()=>{checks.forEach(c=>c.checked=m.visoes.includes(c.value));refresh();}));}catch(e){console.warn('Modelos indisponíveis');}}
+        if(!protegido){try{modelos=await vnLerModelosVisoes();button('Personalizar / desvincular',ferramentas,()=>{modelo=null;refresh();});modelos.forEach(m=>button(m.nome,ferramentas,()=>{modelo=m.id;checks.forEach(c=>c.checked=m.visoes.includes(c.value));refresh();}));}catch(e){console.warn('Modelos indisponíveis');}}
         const msg=el('p','',dlg,'font-size:13px;margin-top:12px;');msg.setAttribute('role','status');
         const foot=el('div',null,dlg,'display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:14px;');
         const cancel=button(protegido?'Fechar':'Cancelar',foot,()=>{if(!saving)dlg.close();});
         save=button('Salvar visões',foot,async()=>{
             if(saving||protegido||!mudou()||!atual().size||vnConta?.id!==actor||!window.usuarioTemVisaoVonny('administrativo'))return;
-            const visoes=vnVisoesParaSalvar(original,atual());
+            const visoes=[...atual()];
             if(!confirm('Salvar as novas permissões de '+alvo.nome+'?'))return;
             saving=true;cancel.disabled=true;checks.forEach(c=>c.disabled=true);groups.forEach(g=>g.check.disabled=true);liberar.disabled=desmarcar.disabled=true;refresh();msg.textContent='Salvando no Supabase…';
             let gravado=false;
             try{
                 if(original.some(k=>!/^[-a-z]+$/.test(k)))throw Error('Permissões antigas inválidas. Consulte o administrador.');
-                const r=await obterClienteSupabase().from('intranet_perfis').update({visoes}).eq('id',id).eq('visoes','{'+original.join(',')+'}').select('id,visoes').single();
-                if(r.error||!r.data||JSON.stringify(r.data.visoes)!==JSON.stringify(visoes))throw Error('Alteração não confirmada. O perfil pode ter sido atualizado por outro administrador. Feche e reabra a janela.');
+                const r=await obterClienteSupabase().rpc('vn_perfil_visoes_modelo',{p_id:id,p_modelo:modelo,p_visoes:visoes,p_antes:original,p_modelo_antes:alvo.modelo_visoes_id||null});
+                if(r.error||r.data!==true)throw r.error||Error('Alteração não confirmada. Feche e reabra a janela.');
                 gravado=true;
                 window.registrarHistoricoVonny('EDITAR','Atualizou visões de '+alvo.usuario,'USUARIOS');
                 dlg.close();
@@ -824,7 +824,7 @@ window.renderizarUsuariosVonny = async function() {
 
         var perfilAcesso=vnNomePerfilAcesso(u), podeGerir=vnPodeGerirPerfil(u), podeEditar=vnPodeEditarPerfil(u);
         var totalVisoes=vnContarVisoes(u.visoes);
-        var badgesVisoes='<button type="button" class="vn-brand-btn" style="white-space:nowrap;min-height:30px;padding:6px 10px;font-size:11px;" onclick="window.abrirVisoesUsuarioVonny('+idArg+')" title="Consultar e gerenciar visões"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Visões ('+totalVisoes+')</button>';
+        var badgesVisoes=(u.modelo_visoes_id?'<span style="display:block;font-size:10px;color:var(--primary);margin-bottom:3px;">Modelo vinculado</span>':'')+'<button type="button" class="vn-brand-btn" style="white-space:nowrap;min-height:30px;padding:6px 10px;font-size:11px;" onclick="window.abrirVisoesUsuarioVonny('+idArg+')" title="Consultar e gerenciar visões"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Visões ('+totalVisoes+')</button>';
 
         return '<tr style="border-bottom:1px solid var(--border-color);">' +
             '<td style="padding:9px 12px;font-weight:600;">' + escaparHtmlEmail(u.nome) + '</td>' +
@@ -2924,28 +2924,30 @@ async function vnLerGruposAcesso(){
 function vnElemento(tag,texto,pai){const e=document.createElement(tag);if(texto!=null)e.textContent=texto;if(pai)pai.append(e);return e;}
 function vnOpcao(select,val,label){const o=vnElemento('option',label,select);o.value=val;return o;}
 function vnButton(pai,label,fn){const b=vnElemento('button',label,pai);b.type='button';b.className='vn-brand-btn';b.onclick=fn;return b;}
-function vnPerfilPreset(role,visoes=null){
+function vnPerfilPreset(role,visoes=null,modelo=null){
  const estado=document.getElementById('vnUserPerfilAcesso'),escopo=document.getElementById('vnUserGrupoAcesso');
  if(!estado||!escopo||estado.disabled||(role==='master'&&!vnEhMaster()))return;
- estado.value=role;
+ estado.value=role;vnModeloCadastro=role==='usuario'?modelo:null;
  if(role!=='usuario')escopo.value='';
  if(visoes)vnChecksCadastro().forEach(c=>c.checked=visoes.includes(c.value));
  vnSincronizarCampoPerfil();
 }
 function vnSincronizarCampoPerfil(){
  const role=document.getElementById('vnUserPerfilAcesso'),group=document.getElementById('vnUserGrupoAcesso');if(!role||!group)return;
- const full=role.value!=='usuario';if(full)group.value='';group.disabled=full;
- vnChecksCadastro().forEach(c=>{if(full)c.checked=true;else if(c.value==='administrativo')c.checked=false;c.disabled=full||c.value==='administrativo';});
+ const full=role.value!=='usuario';if(full){group.value='';vnModeloCadastro=null;}group.disabled=full;
+ const modelo=vnModelosCadastro.find(m=>m.id===vnModeloCadastro);
+ vnChecksCadastro().forEach(c=>{if(full)c.checked=true;else if(modelo)c.checked=modelo.visoes.includes(c.value);else if(c.value==='administrativo')c.checked=false;c.disabled=full||!!modelo||c.value==='administrativo';});
+ const info=document.getElementById('vnCadastroModeloInfo');if(info)info.textContent=modelo?'Modelo vinculado: '+modelo.nome+' • atualizações automáticas':'Visões individuais • sem modelo vinculado';
  vnAtualizarResumoCadastro();
 }
 async function vnLerModelosVisoes(){const r=await obterClienteSupabase().rpc('vn_modelos_visoes_estado');if(r.error||!Array.isArray(r.data))throw r.error||Error('Modelos indisponíveis.');return r.data;}
 function vnRenderPresets(presets,modelos){
- presets.replaceChildren();vnElemento('span','MODELOS DE VISÕES · sem vínculo com lojas',presets).className='vn-access-kicker';
+ presets.replaceChildren();vnElemento('span','MODELOS DE VISÕES · sem vínculo com lojas',presets).className='vn-access-kicker';vnElemento('p','',presets).id='vnCadastroModeloInfo';
  const buttons=vnElemento('div',null,presets);buttons.className='vn-access-wrap';
  if(vnEhMaster())vnButton(buttons,'Administrador Master',()=>vnPerfilPreset('master'));
  vnButton(buttons,'Administrador',()=>vnPerfilPreset('administrador'));
- vnButton(buttons,'Usuário personalizado',()=>vnPerfilPreset('usuario',['inicio']));
- modelos.forEach(m=>vnButton(buttons,m.nome,()=>vnPerfilPreset('usuario',m.visoes)));
+ vnButton(buttons,'Usuário personalizado / desvincular',()=>vnPerfilPreset('usuario',null,null));
+ modelos.forEach(m=>vnButton(buttons,m.nome,()=>vnPerfilPreset('usuario',m.visoes,m.id)));
 }
 function vnMontarPerfilCampos(){
  const form=document.querySelector('#vnFormUsuario .vn-user-grid'),catalogo=document.getElementById('vnCadastroCatalogo');
@@ -2962,14 +2964,14 @@ function vnMontarPerfilCampos(){
 }
 async function vnPreencherPerfilCampos(alvo){
  const r=document.getElementById('vnUserPerfilAcesso'),g=document.getElementById('vnUserGrupoAcesso'),presets=document.getElementById('vnPerfilPresets');if(!r||!g)return;
- vnPerfilFormReady=false;const alvoId=alvo?.id||'';r.value=alvo?.perfil_acesso||'usuario';r.disabled=!!alvo&&alvo.id===VN_MASTER_PERFIL_ID;
+ vnPerfilFormReady=false;vnModeloCadastro=alvo?.modelo_visoes_id||null;const alvoId=alvo?.id||'';r.value=alvo?.perfil_acesso||'usuario';r.disabled=!!alvo&&alvo.id===VN_MASTER_PERFIL_ID;
  try{
    const [dados,modelos]=await Promise.all([vnLerGruposAcesso(),vnLerModelosVisoes()]);
    if(!r.isConnected||(document.getElementById('vnUserIdEdicao')?.value||'')!==alvoId)return;
    g.replaceChildren();vnOpcao(g,'','Sem restrição por grupo');
    dados.grupos.forEach(x=>vnOpcao(g,x.id,x.nome+' • '+x.lojas.length+' lojas'));
    g.value=alvo?.grupo_acesso||'';
-   if(presets)vnRenderPresets(presets,modelos);
+   vnModelosCadastro=modelos;if(vnModeloCadastro&&!modelos.some(m=>m.id===vnModeloCadastro))vnModeloCadastro=null;if(presets)vnRenderPresets(presets,modelos);
    vnSincronizarCampoPerfil();vnPerfilFormReady=true;
  }catch(e){g.replaceChildren();vnOpcao(g,'','Grupos indisponíveis');g.disabled=true;console.error('Grupos indisponíveis');}
 }
@@ -3056,11 +3058,11 @@ function vnMontarModelosVisoes(){
 }
 async function vnAbrirModelosVisoes(){
  if(!window.usuarioTemVisaoVonny('administrativo'))return;
- const d=vnAccessDialog('Modelos de Visões','Crie modelos para agilizar cadastros. Aplicar um modelo não altera o grupo de lojas nem os usuários já cadastrados.','☷');
+ const d=vnAccessDialog('Modelos de Visões','Crie modelos reutilizáveis. Alterar as visões de um modelo atualiza automaticamente os usuários vinculados, sem alterar seus grupos de lojas.','☷');
  const body=vnElemento('div','Consultando modelos…',d);
  try{
  let modelos=await vnLerModelosVisoes();if(!d.open)return;body.replaceChildren();
- const stats=vnElemento('div',null,body);stats.className='vn-access-stats';const total=vnAccessCard(stats,'Modelos salvos',modelos.length),selected=vnAccessCard(stats,'Visões selecionadas',0);
+ const stats=vnElemento('div',null,body);stats.className='vn-access-stats';const total=vnAccessCard(stats,'Modelos salvos',modelos.length),selected=vnAccessCard(stats,'Visões selecionadas',0),vinculados=vnAccessCard(stats,'Usuários vinculados',0);
  const tool=vnElemento('div',null,body);tool.className='vn-access-toolbar';const sel=vnAccessField(tool,'Modelo','select');const novo=vnButton(tool,'+ Novo modelo',()=>{sel.value='';preencher();nome.focus();});novo.classList.add('vn-admin-primary');
  const nome=vnAccessField(body,'Nome do modelo','input');nome.placeholder='Ex.: Operações, Prevenção, Regional';nome.maxLength=100;
  const panel=vnElemento('div',null,body);panel.className='vn-access-model-grid';const checks=[];
@@ -3068,11 +3070,11 @@ async function vnAbrirModelosVisoes(){
  const f=vnElemento('fieldset',null,panel);vnElemento('legend',g.nome,f);for(const k of g.keys){const label=vnElemento('label',null,f);const c=vnElemento('input',null,label);c.type='checkbox';c.value=k;checks.push(c);vnElemento('span',VN_VISOES_LABELS[k],label);c.onchange=contar;}
  }
  function contar(){selected.textContent=checks.filter(c=>c.checked).length;}
- function render(){sel.replaceChildren();vnOpcao(sel,'','Novo modelo');modelos.forEach(m=>vnOpcao(sel,m.id,m.nome+' · '+m.visoes.length+' visões'));total.textContent=modelos.length;}
- function preencher(){const m=modelos.find(x=>x.id===sel.value);nome.value=m?.nome||'';checks.forEach(c=>c.checked=m?m.visoes.includes(c.value):c.value==='inicio');contar();del.disabled=!sel.value;}
+ function render(){sel.replaceChildren();vnOpcao(sel,'','Novo modelo');modelos.forEach(m=>vnOpcao(sel,m.id,m.nome+' · '+m.visoes.length+' visões · '+(m.usuarios_vinculados||0)+' usuário(s)'));total.textContent=modelos.length;}
+ function preencher(){const m=modelos.find(x=>x.id===sel.value);nome.value=m?.nome||'';vinculados.textContent=m?.usuarios_vinculados||0;checks.forEach(c=>c.checked=m?m.visoes.includes(c.value):c.value==='inicio');contar();del.disabled=!sel.value;}
  sel.onchange=preencher;
  const foot=vnElemento('footer',null,body);foot.className='vn-access-foot';const status=vnElemento('p','',foot);status.setAttribute('role','status');
- const del=vnButton(foot,'Excluir modelo',async()=>{const m=modelos.find(x=>x.id===sel.value);if(!m||!confirm('Excluir o modelo '+m.nome+'? As visões já concedidas aos usuários não serão alteradas.'))return;del.disabled=save.disabled=novo.disabled=sel.disabled=true;try{const res=await obterClienteSupabase().rpc('vn_modelos_visoes_excluir',{p_id:m.id});if(res.error||res.data!==true)throw res.error||Error('Exclusão não confirmada.');modelos=await vnLerModelosVisoes();render();sel.value='';preencher();status.textContent='Modelo excluído. Os acessos existentes foram preservados.';}catch(e){status.textContent=e.message||'Não foi possível excluir.';}finally{save.disabled=novo.disabled=sel.disabled=false;del.disabled=!sel.value;}});del.classList.add('vn-access-danger');
- const save=vnButton(foot,'Salvar modelo',async()=>{const visoes=checks.filter(c=>c.checked).map(c=>c.value);if(!nome.value.trim()||!visoes.length){status.textContent='Informe um nome e selecione pelo menos uma visão.';return;}save.disabled=del.disabled=novo.disabled=sel.disabled=true;try{const res=await obterClienteSupabase().rpc('vn_modelos_visoes_salvar',{p_id:sel.value||null,p_nome:nome.value.trim(),p_visoes:visoes});if(res.error)throw res.error;modelos=await vnLerModelosVisoes();render();sel.value=res.data;preencher();status.textContent='Modelo salvo. Disponível no próximo cadastro ou edição.';window.registrarHistoricoVonny('EDITAR','Salvou modelo de visões de acesso.','ADMINISTRATIVO');}catch(e){status.textContent=e.message||'Não foi possível salvar.';}finally{save.disabled=novo.disabled=sel.disabled=false;del.disabled=!sel.value;}});save.classList.add('vn-admin-primary');render();preencher();
+ const del=vnButton(foot,'Excluir modelo',async()=>{const m=modelos.find(x=>x.id===sel.value);if(!m||!confirm('Excluir o modelo '+m.nome+'? Os usuários serão desvinculados e manterão as visões atuais.'))return;del.disabled=save.disabled=novo.disabled=sel.disabled=true;try{const res=await obterClienteSupabase().rpc('vn_modelos_visoes_excluir',{p_id:m.id});if(res.error||res.data!==true)throw res.error||Error('Exclusão não confirmada.');modelos=await vnLerModelosVisoes();render();sel.value='';preencher();status.textContent='Modelo excluído. Os acessos existentes foram preservados.';}catch(e){status.textContent=e.message||'Não foi possível excluir.';}finally{save.disabled=novo.disabled=sel.disabled=false;del.disabled=!sel.value;}});del.classList.add('vn-access-danger');
+ const save=vnButton(foot,'Salvar modelo',async()=>{const visoes=checks.filter(c=>c.checked).map(c=>c.value);if(!nome.value.trim()||!visoes.length){status.textContent='Informe um nome e selecione pelo menos uma visão.';return;}const m=modelos.find(x=>x.id===sel.value);if(m&&!confirm('Salvar alterações? As visões serão atualizadas automaticamente para todos os '+(m.usuarios_vinculados||0)+' usuário(s) vinculados.'))return;save.disabled=del.disabled=novo.disabled=sel.disabled=true;try{const res=await obterClienteSupabase().rpc('vn_modelos_visoes_salvar',{p_id:sel.value||null,p_nome:nome.value.trim(),p_visoes:visoes});if(res.error)throw res.error;modelos=await vnLerModelosVisoes();render();sel.value=res.data;preencher();status.textContent='Modelo salvo. Visões dos usuários vinculados atualizadas automaticamente.';window.registrarHistoricoVonny('EDITAR','Salvou modelo de visões de acesso.','ADMINISTRATIVO');}catch(e){status.textContent=e.message||'Não foi possível salvar.';}finally{save.disabled=novo.disabled=sel.disabled=false;del.disabled=!sel.value;}});save.classList.add('vn-admin-primary');render();preencher();
  }catch(e){body.textContent='Não foi possível consultar os modelos: '+(e.message||'erro');}
 }

@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 const TABLE='vn_agenda_homologacao';
-const colors={'Feriado':'#d34444','Ponto Facultativo':'#d18a15','Inauguração':'#168c70','Reinauguração':'#326ccc','Encerramento':'#a74949','Aniversário':'#a855c5','Nota / Lembrete':'#64748b','Auditoria':'#3979c5','Inventário':'#8054bb','Visita técnica':'#168c96','Reunião':'#b51f6a','Evento':'#cb6c3a','Treinamento':'#4477a4','Férias':'#0e869e','Prazo':'#c67c1d','Outros':'#64748b'};
+const colors={'Feriado':'#d34444','Ponto Facultativo':'#d18a15','Data comemorativa':'#5975b5','Inauguração':'#168c70','Reinauguração':'#326ccc','Encerramento':'#a74949','Aniversário':'#a855c5','Nota / Lembrete':'#64748b','Auditoria':'#3979c5','Inventário':'#8054bb','Visita técnica':'#168c96','Reunião':'#b51f6a','Evento':'#cb6c3a','Treinamento':'#4477a4','Férias':'#0e869e','Prazo':'#c67c1d','Outros':'#64748b'};
 const statuses=['Registrado','Agendado','Em andamento','Concluído','Cancelado'];
 const priorities=['Normal','Alta','Urgente'];
 const dayNames=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
@@ -14,7 +14,8 @@ const long=s=>date(s).toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',m
 const short=s=>date(s).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
 const endOf=r=>r.data_fim||r.data;
 const unitCategory=r=>r.automatico===true&&['Inauguração','Reinauguração','Encerramento'].includes(r.categoria);
-const dayVisible=(list,limit)=>{const units=list.filter(unitCategory);return [...units,...list.filter(r=>!unitCategory(r)).slice(0,Math.max(0,limit-units.length))];};
+const importantDayEvent=r=>unitCategory(r)||['Feriado','Ponto Facultativo'].includes(r.categoria);
+const dayVisible=(list,limit)=>{const important=list.filter(importantDayEvent);return [...important,...list.filter(r=>!importantDayEvent(r)).slice(0,Math.max(0,limit-important.length))];};
 const overlaps=(r,start,end)=>r.data<=end&&endOf(r)>=start;
 const dateLabel=s=>date(s).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'});
 const periodLabel=r=>endOf(r)===r.data?dateLabel(r.data):dateLabel(r.data)+' a '+dateLabel(endOf(r));
@@ -53,8 +54,8 @@ function render(){
 if(!active())return;
 const d=date(selected),y=d.getFullYear(),month=selected.slice(0,7),matches=filtered(),yearStart=String(y)+'-01-01',yearEnd=String(y)+'-12-31',monthStart=month+'-01',monthEnd=iso(new Date(y,d.getMonth()+1,0,12)),yearRows=rows.filter(r=>overlaps(r,yearStart,yearEnd));
 const kpis=$('agKpis');kpis.replaceChildren();
-const cards=[['Compromissos no ano',yearRows.length,'fa-calendar-days'],['Neste mês',yearRows.filter(r=>overlaps(r,monthStart,monthEnd)).length,'fa-calendar'],['Feriados e pontos',yearRows.filter(r=>['Feriado','Ponto Facultativo'].includes(r.categoria)).length,'fa-flag'],['Inaugurações',yearRows.filter(r=>r.categoria==='Inauguração').length,'fa-store'],['Reinaugurações',yearRows.filter(r=>r.categoria==='Reinauguração').length,'fa-arrows-rotate'],['Encerramentos',yearRows.filter(r=>r.categoria==='Encerramento').length,'fa-store-slash'],['Aniversários',yearRows.filter(r=>r.categoria==='Aniversário').length,'fa-cake-candles'],['Concluídos',yearRows.filter(r=>r.status==='Concluído').length,'fa-circle-check']];
-const unitKpis={'Inaugurações':'Inauguração','Reinaugurações':'Reinauguração','Encerramentos':'Encerramento'};
+const cards=[['Compromissos no ano',yearRows.length,'fa-calendar-days'],['Neste mês',yearRows.filter(r=>overlaps(r,monthStart,monthEnd)).length,'fa-calendar'],['Feriados e pontos',yearRows.filter(r=>['Feriado','Ponto Facultativo'].includes(r.categoria)).length,'fa-flag'],['Inaugurações',yearRows.filter(r=>r.categoria==='Inauguração').length,'fa-store'],['Reinaugurações',yearRows.filter(r=>r.categoria==='Reinauguração').length,'fa-arrows-rotate'],['Encerramentos',yearRows.filter(r=>r.categoria==='Encerramento').length,'fa-store-slash'],['Datas comemorativas',yearRows.filter(r=>r.categoria==='Data comemorativa').length,'fa-star'],['Aniversários',yearRows.filter(r=>r.categoria==='Aniversário').length,'fa-cake-candles'],['Concluídos',yearRows.filter(r=>r.status==='Concluído').length,'fa-circle-check']];
+const unitKpis={'Inaugurações':'Inauguração','Reinaugurações':'Reinauguração','Encerramentos':'Encerramento','Datas comemorativas':'Data comemorativa'};
 for(const [label,num,icon] of cards){const category=unitKpis[label],card=el(category?'button':'div',null,kpis,'ag-kpi'+(category?' ag-kpi-link':''));el('small',label,card);el('strong',loaded?String(num):'—',card);const i=el('i','',card,'fa-solid '+icon);i.setAttribute('aria-hidden','true');if(category){card.type='button';card.title='Ver '+label.toLowerCase()+' de '+y+' na agenda';el('span','Ver datas →',card,'ag-kpi-hint');card.onclick=()=>{clearFilters();$('agCategory').value=category;view='year';render();};}}
 const jump=$('agJumpDate');if(jump)jump.value=selected;
 root.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===view)));
@@ -69,7 +70,7 @@ const count=view==='week'?7:42;
 for(let i=0;i<count;i++){const dt=shift(start,i),s=iso(dt);const cell=el('div',null,grid,'ag-day'+(view==='month'&&dt.getMonth()!==d.getMonth()?' ag-out':'')+(s===selected?' ag-selected':''));
 cell.dataset.date=s;const btn=el('button',String(dt.getDate()),cell,'ag-date'+(s===today()?' ag-today':''));btn.type='button';btn.setAttribute('aria-label',long(s));btn.onclick=()=>{selected=s;render();};
 const list=eventsOn(s),visible=dayVisible(list,view==='month'?3:12);
-for(const r of visible){const linked=unitCategory(r);const e=el('button',linked?null:(r.hora&&s===r.data?r.hora.slice(0,5)+' ':'')+r.titulo,cell,'ag-event'+(linked?' ag-unit-event':''));e.type='button';e.dataset.eventId=r.id;e.style.setProperty('--ag-event-color',color(r));e.title=r.titulo+' • '+periodLabel(r)+(linked?' • Vinculado ao painel de unidades':'');e.setAttribute('aria-label',r.titulo+' • '+periodLabel(r));if(linked){el('strong',r.categoria,e);el('span',r.titulo.replace(r.categoria+' — ',''),e);}e.onclick=()=>open(r);}
+for(const r of visible){const linked=unitCategory(r),holiday=['Feriado','Ponto Facultativo'].includes(r.categoria);const e=el('button',linked?null:(r.hora&&s===r.data?r.hora.slice(0,5)+' ':'')+r.titulo,cell,'ag-event'+(linked||holiday?' ag-unit-event':''));e.type='button';e.dataset.eventId=r.id;e.style.setProperty('--ag-event-color',color(r));e.title=r.titulo+' • '+periodLabel(r)+(linked?' • Vinculado ao painel de unidades':'');e.setAttribute('aria-label',r.titulo+' • '+periodLabel(r));if(linked){el('strong',r.categoria,e);el('span',r.titulo.replace(r.categoria+' — ',''),e);}e.onclick=()=>open(r);}
 if(list.length>visible.length){const more=el('button','+'+(list.length-visible.length)+' compromisso(s)',cell,'ag-more');more.type='button';more.onclick=()=>{selected=s;view='day';render();};}
 }
 }else{

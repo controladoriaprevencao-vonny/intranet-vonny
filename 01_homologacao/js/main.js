@@ -865,7 +865,7 @@ function vnHistPersistir(id){try{localStorage.setItem(vnHistChave(id),JSON.strin
 function vnHistAviso(){
  const el=document.getElementById('vnHistoricoAviso');if(!el)return;
  const n=vnConta?.id?vnHistFila(vnConta.id).length:0;
- el.textContent=(vnHistLocal?'Histórico antigo deste navegador • autoria não verificada no servidor.':'Histórico central • registros novos de usuários autorizados • horário de Brasília.')+(n?' • '+n+' evento(s) pendente(s) de envio.':'')+(vnHistFalha?' • '+vnHistFalha:'');
+ el.textContent=(vnHistLocal?'Histórico antigo deste navegador • autoria não verificada no servidor.':'Histórico central • registros conforme sua autorização • horário de Brasília.')+(n?' • '+n+' evento(s) pendente(s) de envio.':'')+(vnHistFalha?' • '+vnHistFalha:'');
 }
 async function vnHistSincronizar(){
  const id=vnConta?.id;if(!id||window.precisaTrocarSenhaVonny()||vnHistSincronizando.has(id))return;
@@ -894,9 +894,9 @@ function vnTiposHistorico(lista){return [...new Set([...vnTiposHistoricoPadrao,.
 function vnHistoricoSelecao(lista,estado){for(const t of vnTiposHistorico(lista))if(!estado.has(t))estado.set(t,t!=='ACESSO');return estado;}
 function vnHistoricoFiltrar(lista,estado,busca){return lista.filter(item=>estado.get(vnTipoHistorico(item))===true&&(!busca||[item.dataHora,vnTipoHistorico(item),item.loja,item.detalhe].join(' ').toLowerCase().includes(busca)));}
 var vnHistoricoTiposSelecionados=new Map(),vnHistLocal=false,vnHistTiposServidor=[],vnHistCursor=null,vnHistProximo=null,vnHistRequisicao=0,vnHistTimer=null;
-function vnHistListaLocal(){try{return JSON.parse(localStorage.getItem(window._VN_HISTORICO_KEY)||'[]');}catch(e){return [];}}
+function vnHistListaLocal(){if(!vnEhMaster())return [];try{return JSON.parse(localStorage.getItem(window._VN_HISTORICO_KEY)||'[]');}catch(e){return [];}}
 function vnHistListaTipos(){return vnHistLocal?vnHistListaLocal():vnHistTiposServidor.map(tipo=>({tipo}));}
-window.vnAlternarHistoricoLocal=function(){vnHistLocal=!vnHistLocal;vnHistCursor=null;vnHistProximo=null;vnHistoricoTiposSelecionados=new Map();const b=document.getElementById('vnHistFonte');if(b)b.textContent=vnHistLocal?'Voltar ao histórico central':'Consultar histórico antigo local';window.renderizarHistoricoVonny();};
+window.vnAlternarHistoricoLocal=function(){if(!vnEhMaster())return;vnHistLocal=!vnHistLocal;vnHistCursor=null;vnHistProximo=null;vnHistoricoTiposSelecionados=new Map();const b=document.getElementById('vnHistFonte');if(b)b.textContent=vnHistLocal?'Voltar ao histórico central':'Consultar histórico antigo local';window.renderizarHistoricoVonny();};
 window.vnHistBuscar=function(){clearTimeout(vnHistTimer);vnHistCursor=null;vnHistTimer=setTimeout(()=>window.renderizarHistoricoVonny(),250);};
 window.vnHistPagina=function(){if(vnHistProximo===null)return;vnHistCursor=vnHistProximo;window.renderizarHistoricoVonny();};
 function vnAtualizarBotaoTiposHist(lista){
@@ -924,6 +924,7 @@ window.vnAbrirTiposHistorico=function(){
 window.renderizarHistoricoVonny = async function() {
     const corpo=document.getElementById('vnHistoricoCorpo');
     if(!corpo||!window.usuarioTemVisaoVonny('historico'))return;
+    if(!vnEhMaster())vnHistLocal=false;
     const token=++vnHistRequisicao,local=vnHistLocal,actor=vnConta?.id;
     const busca=((document.getElementById('vnBuscaHist')||{value:''}).value||'').toLowerCase().trim().slice(0,200);
     const next=document.getElementById('vnHistMais'),first=document.getElementById('vnHistRecentes');
@@ -1404,7 +1405,7 @@ function loadModule(moduleName, event) {
                 <input type="text" id="vnBuscaHist" maxlength="200" oninput="window.vnHistBuscar()" placeholder="Buscar loja, ação ou descrição..." style="flex:1;min-width:200px;padding:8px 12px;background:var(--bg-main);border:1px solid var(--border-color);border-radius:6px;color:inherit;font-size:13px;">
                 <button type="button" id="vnFiltroTipoHist" class="vn-brand-btn" onclick="window.vnAbrirTiposHistorico()" aria-haspopup="dialog">Tipos de histórico</button>
                 <button type="button" class="vn-brand-btn" onclick="vnHistCursor=null;window.renderizarHistoricoVonny();void vnHistSincronizar();">Atualizar</button>
-                <button type="button" id="vnHistFonte" class="vn-brand-btn" onclick="window.vnAlternarHistoricoLocal()">Consultar histórico antigo local</button>
+                ${vnEhMaster()?'<button type="button" id="vnHistFonte" class="vn-brand-btn" onclick="window.vnAlternarHistoricoLocal()">Consultar histórico antigo local</button>':''}
             </div>
             <div style="background:var(--bg-card);border:1px solid var(--border-color);border-radius:10px;overflow-y:auto;max-height:65vh;">
                 <table style="width:100%;border-collapse:collapse;text-align:left;font-size:13px;">
@@ -3037,11 +3038,13 @@ async function vnAbrirGruposAcesso(){
  function filtrar(){const q=norm(search.value.trim());checks.forEach(x=>{x.label.hidden=!norm(x.label.textContent).includes(q)||(mode.value==='selecionadas'&&!x.c.checked)||(mode.value==='livres'&&x.c.checked);x.label.classList.toggle('is-selected',x.c.checked);});}
  function updateCount(){nSel.textContent=[...checks.values()].filter(x=>x.c.checked).length;}
  function render(){sel.replaceChildren();vnOpcao(sel,'','Novo grupo');dados.grupos.forEach(g=>vnOpcao(sel,g.id,g.nome+' · '+g.lojas.length+' lojas'));nGrupos.textContent=dados.grupos.length;nLojas.textContent=dados.lojas.length;}
- function preencher(){const g=dados.grupos.find(x=>x.id===sel.value);nome.value=g?.nome||'';tipo.value=g?.tipo||'regional';search.value='';mode.value='todas';checks.forEach((x,k)=>x.c.checked=!!g?.lojas.includes(k));updateCount();filtrar();}
+ function preencher(){const g=dados.grupos.find(x=>x.id===sel.value);nome.value=g?.nome||'';tipo.value=g?.tipo||'regional';search.value='';mode.value='todas';checks.forEach((x,k)=>x.c.checked=!!g?.lojas.includes(k));updateCount();filtrar();del.disabled=!sel.value;}
  sel.onchange=preencher;search.oninput=filtrar;mode.onchange=filtrar;
  const foot=vnElemento('footer',null,conteudo);foot.className='vn-access-foot';const aviso=vnElemento('p','',foot);aviso.setAttribute('role','status');
+ const del=vnButton(foot,'Excluir grupo',async()=>{const g=dados.grupos.find(x=>x.id===sel.value);if(!g||!confirm('Excluir o grupo '+g.nome+'? Vincular lojas não exclui o cadastro oficial. Grupos associados a usuários estão protegidos.'))return;
+ del.disabled=save.disabled=novo.disabled=sel.disabled=true;try{const r=await obterClienteSupabase().rpc('vn_grupos_acesso_excluir',{p_id:g.id});if(r.error||r.data!==true)throw r.error||Error('Exclusão não confirmada.');dados=await vnLerGruposAcesso();render();sel.value='';preencher();aviso.textContent='Grupo excluído. Nenhuma loja foi excluída.';}catch(e){aviso.textContent=e.message||'Não foi possível excluir.';}finally{save.disabled=novo.disabled=sel.disabled=false;del.disabled=!sel.value;}});del.classList.add('vn-access-danger');
  const save=vnButton(foot,'Salvar grupo e lojas',async()=>{if(!nome.value.trim()){aviso.textContent='Informe um nome.';return;}if(!confirm('Salvar composição do grupo? O escopo dos usuários vinculados será atualizado.'))return;
- save.disabled=novo.disabled=sel.disabled=true;try{const r=await obterClienteSupabase().rpc('vn_grupos_acesso_salvar',{p_id:sel.value||null,p_nome:nome.value.trim(),p_tipo:tipo.value,p_lojas:[...checks].filter(([k,x])=>x.c.checked).map(([k])=>k)});if(r.error)throw r.error;dados=await vnLerGruposAcesso();render();sel.value=r.data;preencher();aviso.textContent='Grupo salvo com sucesso.';window.registrarHistoricoVonny('EDITAR','Atualizou composição de grupo de acesso.','ADMINISTRATIVO');}catch(e){aviso.textContent=e.message||'Não foi possível salvar.';}finally{save.disabled=novo.disabled=sel.disabled=false;}});save.classList.add('vn-admin-primary');
+ save.disabled=del.disabled=novo.disabled=sel.disabled=true;try{const r=await obterClienteSupabase().rpc('vn_grupos_acesso_salvar',{p_id:sel.value||null,p_nome:nome.value.trim(),p_tipo:tipo.value,p_lojas:[...checks].filter(([k,x])=>x.c.checked).map(([k])=>k)});if(r.error)throw r.error;dados=await vnLerGruposAcesso();render();sel.value=r.data;preencher();aviso.textContent='Grupo salvo com sucesso.';window.registrarHistoricoVonny('EDITAR','Atualizou composição de grupo de acesso.','ADMINISTRATIVO');}catch(e){aviso.textContent=e.message||'Não foi possível salvar.';}finally{save.disabled=novo.disabled=sel.disabled=false;del.disabled=!sel.value;}});save.classList.add('vn-admin-primary');
  render();if(dados.grupos.length)sel.value=dados.grupos.find(x=>x.tipo==='regional')?.id||dados.grupos[0].id;preencher();
  }catch(e){conteudo.textContent='Não foi possível consultar os grupos: '+(e.message||'erro');}
 }
@@ -3058,7 +3061,7 @@ async function vnAbrirModelosVisoes(){
  try{
  let modelos=await vnLerModelosVisoes();if(!d.open)return;body.replaceChildren();
  const stats=vnElemento('div',null,body);stats.className='vn-access-stats';const total=vnAccessCard(stats,'Modelos salvos',modelos.length),selected=vnAccessCard(stats,'Visões selecionadas',0);
- const tool=vnElemento('div',null,body);tool.className='vn-access-toolbar';const sel=vnAccessField(tool,'Modelo','select');vnButton(tool,'+ Novo modelo',()=>{sel.value='';preencher();nome.focus();}).classList.add('vn-admin-primary');
+ const tool=vnElemento('div',null,body);tool.className='vn-access-toolbar';const sel=vnAccessField(tool,'Modelo','select');const novo=vnButton(tool,'+ Novo modelo',()=>{sel.value='';preencher();nome.focus();});novo.classList.add('vn-admin-primary');
  const nome=vnAccessField(body,'Nome do modelo','input');nome.placeholder='Ex.: Operações, Prevenção, Regional';nome.maxLength=100;
  const panel=vnElemento('div',null,body);panel.className='vn-access-model-grid';const checks=[];
  for(const g of vnCatalogoVisoes().filter(x=>x.nome!=='Administrativo')){
@@ -3066,9 +3069,10 @@ async function vnAbrirModelosVisoes(){
  }
  function contar(){selected.textContent=checks.filter(c=>c.checked).length;}
  function render(){sel.replaceChildren();vnOpcao(sel,'','Novo modelo');modelos.forEach(m=>vnOpcao(sel,m.id,m.nome+' · '+m.visoes.length+' visões'));total.textContent=modelos.length;}
- function preencher(){const m=modelos.find(x=>x.id===sel.value);nome.value=m?.nome||'';checks.forEach(c=>c.checked=m?m.visoes.includes(c.value):c.value==='inicio');contar();}
+ function preencher(){const m=modelos.find(x=>x.id===sel.value);nome.value=m?.nome||'';checks.forEach(c=>c.checked=m?m.visoes.includes(c.value):c.value==='inicio');contar();del.disabled=!sel.value;}
  sel.onchange=preencher;
  const foot=vnElemento('footer',null,body);foot.className='vn-access-foot';const status=vnElemento('p','',foot);status.setAttribute('role','status');
- const save=vnButton(foot,'Salvar modelo',async()=>{const visoes=checks.filter(c=>c.checked).map(c=>c.value);if(!nome.value.trim()||!visoes.length){status.textContent='Informe um nome e selecione pelo menos uma visão.';return;}save.disabled=true;try{const res=await obterClienteSupabase().rpc('vn_modelos_visoes_salvar',{p_id:sel.value||null,p_nome:nome.value.trim(),p_visoes:visoes});if(res.error)throw res.error;modelos=await vnLerModelosVisoes();render();sel.value=res.data;preencher();status.textContent='Modelo salvo. Disponível no próximo cadastro ou edição.';window.registrarHistoricoVonny('EDITAR','Salvou modelo de visões de acesso.','ADMINISTRATIVO');}catch(e){status.textContent=e.message||'Não foi possível salvar.';}finally{save.disabled=false;}});save.classList.add('vn-admin-primary');render();preencher();
+ const del=vnButton(foot,'Excluir modelo',async()=>{const m=modelos.find(x=>x.id===sel.value);if(!m||!confirm('Excluir o modelo '+m.nome+'? As visões já concedidas aos usuários não serão alteradas.'))return;del.disabled=save.disabled=novo.disabled=sel.disabled=true;try{const res=await obterClienteSupabase().rpc('vn_modelos_visoes_excluir',{p_id:m.id});if(res.error||res.data!==true)throw res.error||Error('Exclusão não confirmada.');modelos=await vnLerModelosVisoes();render();sel.value='';preencher();status.textContent='Modelo excluído. Os acessos existentes foram preservados.';}catch(e){status.textContent=e.message||'Não foi possível excluir.';}finally{save.disabled=novo.disabled=sel.disabled=false;del.disabled=!sel.value;}});del.classList.add('vn-access-danger');
+ const save=vnButton(foot,'Salvar modelo',async()=>{const visoes=checks.filter(c=>c.checked).map(c=>c.value);if(!nome.value.trim()||!visoes.length){status.textContent='Informe um nome e selecione pelo menos uma visão.';return;}save.disabled=del.disabled=novo.disabled=sel.disabled=true;try{const res=await obterClienteSupabase().rpc('vn_modelos_visoes_salvar',{p_id:sel.value||null,p_nome:nome.value.trim(),p_visoes:visoes});if(res.error)throw res.error;modelos=await vnLerModelosVisoes();render();sel.value=res.data;preencher();status.textContent='Modelo salvo. Disponível no próximo cadastro ou edição.';window.registrarHistoricoVonny('EDITAR','Salvou modelo de visões de acesso.','ADMINISTRATIVO');}catch(e){status.textContent=e.message||'Não foi possível salvar.';}finally{save.disabled=novo.disabled=sel.disabled=false;del.disabled=!sel.value;}});save.classList.add('vn-admin-primary');render();preencher();
  }catch(e){body.textContent='Não foi possível consultar os modelos: '+(e.message||'erro');}
 }

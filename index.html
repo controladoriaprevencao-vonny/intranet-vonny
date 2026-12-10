@@ -11,14 +11,37 @@
     <!-- FontAwesome & Estilos -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="css/style.css">
-    <link rel="stylesheet" href="css/vonny-brand.css?v=20261202-prod-v11">
+    <link rel="stylesheet" href="css/vonny-brand.css?v=20261210-prod-v12">
 
     <!-- Biblioteca Oficial do Supabase -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        /* Complemento da aparência global para a tela de acesso. */
+        html[data-theme="light"] #vnLoginOverlay {
+            background: #eef2f6 !important;
+        }
+        html[data-theme="light"] #vnLoginOverlay > div {
+            background: #fff !important;
+            border-color: #dce2e9 !important;
+            box-shadow: 0 18px 50px rgba(32,48,68,.12) !important;
+        }
+        html[data-theme="vonny"] #vnLoginOverlay {
+            background: radial-gradient(ellipse at 15% 15%, #ec4899 0%, transparent 47%), linear-gradient(135deg,#3e1029 0%,#9e1957 52%,#e73582 100%) !important;
+        }
+        html[data-theme="vonny"] #vnLoginOverlay > div {
+            --bg-card: #fff7fb;
+            --bg-main: #fff;
+            --border-color: #e9b7d0;
+            background: var(--bg-card) !important;
+            border: 1px solid #f4c5dc !important;
+            border-top: 5px solid #e73582 !important;
+            box-shadow: 0 20px 60px rgba(52,8,32,.35) !important;
+        }
+    </style>
 </head>
 <body>
 
-    <div id="vnLoginOverlay" style="position:fixed;inset:0;z-index:99999;background:rgba(12,12,16,0.96);display:flex;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(6px);">
+    <div id="vnLoginOverlay" style="position:fixed;inset:0;z-index:99999;background:var(--bg-main);display:flex;align-items:center;justify-content:center;padding:20px;overflow-y:auto;">
         <div style="width:100%;max-width:400px;background:var(--bg-card);border:1px solid var(--border-color);border-radius:16px;padding:30px 26px;box-shadow:0 20px 50px rgba(0,0,0,0.45);">
             <div style="text-align:center;margin-bottom:22px;">
                 <img src="assets/logo.png" alt="Vonný Cosméticos" style="max-width:165px;height:auto;margin-bottom:10px;" onerror="this.style.display='none';">
@@ -29,7 +52,8 @@
                 <p style="font-size:12px;opacity:0.75;margin:6px 0 0;color:var(--text-dark);">Informe seu usuário e senha para acessar o painel.</p>
             </div>
 
-            <form onsubmit="window.realizarLoginVonny(event)">
+            <div style="margin:0 0 18px;"><label for="vnLoginThemeSelect" style="display:block;font-size:12px;font-weight:600;margin-bottom:6px;color:var(--text-dark);"><i class="fa-solid fa-palette" aria-hidden="true"></i> Aparência</label><select id="vnLoginThemeSelect" onchange="vnAplicarTema(this.value)" style="width:100%;box-sizing:border-box;padding:9px 12px;background:var(--bg-main);border:1px solid var(--border-color);border-radius:8px;color:var(--text-dark);font-size:13px;"><option value="dark">Modo Escuro</option><option value="light">Modo Claro</option><option value="vonny">Padrão Vonný</option></select></div>
+            <form id="vnLoginForm" onsubmit="window.realizarLoginVonny(event)">
                 <div style="margin-bottom:14px;">
                     <label for="vnLoginUsuario" style="display:block;font-size:12px;font-weight:600;margin-bottom:6px;color:var(--text-dark);">Usuário</label>
                     <input type="text" id="vnLoginUsuario" required autocomplete="username" placeholder="Digite seu usuário" style="width:100%;box-sizing:border-box;padding:10px 12px;background:var(--bg-main);border:1px solid var(--border-color);border-radius:8px;color:var(--text-dark);font-size:14px;">
@@ -45,6 +69,16 @@
                 <button type="submit" style="width:100%;padding:11px 16px;background:var(--primary);color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;">
                     <i class="fa-solid fa-right-to-bracket"></i> Entrar no Sistema
                 </button>
+                <button type="button" onclick="window.abrirRecuperacaoVonny()" style="display:block;margin:16px auto 0;border:0;background:transparent;color:var(--primary);font-size:13px;font-weight:700;text-decoration:underline;cursor:pointer;">Esqueci minha senha</button>
+            </form>
+            <form id="vnRecuperarForm" hidden onsubmit="window.solicitarRecuperacaoVonny(event)" style="margin-top:12px;">
+                <h3 style="color:var(--primary);margin:0 0 8px;font-size:17px;">Recuperar acesso</h3>
+                <p style="font-size:13px;line-height:1.5;color:var(--text-dark);margin:0 0 15px;">Informe seu e-mail cadastrado. Se houver uma conta apta à recuperação, você receberá um link para criar uma nova senha.</p>
+                <label for="vnRecuperarEmail" style="display:block;font-size:12px;font-weight:600;margin-bottom:6px;color:var(--text-dark);">E-mail cadastrado</label>
+                <input id="vnRecuperarEmail" type="email" required autocomplete="email" maxlength="254" placeholder="Seu e-mail" style="width:100%;box-sizing:border-box;padding:10px 12px;background:var(--bg-main);border:1px solid var(--border-color);border-radius:8px;color:var(--text-dark);font-size:14px;">
+                <p id="vnRecuperarStatus" role="status" aria-live="polite" style="font-size:13px;line-height:1.5;color:var(--text-dark);margin:12px 0;"></p>
+                <button id="vnRecuperarEnviar" type="submit" style="width:100%;padding:11px 16px;background:var(--primary);color:white;border:0;border-radius:8px;font-weight:700;cursor:pointer;">Enviar link de recuperação</button>
+                <button type="button" onclick="window.voltarLoginVonny()" style="display:block;margin:16px auto 0;border:0;background:transparent;color:var(--primary);font-size:13px;font-weight:700;cursor:pointer;">← Voltar para entrar</button>
             </form>
         </div>
     </div>
@@ -138,6 +172,7 @@
                         <i class="fa-solid fa-sliders"></i> Administrativo
                     </a>
                 </li>
+                <li style="display:none"><a class="nav-item" id="nav-vonny-life" onclick="loadModule('vonny-life',event)"><i class="fa-solid fa-book-open"></i> Vonný Life</a></li>
             </ul>
         </div>
 
@@ -164,7 +199,6 @@
             </div>
         </header>
 
-        
 
         <section class="content-body" id="app-container">
             <div class="welcome-hero">
@@ -179,6 +213,7 @@
     <script src="js/env.js?v=20261202-producao"></script>
     <!-- Login exclusivo pelo Supabase Auth; script legado não deve alterar a produção. -->
     <script src="js/auditoria-deposito.js?v=20261202-prod-v11"></script>
-    <script src="js/main.js?v=20261202-prod-v11"></script>
+    <script src="js/controladoria-agenda.js?v=20261210-prod-v12"></script>
+    <script src="js/main.js?v=20261210-prod-v12"></script>
 </body>
 </html>

@@ -150,6 +150,7 @@ function vnErro(id, mensagem) {
     if (el) { el.textContent = mensagem; el.style.display = mensagem ? 'block' : 'none'; }
 }
 function vnLimparSessao() {
+    vnPararNarracaoSerafim();
     vnGeracaoSessao++;
     vnConta = null;
     vnUsuarios = [];
@@ -183,7 +184,7 @@ async function vnRestaurarSessao(abrirModulo) {
     }
     vnConta = perfil.data;
     vnTrocaObrigatoria = data.user.app_metadata?.vn_troca_obrigatoria === true;
-    if (vnTrocaObrigatoria) { var app = document.getElementById('app-container'); if (app) app.replaceChildren(); }
+    if (vnTrocaObrigatoria || vnRecuperacao) { var app = document.getElementById('app-container'); if (app) app.replaceChildren(); }
     vnUsuarios = [];
     window.atualizarInterfaceSessaoVonny();
     if(!window.precisaTrocarSenhaVonny())void vnHistSincronizar();
@@ -208,6 +209,7 @@ window.usuarioTemVisaoVonny = function(chave) {
     var conta=window.obterContaLogadaVonny();
     if(!conta||String(conta.status||'').toUpperCase()!=='ATIVO')return false;
     var v=vnExpandirVisoes(conta.visoes);
+    if(chave==='vonny-life')return true;
     if(chave==='auditoria-administracao')return v.has('auditoria-lojas')||v.has('auditoria-usuarios');
     if(vnGruposVisoes[chave])return vnGruposVisoes[chave].some(k=>v.has(k));
     return VN_VISOES_CHAVES.has(chave)&&v.has(chave);
@@ -300,6 +302,7 @@ window.atualizarInterfaceSessaoVonny = function() {
 
     if (loginOverlay) {
         loginOverlay.style.display = autenticado ? 'none' : 'flex';
+        if(autenticado&&document.getElementById('vnRecuperarForm')&&!document.getElementById('vnRecuperarForm').hidden)window.voltarLoginVonny?.();
     }
     if (trocaOverlay) {
         
@@ -324,7 +327,7 @@ sub.textContent = 'Olá, ' + (conta.nome || conta.usuario) + '! Defina sua nova 
         }
     }
 
-    window._VN_TODAS_VISOES.forEach(function(chave) {
+    [...window._VN_TODAS_VISOES,'vonny-life'].forEach(function(chave) {
         var navEl = document.getElementById('nav-' + chave);
         if (!navEl) return;
         var liEl = navEl.parentElement;
@@ -335,6 +338,40 @@ sub.textContent = 'Olá, ' + (conta.nome || conta.usuario) + '! Defina sua nova 
             navEl.style.display = podeVer ? '' : 'none';
         }
     });
+};
+
+
+/* Recuperação individual: apenas Supabase Auth, sem consultar cadastros. */
+var vnRecuperacaoEmEnvio=false, vnRecuperacaoProximoEnvio=0;
+window.abrirRecuperacaoVonny=function(){
+    if(window.estaAutenticadoVonny())return;
+    const login=document.getElementById('vnLoginForm'),form=document.getElementById('vnRecuperarForm'),email=document.getElementById('vnRecuperarEmail'),senha=document.getElementById('vnLoginSenha');
+    if(!login||!form||!email)return;
+    const origem=document.getElementById('vnLoginUsuario');email.value=origem?.validity.valid?origem.value.trim():'';
+    if(senha)senha.value='';
+    document.getElementById('vnRecuperarStatus').textContent='';
+    login.hidden=true;form.hidden=false;email.focus();
+};
+window.voltarLoginVonny=function(){
+    const login=document.getElementById('vnLoginForm'),form=document.getElementById('vnRecuperarForm');
+    if(!login||!form)return;form.hidden=true;login.hidden=false;document.getElementById('vnRecuperarEmail').value='';document.getElementById('vnRecuperarStatus').textContent='';document.getElementById('vnLoginUsuario')?.focus();
+};
+window.solicitarRecuperacaoVonny=async function(event){
+    event.preventDefault();if(window.estaAutenticadoVonny()||vnRecuperacaoEmEnvio)return;
+    const email=document.getElementById('vnRecuperarEmail'),status=document.getElementById('vnRecuperarStatus'),btn=document.getElementById('vnRecuperarEnviar');
+    if(!email?.checkValidity()){email?.reportValidity();return;}
+    if(Date.now()<vnRecuperacaoProximoEnvio){status.textContent='Aguarde um minuto antes de solicitar novamente.';return;}
+    vnRecuperacaoEmEnvio=true;vnRecuperacaoProximoEnvio=Date.now()+60000;btn.disabled=true;status.textContent='Processando solicitação…';
+    const mensagem='Se houver uma conta apta à recuperação, verifique sua caixa de entrada e o spam. Se não receber o link, aguarde e procure o responsável pela intranet.';
+    try{
+        const db=obterClienteSupabase();
+        if(!db)throw Error('Auth indisponível');
+        const destino=new URL('./',window.location.href);
+        if(destino.href!=='https://controladoriaprevencao-vonny.github.io/intranet-vonny/')throw Error('Ambiente inválido');
+        await db.auth.resetPasswordForEmail(email.value.trim().toLowerCase(),{redirectTo:destino.href});
+        status.textContent=mensagem;
+    }catch{status.textContent=mensagem;}
+    finally{vnRecuperacaoEmEnvio=false;btn.disabled=false;}
 };
 
 window.realizarLoginVonny = async function(event) {
@@ -749,16 +786,35 @@ window.abrirVisoesUsuarioVonny=async function(id){
     }catch(e){alert('Não foi possível consultar as visões: '+(e.message||'erro desconhecido'));}
 };
 
+function vnIndicadoresUsuarios(lista) {
+    const total=lista.length;
+    const ativos=lista.filter(u=>String(u.status||'').toUpperCase()==='ATIVO').length;
+    const inativos=lista.filter(u=>String(u.status||'').toUpperCase()==='INATIVO').length;
+    return {total,ativos,inativos,admin:lista.filter(u=>Array.isArray(u.visoes)&&u.visoes.includes('administrativo')).length,dept:new Set(lista.map(u=>String(u.departamento||'').trim().toLocaleLowerCase('pt-BR')).filter(Boolean)).size,outros:total-ativos-inativos};
+}
+function vnAtualizarPainelUsuarios(lista, mensagem) {
+    const painel=document.getElementById('vnPainelUsuariosKpis');
+    if(!painel||!window.usuarioTemVisaoVonny('administrativo'))return;
+    const dados=Array.isArray(lista)?vnIndicadoresUsuarios(lista):null;
+    painel.querySelectorAll('[data-vn-kpi]').forEach(el=>{el.textContent=dados?String(dados[el.dataset.vnKpi]):'—';});
+    const pct=dados?.total?Math.round(dados.ativos/dados.total*100):0;
+    const barra=document.getElementById('vnPainelUsuariosBarra');if(barra)barra.style.width=pct+'%';
+    const estado=document.getElementById('vnPainelUsuariosEstado');
+    if(estado)estado.textContent=mensagem||(pct+'% dos perfis ativos • Atualizado às '+new Date().toLocaleTimeString('pt-BR'));
+}
+
 window.renderizarUsuariosVonny = async function() {
     var corpo = document.getElementById('vnUsuariosCorpo');
     if (!corpo || !window.usuarioTemVisaoVonny('administrativo')) return;
-    try { await vnCarregarUsuarios(); } catch(e) { console.error(e); corpo.textContent='Erro ao consultar perfis no Supabase.'; return; }
+    vnAtualizarPainelUsuarios(null,'Consultando o Supabase…');
+    try { await vnCarregarUsuarios(); } catch(e) { console.error(e); if(corpo.isConnected){corpo.textContent='Erro ao consultar perfis no Supabase.';vnAtualizarPainelUsuarios(null,'Não foi possível consultar os perfis. Tente atualizar.');} return; }
     if (!window.usuarioTemVisaoVonny('administrativo') || !corpo.isConnected) return;
     var usuarios = window.obterUsuariosVonny();
+    vnAtualizarPainelUsuarios(usuarios);
     await window.renderizarUsuariosArquivadosVonny();
 
     if (!usuarios.length) {
-        corpo.innerHTML = '<tr><td colspan="9" style="padding:14px;text-align:center;opacity:0.7;">Nenhum usuário cadastrado.</td></tr>';
+        corpo.innerHTML = '<tr><td colspan="10" style="padding:14px;text-align:center;opacity:0.7;">Nenhum usuário cadastrado.</td></tr>';
         return;
     }
 
@@ -770,6 +826,7 @@ window.renderizarUsuariosVonny = async function() {
             : 'background:rgba(239,68,68,0.16);color:#EF4444;';
         var trocaBadge = '<span style="opacity:0.65;font-size:11px;">Gerenciada pelo Supabase Auth</span>';
 
+        var perfilAcesso=vnNomePerfilAcesso(u);
         var totalVisoes=vnContarVisoes(u.visoes);
         var badgesVisoes='<button type="button" class="vn-brand-btn" style="white-space:nowrap;min-height:30px;padding:6px 10px;font-size:11px;" onclick="window.abrirVisoesUsuarioVonny('+idArg+')" title="Consultar e gerenciar visões"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Visões ('+totalVisoes+')</button>';
 
@@ -779,6 +836,7 @@ window.renderizarUsuariosVonny = async function() {
             '<td style="padding:9px 12px;">' + escaparHtmlEmail(u.cargo || '—') + '</td>' +
             '<td style="padding:9px 12px;">' + escaparHtmlEmail(u.departamento || '—') + '</td>' +
             '<td style="padding:9px 12px;color:var(--primary);font-weight:600;">' + escaparHtmlEmail(u.usuario) + '</td>' +
+            '<td style="padding:9px 12px;"><span style="display:inline-block;padding:4px 8px;border-radius:6px;border:1px solid var(--border-color);font-weight:700;font-size:11px;white-space:nowrap;color:var(--primary);">' + perfilAcesso + '</span></td>' +
             '<td style="padding:9px 12px;"><span style="padding:3px 8px;border-radius:4px;font-size:11px;font-weight:700;' + stStyle + '">' + escaparHtmlEmail(st) + '</span></td>' +
             '<td style="padding:9px 12px;">' + trocaBadge + '</td>' +
             '<td style="padding:9px 12px;">' + badgesVisoes + '</td>' +
@@ -961,7 +1019,8 @@ async function vnRestaurarLojasBackupCentral(lista,rotulo) {
 window.exportarBackupVonny = async function() {
     try {
         var dbBackup=await vnLerLojasBackupCentral();
-        var lojasAtuais=dbBackup.inicializado?dbBackup.lojas.map(l=>({...l,gerenteProduto:l.gerente_produto})):JSON.parse(localStorage.getItem(window._VN_LOJAS_CUSTOM_KEY)||'[]');
+        if(!dbBackup.inicializado||!Array.isArray(dbBackup.lojas))throw Error('Base central indisponível.');
+        var lojasAtuais=dbBackup.lojas.map(l=>({...l,gerenteProduto:l.gerente_produto}));
         var pontosAtuais = window.obterPontosSalvamentoVonny();
         var historicoAtual = JSON.parse(localStorage.getItem(window._VN_HISTORICO_KEY) || '[]');
 var usuariosAtuais = []; // Perfis e senhas não fazem parte do backup local.
@@ -971,6 +1030,7 @@ var usuariosAtuais = []; // Perfis e senhas não fazem parte do backup local.
         var dataArq = agora.toISOString().slice(0, 10);
         var payload = {
             sistema: 'Vonny Cosmeticos - Controladoria',
+            ambiente: 'producao',
             exportadoEm: agora.toLocaleDateString('pt-BR') + ' ' + agora.toLocaleTimeString('pt-BR'),
             lojas: lojasAtuais,
             pontosSalvamento: pontosAtuais,
@@ -1024,7 +1084,8 @@ window.importarBackupVonny = async function(event) {
 window.fixarPontoSalvamentoVonny = async function() {
     try {
     var dbBackup=await vnLerLojasBackupCentral();
-        var lojasAtuais=dbBackup.inicializado?dbBackup.lojas.map(l=>({...l,gerenteProduto:l.gerente_produto})):JSON.parse(localStorage.getItem(window._VN_LOJAS_CUSTOM_KEY)||'[]');
+        if(!dbBackup.inicializado||!Array.isArray(dbBackup.lojas))throw Error('Base central indisponível.');
+        var lojasAtuais=dbBackup.lojas.map(l=>({...l,gerenteProduto:l.gerente_produto}));
 
     var rotuloPadrao = 'Ponto ' + new Date().toLocaleDateString('pt-BR') + ' ' + new Date().toLocaleTimeString('pt-BR');
     var nomeDigitado = prompt('Nome ou observação para este ponto de salvamento:', rotuloPadrao);
@@ -1245,6 +1306,7 @@ function buscarHtmlComFallback(caminhos, idx) {
 
 let vnModuloAtual=null,vnRotaGeracao=0;
 function loadModule(moduleName, event) {
+    vnPararNarracaoSerafim();
     if (event) event.preventDefault();
 
     if (typeof window.estaAutenticadoVonny === 'function' && !window.estaAutenticadoVonny()) {
@@ -1281,6 +1343,7 @@ function loadModule(moduleName, event) {
 
     document.getElementById('header-title').innerText = titles[moduleName] || titles[navKey] || 'Intranet Corporativa';
 
+    if(moduleName==='vonny-life'){void vnAbrirManualPorVisao(rota);return;}
     if(moduleName==='conhecendo-vonny'){
         const app=document.getElementById('app-container');app.replaceChildren();
         const box=document.createElement('section');box.style.cssText='width:100%;max-width:1100px;margin:0 auto;padding:20px;box-sizing:border-box;background:var(--bg-card);border:1px solid var(--border-color);border-radius:14px;';app.appendChild(box);
@@ -1399,6 +1462,7 @@ function loadModule(moduleName, event) {
                         <span style="font-size: 11px; color: var(--text-dark); opacity: 0.7;">Será fim das perdas</span>
                     </div>
                 </div>
+                <blockquote style="margin:0 0 24px;padding:18px 22px;border-left:4px solid var(--primary);border-radius:0 10px 10px 0;background:var(--bg-card);text-align:center;"><p style="margin:0 0 8px;font-size:16px;font-weight:600;line-height:1.6;">“Quem não vive o processo, não dá valor para o resultado.”</p><cite style="display:block;text-align:center;font-size:12px;color:var(--primary);font-style:normal;">— Second house</cite></blockquote>
                 ${cardsHtml ? `
                     <div style="margin-bottom: 16px; font-size: 14px; font-weight: bold; color: var(--primary); display: flex; align-items: center; gap: 8px;">
                         <i class="fa-solid fa-compass"></i> Acesso Rápido aos Departamentos
@@ -1434,12 +1498,17 @@ function loadModule(moduleName, event) {
                     }).catch(()=>{if(badge.isConnected)badge.textContent='Total indisponível';});
                 }
             }
+            if (moduleName === 'controladoria-agenda' && typeof window.initAgendaControladoriaVonny === 'function') {
+                window.initAgendaControladoriaVonny();
+            }
+
             if (moduleName === 'controladoria-unidades' && typeof window.initControladoriaLojasVonny === 'function') {
                 window.initControladoriaLojasVonny();
             }
 
             if (moduleName === 'administrativo') {
                 vnMontarVisoesCadastro();
+                // Central Master aguarda validação das permissões no servidor.
                 if (typeof window.renderizarPontosSalvamentoVonny === 'function') {
                     window.renderizarPontosSalvamentoVonny();
                 }
@@ -1523,7 +1592,7 @@ function voltarMenuControladoria() {
 function vnAplicarTema(theme){
     if(!['dark','light','vonny'].includes(theme))theme='dark';
     document.documentElement.setAttribute('data-theme',theme);
-    var select=document.getElementById('vnThemeSelect');if(select)select.value=theme;
+    ['vnThemeSelect','vnLoginThemeSelect'].forEach(function(id){var select=document.getElementById(id);if(select)select.value=theme;});
     try{localStorage.setItem('producao:vn_tema_visual',theme);}catch(e){}
 }
 function toggleTheme(){var t=document.documentElement.getAttribute('data-theme');vnAplicarTema(t==='dark'?'light':t==='light'?'vonny':'dark');}
@@ -1543,7 +1612,7 @@ async function vnAtualizarPermissoesSessao(){
   if(antes!==depois){
    if(!window.usuarioTemVisaoVonny('administrativo'))document.getElementById('vnDialogVisoesUsuario')?.remove();
    if(vnModuloAtual&&!window.usuarioTemVisaoVonny(vnModuloAtual)){const k=window.obterPrimeiraVisaoLiberadaVonny();if(k)loadModule(k);else document.getElementById('app-container').replaceChildren();}
-   else if(['controladoria','recebimento','auditoria','auditoria-administracao'].includes(vnModuloAtual))loadModule(vnModuloAtual);
+   else if(['controladoria','recebimento','auditoria','auditoria-administracao','vonny-life'].includes(vnModuloAtual))loadModule(vnModuloAtual);
   }
   if(vnModuloAtual==='administrativo'&&window.usuarioTemVisaoVonny('administrativo')&&!vnCadastroOcupado()&&!document.querySelector('dialog[open]')&&document.getElementById('vnUsuariosCorpo'))await window.renderizarUsuariosVonny();
  }catch(e){console.warn('Revalidação de permissões indisponível:',e.message);}
@@ -1916,6 +1985,88 @@ window.initControladoriaLojasVonny = async function() {
         return {anos:Math.floor(meses/12),meses:meses%12,dias:Math.floor((fim-aniversario(meses))/86400000)};
     }
     function obterLojas(){return listaServidor();}
+    function instalarIndicadoresExpansao(){
+        if($('vnIndicadoresExpansao'))return;
+        const btn=document.createElement('button');
+        btn.id='vnIndicadoresExpansao';btn.type='button';btn.className='vn-brand-btn';btn.textContent='📊 Indicadores de Expansão';
+        aviso.appendChild(btn);btn.style.marginLeft='12px';
+        btn.addEventListener('click',()=>{
+            if(!tabelaInicial.isConnected||!W.usuarioTemVisaoVonny('controladoria-unidades'))return;
+            if(!estadoCentral||!estadoCentral.inicializado){informar('Base de unidades ainda indisponível.');return;}
+            const hoje=hojeSP(), anoAtual=hoje.getUTCFullYear(), dia=86400000;
+            const base=obterLojas().map(l=>({l,d:parseDataBR(l.inauguracao).dateObj,reg:formatarRegionalComResponsavel(l.regional,l.nome),status:String(l.status||'').trim().toUpperCase()}));
+            const realizadas=base.filter(x=>x.d&&x.d<=hoje&&['ATIVO','ENCERRADA'].includes(x.status));
+            const dlg=document.createElement('dialog');dlg.className='vn-upload-dialog vn-exp-dashboard';dlg.style.cssText='width:97vw;max-width:1800px;height:95vh;max-height:95vh;text-align:left;';
+            function el(tag,t,parent){const e=document.createElement(tag);if(t!=null)e.textContent=t;if(parent)parent.appendChild(e);return e;}
+            const fechar=el('button','Fechar',dlg);fechar.type='button';fechar.className='vn-brand-btn';fechar.style.float='right';fechar.onclick=()=>dlg.close();
+            el('h2','Inteligência de Expansão & Redes',dlg);
+            el('p','Fonte: cadastro central de unidades • inaugurações originais realizadas, incluindo unidades posteriormente encerradas.',dlg);
+            const filtros=el('div',null,dlg);filtros.style.cssText='display:flex;gap:12px;flex-wrap:wrap;margin:16px 0';
+            function seletor(nome,opcoes,valor){const label=el('label',nome+' ',filtros);const s=el('select',null,label);s.style.cssText='padding:8px;background:var(--bg-card);color:var(--text-dark);border:1px solid var(--border-color);border-radius:6px';opcoes.forEach(([v,t])=>{const o=el('option',t,s);o.value=v;});s.value=valor;s.onchange=render;return s;}
+            const meses=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+            const dias=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+            const anos=[...new Set([anoAtual,...realizadas.map(x=>x.d.getUTCFullYear())])].sort((a,b)=>b-a);
+            const ano=seletor('Ano',[['','Todos'],...anos.map(a=>[String(a),String(a)])],String(anoAtual));
+            const mes=seletor('Mês',[['','Todos'],...meses.map((m,i)=>[String(i),m])],'');
+            const reg=seletor('Regional',[['','Todas'],...[...new Set(base.map(x=>x.reg))].sort().map(v=>[v,v])],'');
+            const limpar=el('button','Limpar filtros',filtros);limpar.className='vn-brand-btn';limpar.onclick=()=>{ano.value=mes.value=reg.value='';render();};
+            const corpo=el('div',null,dlg);corpo.className='vn-exp-body';
+            function render(){
+                corpo.replaceChildren();
+                const universo=base.filter(x=>!reg.value||x.reg===reg.value);
+                const hist=realizadas.filter(x=>!reg.value||x.reg===reg.value).sort((a,b)=>a.d-b.d);
+                const lista=hist.filter(x=>(!ano.value||x.d.getUTCFullYear()===+ano.value)&&(!mes.value||x.d.getUTCMonth()===+mes.value));
+                const atual=hist.filter(x=>x.d.getUTCFullYear()===anoAtual);
+                const anterior=hist.filter(x=>x.d.getUTCFullYear()===anoAtual-1&& (x.d.getUTCMonth()<hoje.getUTCMonth()||(x.d.getUTCMonth()===hoje.getUTCMonth()&&x.d.getUTCDate()<=hoje.getUTCDate())));
+                const cards=el('div',null,corpo);cards.className='vn-exp-kpis';
+                function k(t,v){const c=el('div',null,cards);c.className='vn-module-card-panel vn-exp-kpi';el('small',t,c);const h=el('h2',String(v),c);h.style.color='var(--primary)';}
+                k('Unidades cadastradas (regional)',universo.length);k('Ativas',universo.filter(x=>x.status==='ATIVO').length);k('A inaugurar',universo.filter(x=>x.status==='A INAUGURAR').length);k('Encerradas',universo.filter(x=>x.status==='ENCERRADA').length);
+                k('Inaugurações no período',lista.length);k('Inaugurações no ano atual',atual.length);k('Inaugurações no mês atual',atual.filter(x=>x.d.getUTCMonth()===hoje.getUTCMonth()).length);
+                k('Variação anual até hoje',anterior.length?((atual.length/anterior.length-1)*100).toFixed(1)+'%':'—');
+                k('Sem data válida',universo.filter(x=>!x.d).length);
+                const ultimo=hist[hist.length-1];k('Última inauguração',ultimo?ultimo.l.nome:'—');k('Dias desde a última',ultimo?Math.floor((hoje-ultimo.d)/dia):'—');k('Intervalo médio (dias)',hist.length>1?Math.round((ultimo.d-hist[0].d)/dia/(hist.length-1)):'—');k('Unidade mais antiga registrada',hist.length?hist[0].l.nome:'—');
+                const charts=el('div',null,corpo);charts.className='vn-exp-charts';const detalhe=el('div',null,corpo);detalhe.className='vn-exp-panel vn-exp-details';
+                function mostrar(t,rows){detalhe.replaceChildren();el('h3',t+' ('+rows.length+')',detalhe);const ul=el('ul',null,detalhe);ul.className='vn-exp-list';rows.forEach(x=>el('li',(x.l.codigo||'')+' • '+(x.l.nome||'—')+' • '+(x.l.inauguracao||'—'),ul));}
+                function graf(t,grupos,modo='horizontal'){
+                    const painel=el('section',null,charts);painel.className='vn-exp-panel';el('h3',t,painel);
+                    const max=Math.max(1,...grupos.map(g=>g[1].length)),total=grupos.reduce((a,g)=>a+g[1].length,0);
+                    const plot=el('div',null,painel);plot.className='vn-exp-plot '+(modo==='vertical'?'vn-exp-columns':'');
+                    const selecionar=(nome,rows)=>{mostrar(t+' — '+nome,rows);detalhe.scrollIntoView({block:'nearest'});};
+                    if(modo==='linha'&&grupos.length){
+                        const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 640 210');svg.setAttribute('role','img');svg.setAttribute('aria-label',t);svg.style.width='100%';plot.appendChild(svg);
+                        const pontos=grupos.map((g,i)=>[30+i*580/Math.max(1,grupos.length-1),175-145*g[1].length/max]);
+                        function shape(tag,attrs){const e=document.createElementNS(ns,tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));svg.appendChild(e);return e;}
+                        [30,78,126,175].forEach(y=>shape('line',{x1:30,x2:610,y1:y,y2:y,stroke:'var(--border-color)'}));
+                        shape('polygon',{points:'30,175 '+pontos.map(p=>p.join(',')).join(' ')+' '+pontos[pontos.length-1][0]+',175',fill:'var(--primary)','fill-opacity':'.12'});
+                        shape('polyline',{points:pontos.map(p=>p.join(',')).join(' '),fill:'none',stroke:'var(--primary)','stroke-width':3});
+                        pontos.forEach(([x,y],i)=>{shape('circle',{cx:x,cy:y,r:5,fill:'var(--primary)'});const tx=shape('text',{x,y:y-10,'text-anchor':'middle',fill:'var(--text-dark)','font-size':12});tx.textContent=grupos[i][1].length;});
+                        const legend=el('div',null,painel);legend.className='vn-exp-legend';grupos.forEach(([nome,rows])=>{const b=el('button',nome+' · '+rows.length,legend);b.className='vn-brand-btn';b.onclick=()=>selecionar(nome,rows);});return;
+                    }
+                    if(modo==='donut'){
+                        const pal=['#16a34a','#d97706','#dc2626','#64748b'];let acc=0;
+                        const stops=grupos.map((g,i)=>{const ini=acc;acc+=total?100*g[1].length/total:0;return pal[i%pal.length]+' '+ini+'% '+acc+'%';});
+                        const ring=el('div',null,plot);ring.className='vn-exp-ring';ring.style.background=total?'conic-gradient('+stops.join(',')+')':'var(--border-color)';const center=el('div',String(total),ring);center.className='vn-exp-ring-center';
+                        grupos.forEach(([nome,rows],i)=>{const b=el('button',nome+' · '+rows.length,plot);b.className='vn-brand-btn';b.style.borderLeft='5px solid '+pal[i%pal.length];b.onclick=()=>selecionar(nome,rows);});return;
+                    }
+                    grupos.forEach(([nome,rows])=>{const b=el('button',null,plot);b.type='button';b.className='vn-exp-bar';b.title=nome+': '+rows.length;const label=el('span',modo==='vertical'?nome.slice(0,3):nome,b);label.className='vn-exp-bar-label';const trilho=el('span',null,b);trilho.className='vn-exp-track';const barra=el('span',null,trilho);barra.className='vn-exp-fill';barra.style.setProperty('--pct',100*rows.length/max+'%');el('strong',String(rows.length),b);b.onclick=()=>selecionar(nome,rows);});
+                }
+                graf('Inaugurações por mês',meses.map((m,i)=>[m,lista.filter(x=>x.d.getUTCMonth()===i)]),'vertical');
+                graf('Inaugurações por dia da semana',[1,2,3,4,5,6,0].map(i=>[dias[i],lista.filter(x=>x.d.getUTCDay()===i)]));
+                graf('Evolução histórica (regional)',anos.map(a=>[String(a),hist.filter(x=>x.d.getUTCFullYear()===a)]),'linha');
+                function agrupar(fn){const m=new Map();lista.forEach(x=>{const k=fn(x);if(!m.has(k))m.set(k,[]);m.get(k).push(x);});return [...m].sort((a,b)=>b[1].length-a[1].length);}
+                graf('Inaugurações por regional',agrupar(x=>x.reg));graf('Inaugurações por estado',agrupar(x=>x.l.estado||'Não informado'));
+                graf('Situação das unidades',['ATIVO','A INAUGURAR','ENCERRADA','OUTROS'].map(st=>[st,universo.filter(x=>st==='OUTROS'?!['ATIVO','A INAUGURAR','ENCERRADA'].includes(x.status):x.status===st)]),'donut');
+                const festa=el('section',null,charts);festa.className='vn-exp-panel vn-exp-birthdays';el('h3','🎂 Próximos aniversários • 30 dias',festa);
+                const anivers=hist.filter(x=>x.status==='ATIVO').map(x=>{function data(a){const m=x.d.getUTCMonth();return new Date(Date.UTC(a,m,Math.min(x.d.getUTCDate(),new Date(Date.UTC(a,m+1,0)).getUTCDate())));}let d=data(anoAtual);if(d<hoje)d=data(anoAtual+1);return {x,d};}).filter(x=>x.d-hoje<=30*dia).sort((a,b)=>a.d-b.d);
+                if(!anivers.length)el('p','Nenhum aniversário no período.',festa);
+                anivers.forEach(({x,d})=>{const item=el('div',null,festa);item.className='vn-exp-birthday';el('strong',d.toLocaleDateString('pt-BR',{timeZone:'UTC',day:'2-digit',month:'2-digit'}),item);el('span',x.l.nome||'—',item);el('b',(d.getUTCFullYear()-x.d.getUTCFullYear())+' anos',item);});
+                mostrar('Unidades do período',lista);
+            }
+            dlg.addEventListener('close',()=>dlg.remove(),{once:true});aviso.appendChild(dlg);render();dlg.showModal();
+        });
+    }
+    instalarIndicadoresExpansao();
+
 
     W.atualizarGerenteProdutoNoModal = function() {
         var selReg = $('vnNovaLojaRegional');
@@ -2516,3 +2667,164 @@ function vnBackupAutomaticoLojasLocal() {
     } catch(e){console.warn('Backup automático local indisponível; confira o espaço do navegador e exporte um backup manual.');}
 }
 // O backup do banco é a referência após a centralização; pontos locais antigos preservados.
+
+// Central exclusiva: a autorização de leitura e mutação permanece no Supabase.
+function vnMontarCentralMaster() {
+    if (!window.usuarioTemVisaoVonny('administrativo') || vnConta?.id !== 'e7d96ca8-68c2-4439-b9f7-c80608f0863c') return;
+    const grid=document.querySelector('#vnAdminCentral [data-pane="menu"] .vn-audit-grid');
+    if(!grid || document.getElementById('vnCentralMasterCard')) return;
+    const card=document.createElement('button');card.type='button';card.id='vnCentralMasterCard';card.className='vn-audit-card';
+    card.innerHTML='<span class="vn-audit-icon"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i></span><span class="vn-audit-copy"><strong>Central Administrador Master</strong><small>Gestão exclusiva de administradores e segurança.</small></span><i class="fa-solid fa-chevron-right vn-audit-arrow" aria-hidden="true"></i>';
+    grid.appendChild(card);
+    card.onclick=async()=>{
+        if(vnConta?.id!=='e7d96ca8-68c2-4439-b9f7-c80608f0863c'||!window.usuarioTemVisaoVonny('administrativo'))return;
+        const dialog=document.createElement('dialog');dialog.className='vn-admin-dialog';dialog.setAttribute('aria-label','Central Administrador Master');
+        const title=document.createElement('h3');title.textContent='Central Administrador Master';dialog.appendChild(title);
+        const info=document.createElement('p');info.textContent='Consultando administradores…';dialog.appendChild(info);
+        const list=document.createElement('div');dialog.appendChild(list);
+        const close=document.createElement('button');close.type='button';close.className='vn-brand-btn';close.textContent='Fechar';close.onclick=()=>dialog.close();dialog.appendChild(close);
+        dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.appendChild(dialog);dialog.showModal();
+        try {
+            await vnCarregarUsuarios();
+            if(!dialog.open||vnConta?.id!=='e7d96ca8-68c2-4439-b9f7-c80608f0863c')return;
+            const admins=window.obterUsuariosVonny().filter(u=>u.id!==vnConta.id&&Array.isArray(u.visoes)&&u.visoes.includes('administrativo'));
+            info.textContent=admins.length+' administrador(es) delegado(s). Somente o Master pode alterar suas permissões.';
+            admins.forEach(u=>{
+                const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--border-color);';
+                const name=document.createElement('span');name.textContent=u.nome+' — '+u.status;row.appendChild(name);
+                const edit=document.createElement('button');edit.type='button';edit.className='vn-brand-btn';edit.textContent='Gerenciar perfil';edit.onclick=()=>{dialog.close();document.getElementById('vnAdminCentral').dataset.area='usuarios';window.editarUsuarioVonny(u.id);};row.appendChild(edit);list.appendChild(row);
+            });
+        } catch(e){info.textContent='Não foi possível consultar os administradores.';}
+    };
+}
+
+function vnNomePerfilAcesso(u){
+    if(u?.id==='e7d96ca8-68c2-4439-b9f7-c80608f0863c')return 'Administrador Master';
+    return Array.isArray(u?.visoes)&&u.visoes.includes('administrativo')?'Administrador':'Usuário';
+}
+async function vnAbrirManualPorVisao(rota){
+    const app=document.getElementById('app-container'),actor=vnConta?.id;
+    document.getElementById('header-title').textContent='Vonný Life — Manual Completo';
+    app.textContent='Carregando manual…';
+    try{
+        const html=await buscarHtmlComFallback(modulePaths.administrativo);
+        if(rota!==vnRotaGeracao||vnConta?.id!==actor||!window.usuarioTemVisaoVonny('vonny-life'))return;
+        const doc=new DOMParser().parseFromString(html,'text/html');
+        const reader=doc.querySelector('[data-pane="manual"] .vn-life-reader');
+        if(!reader)throw Error('Manual indisponível');
+        const can=k=>window.usuarioTemVisaoVonny(k),admin=can('administrativo'),master=vnNomePerfilAcesso(vnConta)==='Administrador Master';
+        const depI=can('auditoria-deposito-perdas'),depM=can('auditoria-depositos-multiplos'),auditL=can('auditoria-lojas'),auditU=can('auditoria-usuarios');
+        const agenda=can('controladoria-agenda'),unidades=can('controladoria-unidades'),rec=can('recebimento-mercadorias'),ava=can('recebimento-avarias');
+        const keep=new Set([1,2,9,13]);
+        if(agenda||unidades||auditL)keep.add(3);if(rec||ava)keep.add(4);if(depI||depM||auditL||auditU)keep.add(5);
+        if(can('conhecendo-vonny'))keep.add(6);if(can('historico'))keep.add(7);if(admin){keep.add(8);keep.add(10);keep.add(11);}
+        reader.querySelectorAll('.vn-life-chapter').forEach(sec=>{
+            const n=Number(sec.id.split('-').pop());if(!keep.has(n)){sec.remove();return;}
+            const li=[...sec.querySelectorAll('.vn-life-prose li')];
+            const filter=allowed=>li.forEach((x,i)=>{if(!allowed(i))x.remove();});
+            if(n===3){filter(i=>i===0?agenda:i===1||i===2?unidades:auditL);if(!(agenda&&unidades&&auditL))sec.querySelector('.vn-life-flow')?.remove();}
+            if(n===4){filter(i=>i===0?rec:ava);if(!(rec&&ava))sec.querySelector('.vn-life-flow')?.remove();}
+            if(n===5){filter(i=>i===0?depI:i===1?depM:i===8?false:depI||depM);if(!(depI&&depM))sec.querySelector('.vn-life-flow')?.remove();
+                if(auditL||auditU){const p=doc.createElement('p');p.textContent='Auditoria administrativa: '+[auditL?'consulte alterações e exclusões de unidades':'',auditU?'consulte os registros autorizados de usuários excluídos':''].filter(Boolean).join('; ')+'.';sec.querySelector('.vn-life-prose').appendChild(p);}}
+            if(n===11&&!master){filter(i=>i===0);sec.querySelector('.vn-life-flow')?.remove();sec.querySelector('h3').textContent='Painel administrativo';}
+            if(n===9&&!admin){sec.querySelector('.vn-life-flow')?.remove();sec.querySelector('.vn-life-prose').textContent='Não compartilhe senhas, tokens ou dados confidenciais. Em caso de erro, informe ambiente, tela, horário e mensagem ao responsável, sem incluir credenciais.';} if(n===1&&!admin){sec.querySelector('.vn-life-prose').textContent='A intranet reúne as ferramentas corporativas liberadas ao seu perfil. Utilize o menu e os capítulos deste manual conforme suas permissões.';}
+        });
+
+        // Falas derivadas exclusivamente das visões efetivas, nunca do cargo informado.
+        const saida = [
+          [1,'Oi, pessoal! Eu sou o Serafim. Que bom ter você aqui! Vamos conhecer as ferramentas que estão liberadas para você. Bora começar?'],
+          [2,'Primeiro, entre com a sua própria conta. Se esquecer a senha, use a opção Esqueci minha senha na tela de acesso. Viu o menu? Ele mostra as opções que você pode usar. E lembre-se: ao terminar, saia da intranet. Combinado?'],
+          [3,'Vamos organizar nossa rotina! '+[agenda?'Na agenda, confira os compromissos.':'',unidades?'No painel de unidades, confira os dados antes de fazer alterações.':'',auditL?'Na auditoria de unidades, consulte os registros disponíveis.':''].filter(Boolean).join(' ')+' Tudo certo? Vamos em frente!'],
+          [4,'Hora de conferir! '+[rec?'No recebimento, escolha a unidade e consulte a planilha disponível.':'',ava?'Na área de avarias, vencimentos e furtos, consulte os registros disponíveis.':''].filter(Boolean).join(' ')+' Sempre confira as informações com atenção.'],
+          [5,'Vamos juntos conferir os resultados! '+[depI?'No depósito individual, selecione o depósito antes de importar.':'',depM?'Na análise de múltiplos depósitos, confira o escopo do arquivo.':'',auditL?'Consulte os registros autorizados de unidades.':'',auditU?'Consulte os registros autorizados de usuários excluídos.':''].filter(Boolean).join(' ')+' Revise os dados antes de concluir.'],
+          [6,'Que tal conhecer melhor a Vonný? Aqui você encontra orientações sobre as operações. Consulte as informações com calma e use o que for importante para sua rotina.'],
+          [7,'Precisa lembrar o que aconteceu? O histórico ajuda você a conferir os registros disponíveis. Se aparecer um aviso de sincronização, aguarde a confirmação. Beleza?'],
+          [8,'Vamos cuidar dos cadastros! Confira os dados e as permissões que você pode administrar. Antes de salvar, revise tudo com atenção.'],
+          [9,'Uma dica de amigo: sua senha é só sua! Se acontecer algum erro, anote a tela, o horário e a mensagem. Não envie dados confidenciais.'],
+          [10,'Antes de considerar uma novidade pronta, confira o status e os testes. Assim, a gente mantém a intranet organizada e confiável.'],
+          [11,master?'Vamos à sua central exclusiva. Confira os indicadores e gerencie os administradores delegados com atenção.':'Aqui você acompanha os indicadores autorizados da Central Administrativa. Atualize a consulta e confira os resultados.'],
+          [13,'Muito bem! Agora você já sabe como navegar pelo nosso guia. Sempre que precisar, volte aqui e escolha o assunto que deseja revisar. Até a próxima!']
+        ];
+        const falas=new Map(saida);
+        reader.querySelectorAll('.vn-life-chapter').forEach(sec=>{
+            const n=Number(sec.id.split('-').pop()),tip=sec.querySelector('.vn-serafim-text');
+            if(tip&&falas.has(n))tip.textContent=falas.get(n);
+            if(n===1){sec.querySelector('.vn-life-prose').textContent='A intranet reúne as ferramentas corporativas liberadas ao seu perfil. Utilize o menu e os capítulos deste manual conforme suas permissões. Escolha a opção com som ou sem som para acompanhar o Serafim.';}
+            if(n===8&&!master){sec.querySelectorAll('.vn-life-prose li').forEach(el=>{el.textContent=el.textContent.replace('O próprio perfil e a conta master têm proteções específicas.','O próprio perfil tem proteções específicas.');});}
+        });
+        [...reader.querySelectorAll('.vn-life-index-item')].forEach((b,i)=>{if(!keep.has(i+1))b.remove();});
+        if(!master){const b=[...reader.querySelectorAll('.vn-life-index-item')].find(x=>x.getAttribute('onclick')?.includes('vnLife-manual-11'));if(b)b.textContent='11 · Painel administrativo';}
+        const intro=reader.querySelector('.vn-life-intro');if(intro)intro.textContent='Manual personalizado conforme as visões liberadas ao seu perfil. Não concede acesso a funcionalidades.';
+        const meta=reader.querySelector('.vn-life-meta span');if(meta)meta.textContent=reader.querySelectorAll('.vn-life-chapter').length+' capítulos disponíveis';
+        const central=document.createElement('div');central.id='vnAdminCentral';central.dataset.area='manual';
+        const section=document.createElement('section');section.className='vn-admin-pane';section.dataset.pane='manual';
+        const tools=document.createElement('div');tools.className='vn-admin-tools';
+        const btn=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='vn-brand-btn';b.textContent=label;b.onclick=fn;tools.appendChild(b);};
+        const exportText=()=> '# Vonný Life — Manual do meu perfil\n\n'+[...section.querySelectorAll('.vn-life-chapter')].map(c=>'## '+c.querySelector('h3').textContent+'\n'+[...c.querySelectorAll('.vn-life-prose p,.vn-life-prose li,.vn-serafim-text')].map(t=>t.textContent).join('\n')).join('\n\n');
+        btn('Copiar manual',async()=>{try{await navigator.clipboard.writeText(exportText());alert('Manual copiado.');}catch{alert('Não foi possível copiar.');}});
+        btn('Exportar Markdown',()=>{const url=URL.createObjectURL(new Blob([exportText()],{type:'text/markdown;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='vonny-life-manual-do-perfil.md';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+        btn('Imprimir / PDF',()=>{vnPararNarracaoSerafim();window.print();});
+        if(admin)btn('Central Administrativa',()=>loadModule('administrativo'));
+        section.append(tools,document.importNode(reader,true));central.appendChild(section);
+        const styles=[...doc.querySelectorAll('style')].map(s=>document.importNode(s,true));app.replaceChildren(...styles,central);
+        vnMontarJornadaSerafim(central);
+    }catch(e){if(rota===vnRotaGeracao)app.textContent='Não foi possível carregar o manual. Tente novamente.';}
+}
+
+// Vonný Life: narração opcional, exclusivamente por voz local.
+var vnSerafimAtivo=null;
+function vnPararNarracaoSerafim(){
+    const anterior=vnSerafimAtivo;vnSerafimAtivo=null;
+    if(anterior){anterior.observer.disconnect();anterior.status.closest('.vn-serafim-guide')?.classList.remove('vn-serafim-speaking');anterior.status.textContent='Narração encerrada.';try{window.speechSynthesis.cancel();}catch{}}
+}
+function vnOuvirSerafim(btn){
+    vnPararNarracaoSerafim();
+    const card=btn.closest('.vn-serafim-guide'),status=card?.querySelector('.vn-serafim-status');
+    if(!status||!card.getClientRects().length)return;
+    if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){status.textContent='Narração indisponível neste navegador. Leia a dica acima.';return;}
+    const voices=window.speechSynthesis.getVoices().filter(v=>v.localService===true&&/^pt(?:-|$)/i.test(v.lang));
+    // Prioriza qualidade observável pelo nome, pt-BR e nomes de vozes masculinas comuns.
+    // O navegador não informa gênero/qualidade de modo padronizado.
+    const rank=v=> (/^pt-BR$/i.test(v.lang)?100:0)+(/natural|neural|enhanced|premium|online natural/i.test(v.name)?40:0)+(/antonio|antônio|daniel|ricardo|felipe|diego|joão|joao|male|masculin/i.test(v.name)?25:0)+(v.default?2:0);
+    const voice=voices.sort((a,b)=>rank(b)-rank(a))[0];
+    if(!voice){status.textContent='Nenhuma voz local em português disponível. Leia a dica acima ou tente novamente.';return;}
+    const speech=new SpeechSynthesisUtterance(card.querySelector('.vn-serafim-text').textContent);speech.voice=voice;speech.lang=voice.lang;speech.rate=.96;speech.pitch=1.04;speech.volume=1;
+    const central=card.closest('#vnAdminCentral');
+    const observer=new MutationObserver(()=>{if(!card.isConnected||central?.dataset.area!=='manual')vnPararNarracaoSerafim();});
+    observer.observe(document.getElementById('app-container'),{childList:true,subtree:true,attributes:true,attributeFilter:['data-area']});
+    vnSerafimAtivo={speech,status,observer};
+    const done=msg=>{if(vnSerafimAtivo?.speech!==speech)return;observer.disconnect();card.classList.remove('vn-serafim-speaking');vnSerafimAtivo=null;status.textContent=msg;};
+    speech.onend=()=>done('Narração concluída.');speech.onerror=()=>done('Não foi possível narrar. Leia a dica acima.');
+    card.classList.add('vn-serafim-speaking');status.textContent='Serafim está falando…';try{window.speechSynthesis.speak(speech);}catch{done('Narração indisponível.');}
+}
+
+function vnMontarJornadaSerafim(central){
+    // Antecipar inicialização do catálogo local antes da escolha de áudio.
+    try{window.speechSynthesis?.getVoices();}catch{}
+    const reader=central.querySelector('.vn-life-reader'),chapters=[...reader.querySelectorAll('.vn-life-chapter')],index=[...reader.querySelectorAll('.vn-life-index-item')];
+    if(!chapters.length)return;
+    central.classList.add('vn-jornada');
+    const make=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt)el.textContent=txt;return el;};
+    const button=(label,cls,fn)=>{const b=make('button',cls,label);b.type='button';b.onclick=fn;return b;};
+    const welcome=make('div','vn-jornada-welcome'), image=make('img');
+    image.src='assets/serafim-guia.webp';image.alt='Serafim apontando para as opções';
+    const bubble=make('div','vn-jornada-welcome-copy');
+    bubble.append(make('span','vn-jornada-eyebrow','VONNÝ LIFE • SEU GUIA INTERATIVO'),make('h2','','Olá! Eu sou o Serafim.'),make('p','','Vamos aprender juntos? Escolha como prefere acompanhar as orientações. Você pode mudar o som a qualquer momento.'));
+    const options=make('div','vn-jornada-buttons');
+    welcome.append(image,bubble);bubble.append(options);
+    reader.prepend(welcome);
+    const layout=reader.querySelector('.vn-life-layout'),hero=reader.querySelector('.vn-life-hero'),intro=reader.querySelector('.vn-life-intro');
+    const bar=make('div','vn-jornada-bar'),progress=make('div','vn-jornada-progress'),fill=make('div','vn-jornada-fill'),counter=make('span','vn-jornada-counter'),sound=button('','vn-jornada-btn',()=>{audio=!audio;refreshSound();if(audio)read();else vnPararNarracaoSerafim();});
+    progress.append(fill);bar.append(counter,progress,sound);layout.before(bar);
+    const controls=make('div','vn-jornada-nav'),prev=button('← Anterior','vn-jornada-btn',()=>show(current-1)),next=button('Próximo →','vn-jornada-btn vn-jornada-primary',()=>{if(current===chapters.length-1){show(0);}else show(current+1);});
+    controls.append(prev,next);layout.after(controls);
+    let current=0,audio=false;
+    function refreshSound(){sound.textContent=audio?'🔊 Som ligado':'🔇 Som desligado';sound.setAttribute('aria-pressed',String(audio));}
+    function read(){if(!audio)return;const card=chapters[current].querySelector('.vn-serafim-guide');if(card)vnOuvirSerafim(card);}
+    function show(n){if(n<0||n>=chapters.length)return;vnPararNarracaoSerafim();current=n;chapters.forEach((c,k)=>{c.hidden=k!==n;});index.forEach((b,k)=>{b.classList.toggle('vn-jornada-selected',k===n);b.setAttribute('aria-current',k===n?'step':'false');});counter.textContent='Capítulo '+(n+1)+' de '+chapters.length;fill.style.width=((n+1)/chapters.length*100)+'%';prev.disabled=n===0;next.textContent=n===chapters.length-1?'Recomeçar ↻':'Próximo →';if(audio)read();}
+    function start(withAudio){audio=withAudio;welcome.hidden=true;[layout,hero,intro,bar,controls].forEach(e=>{if(e)e.hidden=false;});refreshSound();show(0);}
+    options.append(button('🔊 Começar com som','vn-jornada-btn vn-jornada-primary',()=>start(true)),button('🔇 Começar sem som','vn-jornada-btn',()=>start(false)));
+    index.forEach((b,k)=>{b.removeAttribute('onclick');b.onclick=()=>show(k);});
+    chapters.forEach(c=>{const guide=c.querySelector('.vn-serafim-guide');if(!guide)return;const flow=c.querySelector('.vn-life-flow');if(flow)flow.before(guide);guide.querySelectorAll('.vn-serafim-actions button').forEach(b=>b.remove());});
+    [layout,hero,intro,bar,controls].forEach(e=>{if(e)e.hidden=true;});
+}

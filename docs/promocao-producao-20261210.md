@@ -1,0 +1,5 @@
+# Promoção de produção — 10/12/2026
+
+10/12/2026 — Regra de continuidade reforçada: produção é a fonte oficial. Código e estrutura são promovidos de forma versionada; registros de teste nunca seguem para produção. Dados oficiais devem espelhar-se unidirecionalmente em homologação, sem compartilhar Auth, credenciais ou chaves. Promoção v12: temas, indicadores de expansão, agenda nativa, Manual/Serafim, painel administrativo e backup parcial; testes SQL transacionais e sintaxe JS verificados. Testes autenticados, transporte de e-mail, hierarquia Master e espelhamento abrangente ainda exigem conclusão.
+
+Backup de código: branch backup-producao-20261210. Banco de produção tinha 40 unidades, backup de unidades e perfis registrado. Agenda recebeu 29 compromissos da importação oficial do Google e 100 datas de referência de 2027, sem importar registros manuais de teste; 9 eventos foram vinculados pela chave do cadastro de produção. Exclusão lógica testada em transação revertida. Rotinas de feriados contemplam ambos os ambientes independentemente. A validação integral de backup e a primeira execução produtiva das automações permanecem pendentes.

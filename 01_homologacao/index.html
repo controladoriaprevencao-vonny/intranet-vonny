@@ -277,6 +277,9 @@ html[data-theme="dark"] #vnConfigDialog .vn-config-checklist li.vn-config-ok{col
                         <i class="fa-solid fa-shield-halved"></i> Controladoria
                     </a>
                 </li>
+                <li style="display:none">
+                    <a class="nav-item" id="nav-inventarios-vonny" onclick="loadModule('inventarios-vonny',event)"><i class="fa-solid fa-boxes-stacked"></i> Inventários Vonný</a>
+                </li>
                 <li>
                     <a class="nav-item" id="nav-recebimento" onclick="loadModule('recebimento', event)">
                         <i class="fa-solid fa-boxes-packing"></i> Recebimento
@@ -338,6 +341,7 @@ html[data-theme="dark"] #vnConfigDialog .vn-config-checklist li.vn-config-ok{col
     <!-- Login exclusivo pelo Supabase Auth; script legado não deve alterar a produção. -->
     <script src="js/auditoria-deposito.js?v=20261202-v10b-historico-central-dashboard"></script>
     <script src="js/controladoria-agenda.js?v=20261210-v7-agenda-compacta"></script>
-    <script src="js/main.js?v=20261211-senha-config-v4"></script>
+    <script src="js/inventarios-vonny.js?v=20261211-inventarios-piloto-v1"></script>
+    <script src="js/main.js?v=20261211-inventarios-piloto-v1"></script>
 </body>
 </html>

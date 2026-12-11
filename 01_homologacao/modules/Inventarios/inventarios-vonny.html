@@ -1,0 +1,78 @@
+<style>
+#vnInvRoot{max-width:1480px;margin:0 auto;padding:10px;box-sizing:border-box;color:var(--text-main)}
+#vnInvRoot *{box-sizing:border-box}
+#vnInvRoot h2,#vnInvRoot h3,#vnInvRoot p{margin:0}
+#vnInvRoot .vn-inv-panel{background:var(--bg-card);border:1px solid var(--border-color);border-radius:14px;padding:21px;margin-bottom:16px}
+#vnInvRoot .vn-inv-hero{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;border-top:4px solid var(--primary)}
+#vnInvRoot .vn-inv-hero h2{font-size:24px;margin:6px 0;color:var(--text-main)}
+#vnInvRoot .vn-inv-kicker{font-size:11px;font-weight:800;letter-spacing:1.25px;color:var(--primary)}
+#vnInvRoot .vn-inv-muted{font-size:12px;opacity:.8;line-height:1.55}
+#vnInvRoot .vn-inv-notice{background:#fff4d4;color:#69400c;border:1px solid #e5c56f;border-radius:9px;padding:12px 14px;margin-bottom:16px;font-size:12px;line-height:1.6}
+#vnInvRoot .vn-inv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:10px;margin:14px 0}
+#vnInvRoot .vn-inv-stat{background:var(--bg-card);border:1px solid var(--border-color);border-radius:10px;padding:15px}
+#vnInvRoot .vn-inv-stat small{font-size:12px;display:block;opacity:.8}
+#vnInvRoot .vn-inv-stat strong{display:block;font-size:25px;color:var(--primary);margin-top:6px;font-variant-numeric:tabular-nums}
+#vnInvRoot .vn-inv-flex{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#vnInvRoot .vn-inv-flex>*{min-width:0}
+#vnInvRoot button,#vnInvRoot .vn-inv-file{font:inherit;font-size:13px;font-weight:600;border-radius:8px;border:1px solid var(--border-color);padding:10px 14px;background:var(--bg-card);color:var(--text-main);cursor:pointer}
+#vnInvRoot button:hover:not(:disabled),#vnInvRoot .vn-inv-file:hover{border-color:var(--primary);color:var(--primary)}
+#vnInvRoot button:disabled{opacity:.45;cursor:not-allowed}
+#vnInvRoot .vn-inv-primary,#vnInvRoot .vn-inv-active{background:var(--primary);border-color:var(--primary);color:white}
+#vnInvRoot .vn-inv-primary:hover:not(:disabled),#vnInvRoot .vn-inv-active:hover:not(:disabled){color:white;filter:brightness(1.1)}
+#vnInvRoot input,#vnInvRoot textarea,#vnInvRoot select{font:inherit;font-size:13px;border:1px solid var(--border-color);background:var(--bg-main,var(--bg-card));color:var(--text-main);border-radius:7px;padding:9px}
+#vnInvRoot textarea{width:100%;min-height:90px;resize:vertical;display:block;margin:10px 0}
+#vnInvRoot input:focus,#vnInvRoot textarea:focus,#vnInvRoot select:focus{outline:2px solid var(--primary);outline-offset:1px}
+#vnInvRoot .vn-inv-table-wrap{overflow:auto;max-height:630px;border:1px solid var(--border-color);border-radius:9px}
+#vnInvRoot table{border-collapse:separate;border-spacing:0;width:100%;font-size:12px;white-space:nowrap}
+#vnInvRoot th{position:sticky;top:0;z-index:1;background:var(--primary);color:#fff;text-align:left;padding:11px 9px}
+#vnInvRoot td{padding:8px 9px;border-bottom:1px solid var(--border-color);vertical-align:middle}
+#vnInvRoot td:nth-child(4){white-space:normal;min-width:250px;max-width:430px}
+#vnInvRoot td input{width:95px;min-width:95px;background:#fff7dd;color:#3e2c18;border:1px solid #e0ca94}
+#vnInvRoot td input[type=date]{width:150px}
+#vnInvRoot .vn-inv-state{font-weight:700}
+#vnInvRoot .vn-inv-entry{color:#07653a;background:#d8f5e5}
+#vnInvRoot .vn-inv-loss{color:#a51d32;background:#ffe2e5}
+#vnInvRoot .vn-inv-equal{color:#174f91;background:#e1efff}
+#vnInvRoot .vn-inv-missing{color:#674e00;background:#fff42c;font-weight:800}
+#vnInvRoot .vn-inv-missing small{display:block;font-size:10px;margin-top:3px}
+#vnInvRoot .vn-inv-pending{color:#9a570d;background:#fff1d8}
+#vnInvRoot progress{width:100%;height:10px;accent-color:var(--primary);margin:8px 0}
+#vnInvRoot #vnInvMsg{min-height:22px;margin-top:10px;font-size:13px;color:var(--primary);font-weight:600;overflow-wrap:anywhere}
+#vnInvRoot #vnInvMsg.vn-inv-error,#vnInvRoot #vnInvBulkError{color:#b52c45}
+#vnInvRoot dialog{background:var(--bg-card);color:var(--text-main);border:1px solid var(--border-color);border-radius:14px;max-width:560px;width:90%;padding:22px}
+#vnInvRoot dialog::backdrop{background:rgba(0,0,0,.55)}
+#vnInvRoot label.vn-inv-file input{position:absolute;width:1px;height:1px;opacity:0}
+#vnInvRoot label.vn-inv-file:focus-within{outline:2px solid var(--primary)}
+</style>
+<section id="vnInvRoot" aria-label="Inventários Vonný">
+ <div class="vn-inv-panel vn-inv-hero">
+  <div><span class="vn-inv-kicker"><i class="fa-solid fa-boxes-stacked"></i> CONTROLADORIA / PREVENÇÃO DE PERDAS</span><h2>Inventários Vonný</h2><p class="vn-inv-muted">Contagem de estoque por loja · tratamento de divergências · exportação para Prevenção de Perdas</p></div>
+  <span class="vn-inv-kicker">PILOTO · HOMOLOGAÇÃO</span>
+ </div>
+ <div class="vn-inv-notice"><strong>Ambiente de testes — acesso administrativo.</strong> Use dados fictícios ou autorizados. O inventário permanece somente nesta tela; sair, recarregar ou trocar de módulo descarta os dados. Nenhum saldo, contagem ou validade é enviado ao banco. Acesso de lojas e gravação central permanecem desativados.</div>
+ <div class="vn-inv-panel">
+  <div class="vn-inv-flex" style="justify-content:space-between"><div><h3>1. Importar saldo do SAP</h3><p class="vn-inv-muted" style="margin-top:6px">Copie o relatório ZPIT SALDO ESTOQUE com cabeçalho ou importe um arquivo de uma única loja. Até 50.000 registros.</p></div><span id="vnInvCenter" class="vn-inv-kicker"></span></div>
+  <textarea id="vnInvPaste" aria-label="Colar relatório do SAP" placeholder="Cole aqui as 10 colunas do SAP com o cabeçalho. Dados copiados em formato de tabela são importados automaticamente."></textarea>
+  <div class="vn-inv-flex"><button id="vnInvImport" type="button"><i class="fa-solid fa-paste"></i> Importar texto colado</button><label class="vn-inv-file"><i class="fa-solid fa-file-excel"></i> Selecionar XLSX / CSV / TXT<input id="vnInvFile" type="file" accept=".xlsx,.csv,.tsv,.txt" aria-label="Importar arquivo SAP"></label><button id="vnInvClear" type="button" disabled>Limpar inventário</button></div>
+  <p id="vnInvMsg" role="status" aria-live="polite"></p>
+ </div>
+ <div class="vn-inv-grid">
+  <div class="vn-inv-stat"><small>Produtos importados</small><strong id="vnInvTotal">0</strong></div>
+  <div class="vn-inv-stat"><small>Contagens preenchidas</small><strong id="vnInvCounted">0</strong></div>
+  <div class="vn-inv-stat"><small>Entradas / sobras</small><strong id="vnInvEntry">0</strong></div>
+  <div class="vn-inv-stat"><small>Validades pendentes</small><strong id="vnInvMissing">0</strong></div>
+  <div class="vn-inv-stat"><small>Saídas / faltas</small><strong id="vnInvLoss">0</strong></div>
+ </div>
+ <div class="vn-inv-panel">
+  <div class="vn-inv-flex" style="justify-content:space-between;align-items:flex-start"><div><h3>2. Contar e tratar as divergências</h3><p class="vn-inv-muted" style="margin-top:6px">Imprima a relação, digite a contagem real e insira as validades quando houver sobra. Os cálculos são automáticos.</p></div><div class="vn-inv-flex"><button id="vnInvPrint" type="button" disabled><i class="fa-solid fa-print"></i> Imprimir relação</button><button id="vnInvBulk" type="button" disabled><i class="fa-solid fa-list-ol"></i> Colar contagens em lote</button></div></div>
+  <progress id="vnInvProgress" value="0" max="100" aria-label="Progresso da contagem"></progress><p id="vnInvProgressText" class="vn-inv-muted"></p>
+  <div class="vn-inv-flex" style="margin:16px 0 12px">
+   <button type="button" data-inv-view="count" aria-pressed="true">Contagem</button><button type="button" data-inv-view="validity" aria-pressed="false">Inserir validades</button><button type="button" data-inv-view="final" aria-pressed="false">Envio para Prevenção de Perdas</button>
+  </div>
+  <div class="vn-inv-flex" style="margin-bottom:12px"><input id="vnInvSearch" type="search" placeholder="Buscar EAN, material, descrição..." aria-label="Buscar produto" style="flex:1;min-width:180px"><select id="vnInvStatus" aria-label="Filtrar situação"><option value="all">Todas as situações</option><option>Pendente contagem</option><option>Pendente validade</option><option>Entrada</option><option>Saída</option><option>Sem divergência</option></select></div>
+  <div class="vn-inv-table-wrap"><table><thead><tr id="vnInvHead"></tr></thead><tbody id="vnInvBody"></tbody></table></div>
+  <div class="vn-inv-flex" style="justify-content:space-between;margin-top:12px"><button id="vnInvPrev" type="button" disabled>Anterior</button><span id="vnInvPage" class="vn-inv-muted"></span><button id="vnInvNext" type="button" disabled>Próxima</button></div>
+ </div>
+ <div class="vn-inv-panel"><div class="vn-inv-flex" style="justify-content:space-between"><div><h3>3. Finalizar inventário</h3><p id="vnInvFinalHint" class="vn-inv-muted" style="margin-top:6px"></p></div><button id="vnInvExport" class="vn-inv-primary" type="button" disabled><i class="fa-solid fa-file-excel"></i> Gerar Excel para Prevenção</button></div></div>
+ <dialog id="vnInvBulkDialog"><h3>Colar contagens na ordem original</h3><p class="vn-inv-muted" style="margin-top:8px">Cole uma quantidade por linha, na mesma ordem da relação impressa. Zero é uma contagem válida. Uma linha vazia representa contagem pendente.</p><label for="vnInvBulkStart" style="display:block;margin-top:12px;font-size:13px">Número da primeira linha de produto</label><input id="vnInvBulkStart" type="number" min="1" step="1" value="1"><textarea id="vnInvBulkText" aria-label="Contagens em lote" placeholder="7&#10;0&#10;12"></textarea><p id="vnInvBulkError" role="alert" style="font-size:12px"></p><div class="vn-inv-flex" style="justify-content:flex-end;margin-top:10px"><button id="vnInvBulkCancel" type="button">Cancelar</button><button id="vnInvBulkApply" class="vn-inv-primary" type="button">Aplicar contagens</button></div></dialog>
+</section>

@@ -394,8 +394,8 @@ function vnConfigMensagemAuth(erro,etapa){
     const codigo=erro?.code, status=Number(erro?.status);
     const mensagens={
         current_password_required:'O serviço exigiu a confirmação da senha atual na alteração. Atualize a página e tente novamente. Se persistir, contate o administrador.',
-        current_password_invalid:'A senha atual não foi aceita. Confira a senha ou recupere seu acesso.',
-        invalid_credentials:'A senha atual não foi aceita. Confira a senha ou recupere seu acesso.',
+        current_password_invalid:'Senha atual incorreta.',
+        invalid_credentials:'Senha atual incorreta.',
         same_password:'A nova senha precisa ser diferente da atual.',
         weak_password:'O serviço de segurança recusou a nova senha. Escolha uma senha mais forte e não utilizada anteriormente.',
         reauthentication_needed:'O serviço exige uma nova confirmação de identidade. Entre novamente; se persistir, use a recuperação de senha.',

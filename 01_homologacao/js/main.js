@@ -377,8 +377,47 @@ function vnConfigEl(id){return document.getElementById(id);}
 function vnConfigStatus(msg,erro=false){
     const el=vnConfigEl('vnConfigStatus');if(el){el.textContent=msg;el.classList.toggle('vn-config-error',erro);}
 }
+function vnConfigRegrasSenha(atual,nova,conf){
+    const regras=window.avaliarForcaSenhaVonny(nova);
+    return {...regras,diferente:!!atual&&!!nova&&nova!==atual,confirmacao:!!nova&&nova===conf};
+}
+window.validarSenhaConfiguracoesVonny=function(){
+    const atual=vnConfigEl('vnConfigSenhaAtual')?.value||'',nova=vnConfigEl('vnConfigSenhaNova')?.value||'',conf=vnConfigEl('vnConfigSenhaConfirmar')?.value||'';
+    const regras=vnConfigRegrasSenha(atual,nova,conf);
+    vnConfigEl('vnConfigSenhaRegras')?.querySelectorAll('[data-regra]').forEach(el=>{
+        const ok=!!regras[el.dataset.regra];el.classList.toggle('vn-config-ok',ok);
+        el.setAttribute('aria-label',el.textContent+(ok?' — atendido':' — pendente'));
+    });
+    return regras;
+};
+function vnConfigMensagemAuth(erro,etapa){
+    const codigo=erro?.code, status=Number(erro?.status);
+    const mensagens={
+        current_password_required:'O serviço exigiu a confirmação da senha atual na alteração. Atualize a página e tente novamente. Se persistir, contate o administrador.',
+        current_password_invalid:'A senha atual não foi aceita. Confira a senha ou recupere seu acesso.',
+        invalid_credentials:'A senha atual não foi aceita. Confira a senha ou recupere seu acesso.',
+        same_password:'A nova senha precisa ser diferente da atual.',
+        weak_password:'O serviço de segurança recusou a nova senha. Escolha uma senha mais forte e não utilizada anteriormente.',
+        reauthentication_needed:'O serviço exige uma nova confirmação de identidade. Entre novamente; se persistir, use a recuperação de senha.',
+        reauthentication_not_valid:'A confirmação de identidade expirou ou não foi aceita. Entre novamente.',
+        session_not_found:'A sessão expirou. Entre novamente e tente alterar sua senha.',
+        session_expired:'A sessão expirou. Entre novamente e tente alterar sua senha.',
+        bad_jwt:'A sessão não é mais válida. Entre novamente.',
+        refresh_token_not_found:'A sessão expirou. Entre novamente.',
+        user_banned:'O acesso está bloqueado. Contate o responsável pela intranet.',
+        email_not_confirmed:'Seu e-mail ainda não foi confirmado. Procure o responsável pela intranet.',
+        over_request_rate_limit:'Muitas tentativas em pouco tempo. Aguarde alguns minutos antes de tentar novamente.',
+        request_timeout:'O serviço demorou para responder. Confira a conexão e tente novamente.'
+    };
+    if(Object.prototype.hasOwnProperty.call(mensagens,codigo))return mensagens[codigo];
+    if(status===429)return mensagens.over_request_rate_limit;
+    if(erro?.name==='AuthRetryableFetchError'||erro instanceof TypeError||status>=500)return 'Falha de conexão com o serviço de segurança. Aguarde e tente novamente.';
+    const fases={identidade:'Não foi possível confirmar a sessão atual.',credencial:'Não foi possível confirmar sua senha atual.',perfil:'Não foi possível consultar o status da sua conta.',alteracao:'O serviço não confirmou a alteração da senha.'};
+    return (fases[etapa]||'Não foi possível concluir a alteração.')+' Tente novamente ou contate o administrador.'+(status>=400&&status<600?' (HTTP '+status+')':'');
+}
 function vnConfigLimparCampos(){
     ['vnConfigSenhaAtual','vnConfigSenhaNova','vnConfigSenhaConfirmar'].forEach(id=>{const e=vnConfigEl(id);if(e)e.value='';});
+    window.validarSenhaConfiguracoesVonny();
 }
 function vnConfigBloquear(estado){
     vnConfigOcupado=estado;
@@ -407,7 +446,7 @@ window.fecharConfiguracoesVonny=function(){if(!vnConfigOcupado)vnConfigEl('vnCon
 window.cancelarConfiguracoesVonny=function(event){if(vnConfigOcupado)event.preventDefault();};
 window.abrirSenhaConfiguracoesVonny=function(){
     if(vnConfigOcupado||!vnConfigEl('vnConfigDialog')?.open||vnConta?.id!==vnConfigId||!window.estaAutenticadoVonny()||window.precisaTrocarSenhaVonny())return;
-    vnConfigStatus('');vnConfigEl('vnConfigSenhaForm').hidden=false;vnConfigEl('vnConfigSenhaAtual').focus();
+    vnConfigStatus('');vnConfigEl('vnConfigSenhaForm').hidden=false;window.validarSenhaConfiguracoesVonny();vnConfigEl('vnConfigSenhaAtual').focus();
 };
 window.cancelarSenhaConfiguracoesVonny=function(){
     if(vnConfigOcupado)return;vnConfigLimparCampos();vnConfigStatus('');vnConfigEl('vnConfigSenhaForm').hidden=true;
@@ -417,29 +456,44 @@ window.alterarSenhaConfiguracoesVonny=async function(event){
     if(vnConfigOcupado||!vnConfigEl('vnConfigDialog')?.open||!window.estaAutenticadoVonny()||window.precisaTrocarSenhaVonny()||!vnConfigId||vnConta?.id!==vnConfigId)return;
     const id=vnConfigId,geracao=vnGeracaoSessao;
     const atual=vnConfigEl('vnConfigSenhaAtual').value,nova=vnConfigEl('vnConfigSenhaNova').value,conf=vnConfigEl('vnConfigSenhaConfirmar').value;
-    if(!atual||!window.avaliarForcaSenhaVonny(nova).valida||nova!==conf||nova===atual){vnConfigStatus('Confira os requisitos, confirme a nova senha e escolha uma senha diferente da atual.',true);return;}
-    let cliente=null,alterada=false;
+    const regras=window.validarSenhaConfiguracoesVonny();
+    if(!atual){vnConfigStatus('Informe sua senha atual.',true);vnConfigEl('vnConfigSenhaAtual').focus();return;}
+    if(!nova){vnConfigStatus('Informe a nova senha.',true);vnConfigEl('vnConfigSenhaNova').focus();return;}
+    const faltam=[['tamanho','12 caracteres'],['maiuscula','letra maiúscula'],['minuscula','letra minúscula'],['numero','número'],['especial','caractere especial']].filter(([regra])=>!regras[regra]).map(([,texto])=>texto);
+    if(faltam.length){vnConfigStatus('A nova senha ainda precisa de: '+faltam.join(', ')+'.',true);vnConfigEl('vnConfigSenhaNova').focus();return;}
+    if(!regras.diferente){vnConfigStatus('A nova senha precisa ser diferente da atual.',true);vnConfigEl('vnConfigSenhaNova').focus();return;}
+    if(!regras.confirmacao){vnConfigStatus('A confirmação deve ser idêntica à nova senha.',true);vnConfigEl('vnConfigSenhaConfirmar').focus();return;}
+    let cliente=null,alterada=false,etapa='identidade';
     const aindaMesmaConta=()=>vnConfigId===id&&vnConta?.id===id&&vnGeracaoSessao===geracao&&window.estaAutenticadoVonny()&&!window.precisaTrocarSenhaVonny();
     vnConfigBloquear(true);vnConfigStatus('Confirmando sua identidade…');
     try{
         const db=obterClienteSupabase();
+        if(!db)throw Error('servico');
         const identidade=await db.auth.getUser();
-        if(identidade.error||identidade.data.user?.id!==id||!identidade.data.user.email||!aindaMesmaConta())throw Error('sessao');
+        if(identidade.error)throw identidade.error;
+        if(identidade.data?.user?.id!==id||!identidade.data?.user?.email||!aindaMesmaConta())throw Error('sessao');
         // Reautenticação em memória: jamais troca a sessão da aplicação ou de outra aba.
         cliente=obterClienteSupabase({auth:{storageKey:'vn-config-'+crypto.randomUUID(),persistSession:false,detectSessionInUrl:false,autoRefreshToken:false}});
         if(!cliente)throw Error('servico');
+        etapa='credencial';
         const login=await cliente.auth.signInWithPassword({email:identidade.data.user.email,password:atual});
-        if(login.error||!login.data.session||login.data.user?.id!==id||login.data.session.user?.id!==id)throw Error('credencial');
+        if(login.error)throw login.error;
+        if(!login.data?.session||login.data?.user?.id!==id||login.data?.session?.user?.id!==id)throw Error('sessao');
         if(!aindaMesmaConta())throw Error('sessao');
+        etapa='perfil';
         const perfil=await cliente.from('intranet_perfis').select('id,status').eq('id',id).maybeSingle();
-        if(perfil.error||perfil.data?.id!==id||perfil.data.status!=='ATIVO'||!aindaMesmaConta())throw Error('sessao');
+        if(perfil.error)throw perfil.error;
+        if(perfil.data?.id!==id||perfil.data.status!=='ATIVO'||!aindaMesmaConta())throw Error('sessao');
         vnConfigStatus('Salvando nova senha…');
-        const resultado=await cliente.auth.updateUser({password:nova});
-        if(resultado.error||resultado.data.user?.id!==id)throw Error('alteracao');
+        etapa='alteracao';
+        // O Auth exige current_password nesta mesma solicitação, mesmo após a reautenticação.
+        const resultado=await cliente.auth.updateUser({password:nova,current_password:atual});
+        if(resultado.error)throw resultado.error;
+        if(resultado.data?.user?.id!==id)throw Error('sessao');
         alterada=true;
-        if(aindaMesmaConta()&&typeof window.registrarHistoricoVonny==='function')window.registrarHistoricoVonny('EDITAR','Alterou a própria senha.','SEGURANCA');
+        if(aindaMesmaConta()&&typeof window.registrarHistoricoVonny==='function'){try{window.registrarHistoricoVonny('EDITAR','Alterou a própria senha.','SEGURANCA');}catch(_){}}
     }catch(e){
-        if(vnConfigId===id)vnConfigStatus(e.message==='credencial'?'Não foi possível confirmar a senha atual. Confira e tente novamente.':e.message==='sessao'?'A sessão mudou ou não está ativa. Entre novamente.':'Não foi possível alterar a senha. Tente novamente.',true);
+        if(vnConfigId===id)vnConfigStatus(e.message==='sessao'?'A sessão mudou ou a conta não está ativa. Entre novamente.':e.message==='servico'?'O serviço de segurança está indisponível. Atualize a página e tente novamente.':vnConfigMensagemAuth(e,etapa),true);
     }finally{
         if(cliente){try{await cliente.auth.signOut({scope:'local'});}catch(_){}}
         vnConfigLimparCampos();vnConfigBloquear(false);

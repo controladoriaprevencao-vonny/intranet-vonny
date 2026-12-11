@@ -105,6 +105,12 @@
 #vnConfigDialog .vn-config-fields{display:grid;gap:9px;margin-top:16px}
 #vnConfigDialog label{font-size:12px;font-weight:600;display:block;margin-bottom:4px}
 #vnConfigDialog .vn-config-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:12px}
+#vnConfigDialog .vn-config-checklist{margin-top:12px;padding:12px;border:1px solid var(--border-color);border-radius:10px;font-size:12px;background:var(--bg-card)}
+#vnConfigDialog .vn-config-checklist ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:5px}
+#vnConfigDialog .vn-config-checklist li:before{content:"○";display:inline-block;width:19px}
+#vnConfigDialog .vn-config-checklist li.vn-config-ok{color:#187b43;font-weight:600}
+html[data-theme="dark"] #vnConfigDialog .vn-config-checklist li.vn-config-ok{color:#70dc99}
+#vnConfigDialog .vn-config-checklist li.vn-config-ok:before{content:"✓"}
 #vnConfigDialog .vn-config-status{font-size:12px;line-height:1.5;margin-top:8px;overflow-wrap:anywhere}
 #vnConfigDialog .vn-config-error{color:#dc2626}
 #vnConfigDialog [hidden],#vnBtnConfiguracoes[hidden]{display:none!important}
@@ -227,13 +233,25 @@
     </section>
     <section class="vn-config-card">
       <div class="vn-config-row"><span class="vn-config-icon"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i></span><div><h3>Segurança da conta</h3><p class="vn-config-sub">Altere somente a sua senha com segurança.</p></div><button type="button" id="vnConfigAbrirSenha" onclick="window.abrirSenhaConfiguracoesVonny()">Alterar senha</button></div>
-      <form id="vnConfigSenhaForm" hidden onsubmit="window.alterarSenhaConfiguracoesVonny(event)">
+      <form id="vnConfigSenhaForm" hidden novalidate oninput="window.validarSenhaConfiguracoesVonny()" onsubmit="window.alterarSenhaConfiguracoesVonny(event)">
         <div class="vn-config-fields">
           <div><label for="vnConfigSenhaAtual">Senha atual</label><input id="vnConfigSenhaAtual" type="password" autocomplete="current-password" required></div>
           <div><label for="vnConfigSenhaNova">Nova senha</label><input id="vnConfigSenhaNova" type="password" autocomplete="new-password" required minlength="12"></div>
           <div><label for="vnConfigSenhaConfirmar">Confirmar nova senha</label><input id="vnConfigSenhaConfirmar" type="password" autocomplete="new-password" required minlength="12"></div>
         </div>
-        <p class="vn-config-sub">Use no mínimo 12 caracteres, com maiúscula, minúscula, número e símbolo. Após a alteração, entre novamente com a nova senha.</p>
+        <div class="vn-config-checklist" aria-label="Requisitos da nova senha">
+          <strong>Requisitos da nova senha</strong>
+          <ul id="vnConfigSenhaRegras">
+            <li data-regra="tamanho">Mínimo de 12 caracteres</li>
+            <li data-regra="maiuscula">Uma letra maiúscula</li>
+            <li data-regra="minuscula">Uma letra minúscula</li>
+            <li data-regra="numero">Um número</li>
+            <li data-regra="especial">Um caractere especial</li>
+            <li data-regra="diferente">Diferente da senha atual</li>
+            <li data-regra="confirmacao">Confirmação idêntica à nova senha</li>
+          </ul>
+        </div>
+        <p class="vn-config-sub">Após a alteração, entre novamente com a nova senha.</p>
         <div class="vn-config-actions"><button type="button" id="vnConfigCancelarSenha" onclick="window.cancelarSenhaConfiguracoesVonny()">Cancelar</button><button type="submit" id="vnConfigSalvarSenha" class="vn-config-main">Salvar nova senha</button></div>
       </form>
       <p id="vnConfigStatus" class="vn-config-status" role="status" aria-live="polite"></p>
@@ -320,6 +338,6 @@
     <!-- Login exclusivo pelo Supabase Auth; script legado não deve alterar a produção. -->
     <script src="js/auditoria-deposito.js?v=20261202-v10b-historico-central-dashboard"></script>
     <script src="js/controladoria-agenda.js?v=20261210-v7-agenda-compacta"></script>
-    <script src="js/main.js?v=20261211-validacao-link-v2"></script>
+    <script src="js/main.js?v=20261211-senha-config-v3"></script>
 </body>
 </html>

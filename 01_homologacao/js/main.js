@@ -3,6 +3,14 @@
 var vnUrlAcesso = new URL(window.location.href);
 var vnTokenLinkInicial = new URLSearchParams(vnUrlAcesso.hash.slice(1)).get('vn_recuperacao');
 var vnAbaRecuperacao = vnTokenLinkInicial !== null || vnUrlAcesso.searchParams.get('vn_acesso') === 'isolado';
+var vnLinkEmValidacao = vnTokenLinkInicial !== null;
+if (vnLinkEmValidacao) document.documentElement.setAttribute('data-vn-verificando-link','');
+function vnFinalizarValidacaoLink() {
+    vnLinkEmValidacao = false;
+    // Renderiza a tela correta antes de retirar a proteção visual.
+    window.atualizarInterfaceSessaoVonny();
+    document.documentElement.removeAttribute('data-vn-verificando-link');
+}
 if (vnTokenLinkInicial !== null) {
     vnUrlAcesso.hash = '';
     vnUrlAcesso.searchParams.set('vn_acesso','isolado');
@@ -321,7 +329,7 @@ window.atualizarInterfaceSessaoVonny = function() {
     var conta = window.obterContaLogadaVonny();
 
     if (loginOverlay) {
-        loginOverlay.style.display = autenticado ? 'none' : 'flex';
+        loginOverlay.style.display = autenticado || vnLinkEmValidacao ? 'none' : 'flex';
         if(autenticado&&document.getElementById('vnRecuperarForm')&&!document.getElementById('vnRecuperarForm').hidden)window.voltarLoginVonny?.();
     }
     if (trocaOverlay) {
@@ -1800,7 +1808,7 @@ async function vnInicializar() {
     if(campo) { campo.placeholder='E-mail cadastrado'; campo.type='email'; }
     window.atualizarInterfaceSessaoVonny();
     var db = obterClienteSupabase();
-    if(!db) { vnErro('vnLoginErro','Supabase não carregado. Confira a configuração e a ordem dos scripts.'); return; }
+    if(!db) { vnErro('vnLoginErro','Não foi possível validar o acesso. Confira sua conexão e solicite um novo link se necessário.'); if(vnLinkEmValidacao)vnFinalizarValidacaoLink(); return; }
     if (vnAbaRecuperacao) {
         // O único caminho para a sessão inicial é a verificação do token nesta aba.
         db.auth.onAuthStateChange(function(event) {
@@ -1827,6 +1835,7 @@ async function vnInicializar() {
         } finally {
             tokenAcesso = null;
             vnSessaoEmRestauracao = false;
+            vnFinalizarValidacaoLink();
         }
         return;
     }
@@ -1844,6 +1853,11 @@ async function vnInicializar() {
     });
 }
 if (document.readyState === 'complete') vnInicializar();
+else if (vnLinkEmValidacao) {
+    // O fluxo individual não espera imagens externas e outros recursos terminarem de carregar.
+    if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded',vnInicializar,{once:true});
+    else setTimeout(vnInicializar,0);
+}
 else window.addEventListener('load', vnInicializar, {once:true});
 
 /* #endregion */

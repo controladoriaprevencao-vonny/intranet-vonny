@@ -3,6 +3,14 @@
 var vnUrlAcesso = new URL(window.location.href);
 var vnTokenLinkInicial = new URLSearchParams(vnUrlAcesso.hash.slice(1)).get('vn_recuperacao');
 var vnAbaRecuperacao = vnTokenLinkInicial !== null || vnUrlAcesso.searchParams.get('vn_acesso') === 'isolado';
+var vnLinkEmValidacao = vnTokenLinkInicial !== null;
+if (vnLinkEmValidacao) document.documentElement.setAttribute('data-vn-verificando-link','');
+function vnFinalizarValidacaoLink() {
+    vnLinkEmValidacao = false;
+    // Renderiza a tela correta antes de retirar a proteção visual.
+    window.atualizarInterfaceSessaoVonny();
+    document.documentElement.removeAttribute('data-vn-verificando-link');
+}
 if (vnTokenLinkInicial !== null) {
     vnUrlAcesso.hash = '';
     vnUrlAcesso.searchParams.set('vn_acesso','isolado');
@@ -14,8 +22,8 @@ function vnOpcoesAuth(normal) {
     return vnAbaRecuperacao ? {auth:{storageKey:vnChaveAbaRecuperacao,persistSession:false,detectSessionInUrl:false,autoRefreshToken:true}} : normal;
 }
 // --- INICIALIZAÇÃO SEGURA E DINÂMICA DO SUPABASE ---
-function obterClienteSupabase() {
-    if (window._supabaseCliente) return window._supabaseCliente;
+function obterClienteSupabase(opcoesIsoladas) {
+    if (!opcoesIsoladas && window._supabaseCliente) return window._supabaseCliente;
 
     if (window.supabase) {
         var config = window._VN_PRODUCAO_SUPABASE || {};
@@ -27,6 +35,7 @@ function obterClienteSupabase() {
             !/^sb_publishable_/.test(keySupabase || '')) return null;
 
         try {
+            if (opcoesIsoladas) return window.supabase.createClient(urlSupabase, keySupabase, opcoesIsoladas);
             window._supabaseCliente = window.supabase.createClient(urlSupabase, keySupabase, vnOpcoesAuth({auth:{storageKey:'vn-producao-auth-v1',detectSessionInUrl:false}}));
             return window._supabaseCliente;
         } catch (e) {
@@ -326,7 +335,7 @@ window.atualizarInterfaceSessaoVonny = function() {
     var conta = window.obterContaLogadaVonny();
 
     if (loginOverlay) {
-        loginOverlay.style.display = autenticado ? 'none' : 'flex';
+        loginOverlay.style.display = autenticado || vnLinkEmValidacao ? 'none' : 'flex';
         if(autenticado&&document.getElementById('vnRecuperarForm')&&!document.getElementById('vnRecuperarForm').hidden)window.voltarLoginVonny?.();
     }
     if (trocaOverlay) {
@@ -352,6 +361,7 @@ sub.textContent = 'Olá, ' + (conta.nome || conta.usuario) + '! Defina sua nova 
         }
     }
 
+    vnAtualizarConfiguracoes(autenticado && !precisaTrocar, conta);
     [...window._VN_TODAS_VISOES,'vonny-life'].forEach(function(chave) {
         var navEl = document.getElementById('nav-' + chave);
         if (!navEl) return;
@@ -365,6 +375,149 @@ sub.textContent = 'Olá, ' + (conta.nome || conta.usuario) + '! Defina sua nova 
     });
 };
 
+
+// Configurações pessoais: independentes das visões e do grupo de lojas.
+var vnConfigOcupado=false, vnConfigId=null;
+function vnConfigEl(id){return document.getElementById(id);}
+function vnConfigStatus(msg,erro=false){
+    const el=vnConfigEl('vnConfigStatus');if(el){el.textContent=msg;el.classList.toggle('vn-config-error',erro);}
+}
+function vnConfigRegrasSenha(atual,nova,conf){
+    const regras=window.avaliarForcaSenhaVonny(nova);
+    return {...regras,diferente:!!atual&&!!nova&&nova!==atual,confirmacao:!!nova&&nova===conf};
+}
+window.validarSenhaConfiguracoesVonny=function(){
+    const atual=vnConfigEl('vnConfigSenhaAtual')?.value||'',nova=vnConfigEl('vnConfigSenhaNova')?.value||'',conf=vnConfigEl('vnConfigSenhaConfirmar')?.value||'';
+    const regras=vnConfigRegrasSenha(atual,nova,conf);
+    vnConfigEl('vnConfigSenhaRegras')?.querySelectorAll('[data-regra]').forEach(el=>{
+        const ok=!!regras[el.dataset.regra];el.classList.toggle('vn-config-ok',ok);
+        el.setAttribute('aria-label',el.textContent+(ok?' — atendido':' — pendente'));
+    });
+    return regras;
+};
+function vnConfigMensagemAuth(erro,etapa){
+    const codigo=erro?.code, status=Number(erro?.status);
+    const mensagens={
+        current_password_required:'O serviço exigiu a confirmação da senha atual na alteração. Atualize a página e tente novamente. Se persistir, contate o administrador.',
+        current_password_invalid:'Senha atual incorreta.',
+        invalid_credentials:'Senha atual incorreta.',
+        same_password:'A nova senha precisa ser diferente da atual.',
+        weak_password:'O serviço de segurança recusou a nova senha. Escolha uma senha mais forte e não utilizada anteriormente.',
+        reauthentication_needed:'O serviço exige uma nova confirmação de identidade. Entre novamente; se persistir, use a recuperação de senha.',
+        reauthentication_not_valid:'A confirmação de identidade expirou ou não foi aceita. Entre novamente.',
+        session_not_found:'A sessão expirou. Entre novamente e tente alterar sua senha.',
+        session_expired:'A sessão expirou. Entre novamente e tente alterar sua senha.',
+        bad_jwt:'A sessão não é mais válida. Entre novamente.',
+        refresh_token_not_found:'A sessão expirou. Entre novamente.',
+        user_banned:'O acesso está bloqueado. Contate o responsável pela intranet.',
+        email_not_confirmed:'Seu e-mail ainda não foi confirmado. Procure o responsável pela intranet.',
+        over_request_rate_limit:'Muitas tentativas em pouco tempo. Aguarde alguns minutos antes de tentar novamente.',
+        request_timeout:'O serviço demorou para responder. Confira a conexão e tente novamente.'
+    };
+    if(Object.prototype.hasOwnProperty.call(mensagens,codigo))return mensagens[codigo];
+    if(status===429)return mensagens.over_request_rate_limit;
+    if(erro?.name==='AuthRetryableFetchError'||erro instanceof TypeError||status>=500)return 'Falha de conexão com o serviço de segurança. Aguarde e tente novamente.';
+    const fases={identidade:'Não foi possível confirmar a sessão atual.',credencial:'Não foi possível confirmar sua senha atual.',perfil:'Não foi possível consultar o status da sua conta.',alteracao:'O serviço não confirmou a alteração da senha.'};
+    return (fases[etapa]||'Não foi possível concluir a alteração.')+' Tente novamente ou contate o administrador.'+(status>=400&&status<600?' (HTTP '+status+')':'');
+}
+function vnConfigLimparCampos(){
+    ['vnConfigSenhaAtual','vnConfigSenhaNova','vnConfigSenhaConfirmar'].forEach(id=>{const e=vnConfigEl(id);if(e)e.value='';});
+    window.validarSenhaConfiguracoesVonny();
+}
+function vnConfigBloquear(estado){
+    vnConfigOcupado=estado;
+    ['vnConfigFechar','vnConfigAbrirSenha','vnConfigCancelarSenha','vnConfigSalvarSenha','vnConfigSenhaAtual','vnConfigSenhaNova','vnConfigSenhaConfirmar','btnSairVonny'].forEach(id=>{const e=vnConfigEl(id);if(e)e.disabled=estado;});
+}
+function vnAtualizarConfiguracoes(liberado,conta){
+    const btn=vnConfigEl('vnBtnConfiguracoes'),d=vnConfigEl('vnConfigDialog');
+    if(btn)btn.hidden=!liberado;
+    if(d?.open&&(!liberado||conta?.id!==vnConfigId)){d.close();window.limparConfiguracoesVonny();}
+}
+window.limparConfiguracoesVonny=function(){
+    vnConfigId=null;vnConfigLimparCampos();vnConfigStatus('');
+    const f=vnConfigEl('vnConfigSenhaForm');if(f)f.hidden=true;
+    const n=vnConfigEl('vnConfigNome'),e=vnConfigEl('vnConfigEmail');if(n)n.textContent='Minha conta';if(e)e.textContent='';
+};
+window.abrirConfiguracoesVonny=function(){
+    if(!window.estaAutenticadoVonny()||window.precisaTrocarSenhaVonny()||vnConfigOcupado)return;
+    const d=vnConfigEl('vnConfigDialog');if(!d||d.open||!vnConta)return;
+    window.limparConfiguracoesVonny();vnConfigId=vnConta.id;
+    vnConfigEl('vnConfigNome').textContent=vnConta.nome||vnConta.usuario||'Minha conta';
+    vnConfigEl('vnConfigEmail').textContent=vnConta.email||'';
+    vnConfigEl('vnThemeSelect').value=document.documentElement.getAttribute('data-theme')||'dark';
+    d.showModal();
+};
+window.fecharConfiguracoesVonny=function(){if(!vnConfigOcupado)vnConfigEl('vnConfigDialog')?.close();};
+window.cancelarConfiguracoesVonny=function(event){if(vnConfigOcupado)event.preventDefault();};
+window.abrirSenhaConfiguracoesVonny=function(){
+    if(vnConfigOcupado||!vnConfigEl('vnConfigDialog')?.open||vnConta?.id!==vnConfigId||!window.estaAutenticadoVonny()||window.precisaTrocarSenhaVonny())return;
+    vnConfigStatus('');vnConfigEl('vnConfigSenhaForm').hidden=false;window.validarSenhaConfiguracoesVonny();vnConfigEl('vnConfigSenhaAtual').focus();
+};
+window.cancelarSenhaConfiguracoesVonny=function(){
+    if(vnConfigOcupado)return;vnConfigLimparCampos();vnConfigStatus('');vnConfigEl('vnConfigSenhaForm').hidden=true;
+};
+window.alterarSenhaConfiguracoesVonny=async function(event){
+    event.preventDefault();
+    if(vnConfigOcupado||!vnConfigEl('vnConfigDialog')?.open||!window.estaAutenticadoVonny()||window.precisaTrocarSenhaVonny()||!vnConfigId||vnConta?.id!==vnConfigId)return;
+    const id=vnConfigId,geracao=vnGeracaoSessao;
+    const atual=vnConfigEl('vnConfigSenhaAtual').value,nova=vnConfigEl('vnConfigSenhaNova').value,conf=vnConfigEl('vnConfigSenhaConfirmar').value;
+    const regras=window.validarSenhaConfiguracoesVonny();
+    if(!atual){vnConfigStatus('Informe sua senha atual.',true);vnConfigEl('vnConfigSenhaAtual').focus();return;}
+    if(!nova){vnConfigStatus('Informe a nova senha.',true);vnConfigEl('vnConfigSenhaNova').focus();return;}
+    const faltam=[['tamanho','12 caracteres'],['maiuscula','letra maiúscula'],['minuscula','letra minúscula'],['numero','número'],['especial','caractere especial']].filter(([regra])=>!regras[regra]).map(([,texto])=>texto);
+    if(faltam.length){vnConfigStatus('A nova senha ainda precisa de: '+faltam.join(', ')+'.',true);vnConfigEl('vnConfigSenhaNova').focus();return;}
+    if(!regras.diferente){vnConfigStatus('A nova senha precisa ser diferente da atual.',true);vnConfigEl('vnConfigSenhaNova').focus();return;}
+    if(!regras.confirmacao){vnConfigStatus('A confirmação deve ser idêntica à nova senha.',true);vnConfigEl('vnConfigSenhaConfirmar').focus();return;}
+    let cliente=null,alterada=false,etapa='identidade';
+    const aindaMesmaConta=()=>vnConfigId===id&&vnConta?.id===id&&vnGeracaoSessao===geracao&&window.estaAutenticadoVonny()&&!window.precisaTrocarSenhaVonny();
+    vnConfigBloquear(true);vnConfigStatus('Confirmando sua identidade…');
+    try{
+        const db=obterClienteSupabase();
+        if(!db)throw Error('servico');
+        const identidade=await db.auth.getUser();
+        if(identidade.error)throw identidade.error;
+        if(identidade.data?.user?.id!==id||!identidade.data?.user?.email||!aindaMesmaConta())throw Error('sessao');
+        // Reautenticação em memória: jamais troca a sessão da aplicação ou de outra aba.
+        cliente=obterClienteSupabase({auth:{storageKey:'vn-config-'+crypto.randomUUID(),persistSession:false,detectSessionInUrl:false,autoRefreshToken:false}});
+        if(!cliente)throw Error('servico');
+        etapa='credencial';
+        const login=await cliente.auth.signInWithPassword({email:identidade.data.user.email,password:atual});
+        if(login.error)throw login.error;
+        if(!login.data?.session||login.data?.user?.id!==id||login.data?.session?.user?.id!==id)throw Error('sessao');
+        if(!aindaMesmaConta())throw Error('sessao');
+        etapa='perfil';
+        const perfil=await cliente.from('intranet_perfis').select('id,status').eq('id',id).maybeSingle();
+        if(perfil.error)throw perfil.error;
+        if(perfil.data?.id!==id||perfil.data.status!=='ATIVO'||!aindaMesmaConta())throw Error('sessao');
+        vnConfigStatus('Salvando nova senha…');
+        etapa='alteracao';
+        // O Auth exige current_password nesta mesma solicitação, mesmo após a reautenticação.
+        const resultado=await cliente.auth.updateUser({password:nova,current_password:atual});
+        if(resultado.error)throw resultado.error;
+        if(resultado.data?.user?.id!==id)throw Error('sessao');
+        alterada=true;
+        if(aindaMesmaConta()&&typeof window.registrarHistoricoVonny==='function'){try{window.registrarHistoricoVonny('EDITAR','Alterou a própria senha.','SEGURANCA');}catch(_){}}
+    }catch(e){
+        if(vnConfigId===id)vnConfigStatus(e.message==='sessao'?'A sessão mudou ou a conta não está ativa. Entre novamente.':e.message==='servico'?'O serviço de segurança está indisponível. Atualize a página e tente novamente.':vnConfigMensagemAuth(e,etapa),true);
+    }finally{
+        if(cliente){try{await cliente.auth.signOut({scope:'local'});}catch(_){}}
+        vnConfigLimparCampos();vnConfigBloquear(false);
+    }
+    if(alterada&&aindaMesmaConta()){
+        // Não encerra uma conta diferente que possa ter assumido a aba.
+        const db=obterClienteSupabase();
+        try{
+            const sessao=await db.auth.getSession();
+            if(aindaMesmaConta()&&sessao.data.session?.user?.id===id){
+                await window.sairLoginVonny();
+                if(vnConta?.id===id)vnConfigStatus('Senha alterada. Saia e entre novamente com a nova senha.');
+                else alert('Senha alterada com sucesso. Entre novamente com a nova senha.');
+            }else if(aindaMesmaConta()){
+                vnLimparSessao();alert('Senha alterada com sucesso. Entre novamente com a nova senha.');
+            }
+        }catch(_){if(vnConfigId===id)vnConfigStatus('Senha alterada. Saia e entre novamente com a nova senha.');}
+    }
+};
 
 /* Recuperação individual: apenas Supabase Auth, sem consultar cadastros. */
 var vnRecuperacaoEmEnvio=false, vnRecuperacaoProximoEnvio=0;
@@ -1673,7 +1826,7 @@ async function vnInicializar() {
     if(campo) { campo.placeholder='E-mail cadastrado'; campo.type='email'; }
     window.atualizarInterfaceSessaoVonny();
     var db = obterClienteSupabase();
-    if(!db) { vnErro('vnLoginErro','Supabase não carregado. Confira a configuração e a ordem dos scripts.'); return; }
+    if(!db) { vnErro('vnLoginErro','Não foi possível validar o acesso. Confira sua conexão e solicite um novo link se necessário.'); if(vnLinkEmValidacao)vnFinalizarValidacaoLink(); return; }
     if (vnAbaRecuperacao) {
         // O único caminho para a sessão inicial é a verificação do token nesta aba.
         db.auth.onAuthStateChange(function(event) {
@@ -1700,6 +1853,7 @@ async function vnInicializar() {
         } finally {
             tokenAcesso = null;
             vnSessaoEmRestauracao = false;
+            vnFinalizarValidacaoLink();
         }
         return;
     }
@@ -1717,6 +1871,11 @@ async function vnInicializar() {
     });
 }
 if (document.readyState === 'complete') vnInicializar();
+else if (vnLinkEmValidacao) {
+    // O fluxo individual não espera imagens externas e outros recursos terminarem de carregar.
+    if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded',vnInicializar,{once:true});
+    else setTimeout(vnInicializar,0);
+}
 else window.addEventListener('load', vnInicializar, {once:true});
 
 /* #endregion */

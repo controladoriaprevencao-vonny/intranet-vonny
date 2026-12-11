@@ -1,3 +1,18 @@
+// Link individual: separar a sessão antes de qualquer inicialização do SDK.
+// O marcador de URL não contém credenciais e mantém a aba isolada ao recarregar.
+var vnUrlAcesso = new URL(window.location.href);
+var vnTokenLinkInicial = new URLSearchParams(vnUrlAcesso.hash.slice(1)).get('vn_recuperacao');
+var vnAbaRecuperacao = vnTokenLinkInicial !== null || vnUrlAcesso.searchParams.get('vn_acesso') === 'isolado';
+if (vnTokenLinkInicial !== null) {
+    vnUrlAcesso.hash = '';
+    vnUrlAcesso.searchParams.set('vn_acesso','isolado');
+    window.history.replaceState(null,'',vnUrlAcesso.pathname + vnUrlAcesso.search);
+}
+// Sem localStorage, sem canal de sessão compartilhado; chave distinta a cada página.
+var vnChaveAbaRecuperacao = vnAbaRecuperacao ? 'vn-acesso-isolado-' + crypto.randomUUID() : null;
+function vnOpcoesAuth(normal) {
+    return vnAbaRecuperacao ? {auth:{storageKey:vnChaveAbaRecuperacao,persistSession:false,detectSessionInUrl:false,autoRefreshToken:true}} : normal;
+}
 // --- INICIALIZAÇÃO SEGURA E DINÂMICA DO SUPABASE ---
 function obterClienteSupabase() {
     if (window._supabaseCliente) return window._supabaseCliente;
@@ -12,7 +27,7 @@ function obterClienteSupabase() {
             !/^sb_publishable_/.test(keySupabase || '')) return null;
 
         try {
-            window._supabaseCliente = window.supabase.createClient(urlSupabase, keySupabase, {auth:{storageKey:'vn-producao-auth-v1'}});
+            window._supabaseCliente = window.supabase.createClient(urlSupabase, keySupabase, vnOpcoesAuth({auth:{storageKey:'vn-producao-auth-v1',detectSessionInUrl:false}}));
             return window._supabaseCliente;
         } catch (e) {
             console.error('Erro ao criar cliente Supabase:', e);
@@ -136,6 +151,7 @@ window.reenviarEmailUsuarioVonny = async function(idUsuario) {
 var vnConta = null;
 var vnUsuarios = [];
 var vnRecuperacao = false;
+var vnIdRecuperacao = null;
 var vnTrocaObrigatoria = false;
 var vnGeracaoSessao = 0;
 var vnSessaoEmRestauracao = false;
@@ -161,6 +177,7 @@ function vnLimparSessao() {
     document.documentElement.removeAttribute('data-vn-grupo-restrito');
     vnUsuarios = [];
     vnRecuperacao = false;
+    vnIdRecuperacao = null;
     vnTrocaObrigatoria = false;
     var app = document.getElementById('app-container');
     if (app) app.replaceChildren();
@@ -179,11 +196,12 @@ async function vnRestaurarSessao(abrirModulo) {
     var { data, error } = await db.auth.getUser();
     if (geracao !== vnGeracaoSessao) return false;
     if (error || !data.user) { vnLimparSessao(); return false; }
+    if (vnRecuperacao && (!vnAbaRecuperacao || !vnIdRecuperacao || data.user.id !== vnIdRecuperacao)) throw Error('A sessão não pertence à conta do link.');
     var perfil = await db.from('intranet_perfis').select(vnCamposPerfil).eq('id', data.user.id).maybeSingle();
     if (geracao !== vnGeracaoSessao) return false;
     if (perfil.error) throw perfil.error;
     if (!perfil.data || perfil.data.status !== 'ATIVO') {
-        await db.auth.signOut();
+        await db.auth.signOut({scope:'local'});
         vnLimparSessao();
         vnErro('vnLoginErro', 'Conta sem perfil ativo. Procure o administrador.');
         return false;
@@ -318,7 +336,7 @@ window.atualizarInterfaceSessaoVonny = function() {
             garantirControlesCodigoEmailNaTrocaSenha();
             var sub = document.getElementById('vnTrocaSenhaSubtitulo');
             if (sub && conta) {
-sub.textContent = 'Olá, ' + (conta.nome || conta.usuario) + '! Defina sua nova senha segura.';
+sub.textContent = 'Olá, ' + (conta.nome || conta.usuario) + '! Defina sua nova senha segura.' + (vnRecuperacao ? ' Conta vinculada ao link: ' + conta.email : '');
 
             }
             window.validarIndicadoresSenhaVonny();
@@ -390,7 +408,7 @@ window.realizarLoginVonny = async function(event) {
     if (!email.includes('@') || !password) {
         vnErro('vnLoginErro', 'Informe seu e-mail cadastrado e sua senha.'); return;
     }
-    if (vnSessaoEmRestauracao) return;
+    if (vnSessaoEmRestauracao || vnRecuperacao || vnIdRecuperacao) return;
     vnSessaoEmRestauracao = true;
     try {
         var db = obterClienteSupabase();
@@ -410,14 +428,27 @@ window.realizarLoginVonny = async function(event) {
 };
 window.confirmarTrocaSenhaObrigatoriaVonny = async function(event) {
     if (event) event.preventDefault();
-    if (!vnConta || !window.precisaTrocarSenhaVonny()) return;
+    if (!vnConta || !window.precisaTrocarSenhaVonny() || vnSessaoEmRestauracao) return;
     var nova = document.getElementById('vnNovaSenhaInput');
     var conf = document.getElementById('vnConfirmarSenhaInput');
     var senha = nova ? nova.value : '';
     if (!window.avaliarForcaSenhaVonny(senha).valida || senha !== (conf ? conf.value : '')) {
         vnErro('vnTrocaSenhaErro', 'Use 12 caracteres, maiúscula, minúscula, número e símbolo. Confirme a senha.'); return;
     }
+    vnSessaoEmRestauracao = true;
+    var acessoIndividual = vnRecuperacao;
     try {
+        if (acessoIndividual) {
+            var db = obterClienteSupabase();
+            var identidade = await db.auth.getUser();
+            if (!vnAbaRecuperacao || !vnIdRecuperacao || vnConta?.id !== vnIdRecuperacao ||
+                identidade.error || identidade.data.user?.id !== vnIdRecuperacao) {
+                try { await db.auth.signOut({scope:'local'}); } catch(_) {}
+                vnLimparSessao();
+                vnErro('vnLoginErro','Conta do link não confirmada. Solicite outro e-mail.');
+                return;
+            }
+        }
         if (vnTrocaObrigatoria) {
             await vnChamarGestaoUsuarios({acao:'trocar_senha', senha:senha});
             var refresh = await obterClienteSupabase().auth.refreshSession();
@@ -426,12 +457,24 @@ window.confirmarTrocaSenhaObrigatoriaVonny = async function(event) {
             var { error } = await obterClienteSupabase().auth.updateUser({password: senha});
             if (error) throw error;
         }
-        vnRecuperacao = false;
         if (nova) nova.value = ''; if (conf) conf.value = '';
         vnErro('vnTrocaSenhaErro', '');
+        if (acessoIndividual) {
+            var emailConfirmado = vnConta?.email || '';
+            try { await obterClienteSupabase().auth.signOut({scope:'local'}); } catch(_) {}
+            vnLimparSessao();
+            var campoLogin = document.getElementById('vnLoginUsuario');
+            if (campoLogin) campoLogin.value = emailConfirmado;
+            vnErro('vnLoginErro','');
+            alert('Senha alterada com sucesso. Entre com seu e-mail e a nova senha.');
+            return;
+        }
+        vnRecuperacao = false;
+        vnIdRecuperacao = null;
         await vnRestaurarSessao(true);
         if (!window.precisaTrocarSenhaVonny()) alert('Senha alterada com sucesso.');
     } catch (e) { vnErro('vnTrocaSenhaErro', e.message || 'Não foi possível alterar a senha.'); }
+    finally { vnSessaoEmRestauracao = false; }
 };
 window.sairLoginVonny = async function() {
     try {
@@ -1624,25 +1667,45 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)void vnAtu
 setInterval(()=>void vnAtualizarPermissoesSessao(),30000);
 
 async function vnInicializar() {
-    // O link recebido por e-mail contém um token de uso único no fragmento.
-    var hashAcesso = new URLSearchParams(window.location.hash.slice(1));
-    var tokenAcesso = hashAcesso.get('vn_recuperacao');
-    if (tokenAcesso) {
-        window.history.replaceState(null, '', window.location.pathname + window.location.search);
-        if (!confirm('Abrir o link de acesso recebido por e-mail para definir uma senha? Isso trocará a sessão atual, se houver.')) tokenAcesso = null;
-    }
-    // Nunca remover dados legados de produção: os ambientes compartilham a origem do navegador.
+    var tokenAcesso = vnTokenLinkInicial;
+    vnTokenLinkInicial = null;
     var campo = document.getElementById('vnLoginUsuario');
     if(campo) { campo.placeholder='E-mail cadastrado'; campo.type='email'; }
     window.atualizarInterfaceSessaoVonny();
     var db = obterClienteSupabase();
     if(!db) { vnErro('vnLoginErro','Supabase não carregado. Confira a configuração e a ordem dos scripts.'); return; }
-    if (tokenAcesso) vnSessaoEmRestauracao = true;
+    if (vnAbaRecuperacao) {
+        // O único caminho para a sessão inicial é a verificação do token nesta aba.
+        db.auth.onAuthStateChange(function(event) {
+            if (event === 'SIGNED_OUT') vnLimparSessao();
+        });
+        if (tokenAcesso === null) {
+            vnErro('vnLoginErro','Aba de acesso individual. Entre com seu e-mail e senha ou solicite um novo link.');
+            return;
+        }
+        vnSessaoEmRestauracao = true;
+        try {
+            if (!/^[A-Za-z0-9_-]{16,256}$/.test(tokenAcesso)) throw Error('Link inválido ou expirado. Solicite outro e-mail.');
+            var resultado = await db.auth.verifyOtp({token_hash:tokenAcesso,type:'recovery'});
+            if (resultado.error || !resultado.data.session || !resultado.data.user ||
+                resultado.data.user.id !== resultado.data.session.user?.id) throw Error('Link inválido ou expirado. Solicite outro e-mail.');
+            vnIdRecuperacao = resultado.data.user.id;
+            vnRecuperacao = true;
+            if (!await vnRestaurarSessao(false) || !vnConta || vnConta.id !== vnIdRecuperacao) throw Error('Não foi possível confirmar a conta do link.');
+            window.atualizarInterfaceSessaoVonny();
+        } catch(e) {
+            try { await db.auth.signOut({scope:'local'}); } catch(_) {}
+            vnLimparSessao();
+            vnErro('vnLoginErro','Link inválido, expirado ou conta indisponível. Solicite um novo e-mail de acesso.');
+        } finally {
+            tokenAcesso = null;
+            vnSessaoEmRestauracao = false;
+        }
+        return;
+    }
     db.auth.onAuthStateChange(function(event, session) {
-        if (event === 'PASSWORD_RECOVERY') vnRecuperacao = true;
         if (event === 'SIGNED_OUT') { vnLimparSessao(); return; }
-        if (event === 'INITIAL_SESSION' || event === 'PASSWORD_RECOVERY') {
-            if (!session) return;
+        if (event === 'INITIAL_SESSION' && session) {
             setTimeout(async function(){
                 if (vnSessaoEmRestauracao) return;
                 vnSessaoEmRestauracao = true;
@@ -1652,20 +1715,6 @@ async function vnInicializar() {
             },0);
         }
     });
-    if (tokenAcesso) {
-        try {
-            var resultado = await db.auth.verifyOtp({token_hash:tokenAcesso,type:'recovery'});
-            if (resultado.error || !resultado.data.session) throw new Error('Link inválido ou expirado. Solicite o reenvio ao administrador.');
-            vnRecuperacao = true;
-            if (!await vnRestaurarSessao(false)) return;
-            window.atualizarInterfaceSessaoVonny();
-        } catch(e) {
-            vnErro('vnLoginErro',e.message || 'Não foi possível validar o link. Solicite outro e-mail.');
-        } finally {
-            tokenAcesso = null;
-            vnSessaoEmRestauracao = false;
-        }
-    }
 }
 if (document.readyState === 'complete') vnInicializar();
 else window.addEventListener('load', vnInicializar, {once:true});

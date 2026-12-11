@@ -2,6 +2,24 @@
 <html lang="pt-BR" data-theme="dark">
 <head>
     <meta charset="UTF-8">
+    <!-- Links individuais não devem exibir o login durante a validação. -->
+    <script>
+        if (new URLSearchParams(location.hash.slice(1)).has('vn_recuperacao')) {
+            document.documentElement.setAttribute('data-vn-verificando-link','');
+        }
+    </script>
+    <style>
+        #vnValidandoLinkOverlay {display:none;position:fixed;inset:0;z-index:100001;background:var(--bg-main,#111827);align-items:center;justify-content:center;padding:20px;color:var(--text-dark,#fff);text-align:center}
+        html[data-vn-verificando-link] #vnValidandoLinkOverlay {display:flex}
+        html[data-vn-verificando-link] #vnLoginOverlay {display:none!important}
+        html[data-theme="vonny"] #vnValidandoLinkOverlay {background:linear-gradient(135deg,#3e1029,#9e1957,#e73582)}
+        html[data-theme="light"] #vnValidandoLinkOverlay {background:#eef2f6}
+        #vnValidandoLinkOverlay .vn-validando-card {background:var(--bg-card,#27272a);color:var(--text-dark,#fff);border:1px solid var(--border-color,#444);border-radius:20px;padding:28px;width:min(100%,420px);box-shadow:0 20px 50px #0003}
+        .vn-validando-spinner {width:38px;height:38px;display:block;margin:0 auto 18px;border:4px solid var(--border-color,#888);border-top-color:#e73582;border-radius:50%;animation:vn-validando-spin .9s linear infinite}
+        @keyframes vn-validando-spin {to {transform:rotate(360deg)}}
+        @media(prefers-reduced-motion:reduce){.vn-validando-spinner {animation:none}}
+    </style>
+
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Vonný Cosméticos - Intranet Corporativa</title>
     
@@ -66,8 +84,51 @@
 @media(max-width:600px){.vn-access-dialog>div,.vn-access-head{padding:15px}.vn-access-stat{padding:10px}.vn-access-stat strong{font-size:24px}.vn-access-foot button{width:100%}}
 </style>
 <style>.vn-access-danger{color:#cf334a!important;border-color:#cf334a!important;background:transparent!important}.vn-access-danger:hover:not(:disabled){color:white!important;background:#b42338!important}.vn-access-danger:disabled{opacity:.42;cursor:not-allowed}</style>
+<style>
+#vnConfigDialog{width:min(680px,calc(100vw - 28px));max-height:calc(100dvh - 28px);padding:0;margin:auto;border:1px solid var(--border-color);border-radius:20px;background:var(--bg-card);color:var(--text-dark);box-shadow:0 22px 80px #0005;overflow:auto}
+#vnConfigDialog::backdrop{background:#19101dc0;backdrop-filter:blur(3px)}
+#vnConfigDialog .vn-config-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:22px 24px;border-bottom:1px solid var(--border-color);background:var(--bg-main)}
+#vnConfigDialog h2,#vnConfigDialog h3,#vnConfigDialog p{margin:0}
+#vnConfigDialog h2{font-size:23px;color:var(--primary)}
+#vnConfigDialog h3{font-size:15px}
+#vnConfigDialog .vn-config-sub{font-size:12px;opacity:.8;line-height:1.5;margin-top:4px;overflow-wrap:anywhere}
+#vnConfigDialog .vn-config-body{display:grid;gap:14px;padding:20px 24px}
+#vnConfigDialog .vn-config-card{padding:16px;background:var(--bg-main);border:1px solid var(--border-color);border-radius:14px}
+#vnConfigDialog .vn-config-row{display:flex;align-items:center;gap:12px}
+#vnConfigDialog .vn-config-row>div:nth-child(2){flex:1;min-width:0}
+#vnConfigDialog .vn-config-icon{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--bg-card);color:var(--primary);border:1px solid var(--border-color);font-size:17px;flex-shrink:0}
+#vnConfigDialog input,#vnConfigDialog select{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--border-color);border-radius:9px;background:var(--bg-card);color:var(--text-dark);font:inherit;font-size:13px}
+#vnConfigDialog button{cursor:pointer;font:inherit;font-size:13px;padding:10px 14px;border:1px solid var(--border-color);border-radius:9px;background:var(--bg-card);color:var(--text-dark);font-weight:600}
+#vnConfigDialog button:disabled{opacity:.55;cursor:wait}
+#vnConfigDialog .vn-config-main{color:#fff;background:#a61757;border-color:#a61757}
+#vnConfigDialog .vn-config-logout{color:#dc2626;border-color:#dc262677}
+#vnConfigDialog .vn-config-fields{display:grid;gap:9px;margin-top:16px}
+#vnConfigDialog label{font-size:12px;font-weight:600;display:block;margin-bottom:4px}
+#vnConfigDialog .vn-config-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:12px}
+#vnConfigDialog .vn-config-checklist{margin-top:12px;padding:12px;border:1px solid var(--border-color);border-radius:10px;font-size:12px;background:var(--bg-card)}
+#vnConfigDialog .vn-config-checklist ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:5px}
+#vnConfigDialog .vn-config-checklist li:before{content:"○";display:inline-block;width:19px}
+#vnConfigDialog .vn-config-checklist li.vn-config-ok{color:#187b43;font-weight:600}
+html[data-theme="dark"] #vnConfigDialog .vn-config-checklist li.vn-config-ok{color:#70dc99}
+#vnConfigDialog .vn-config-checklist li.vn-config-ok:before{content:"✓"}
+#vnConfigDialog .vn-config-status{font-size:12px;line-height:1.5;margin-top:8px;overflow-wrap:anywhere}
+#vnConfigDialog .vn-config-error{color:#dc2626}
+#vnConfigDialog [hidden],#vnBtnConfiguracoes[hidden]{display:none!important}
+@media(max-width:480px){#vnConfigDialog .vn-config-head,#vnConfigDialog .vn-config-body{padding:16px}#vnConfigDialog .vn-config-row{flex-wrap:wrap}#vnConfigDialog .vn-config-row>div:nth-child(2){min-width:100px}}
+</style>
 </head>
 <body>
+    <div id="vnValidandoLinkOverlay" role="status" aria-live="polite" aria-label="Validação do link de acesso">
+        <div class="vn-validando-card">
+            <img src="assets/logo.png" alt="Vonný Cosméticos" style="max-width:145px;margin-bottom:18px;">
+            <span class="vn-validando-spinner" aria-hidden="true"></span>
+            <h2 style="font-size:19px;margin:0 0 8px">Validando seu link de acesso</h2>
+            <p style="font-size:13px;line-height:1.5;margin:0">Por segurança, estamos confirmando a conta vinculada ao link. Em instantes você poderá definir sua nova senha.</p>
+            <p style="font-size:12px;opacity:.76;margin:12px 0 0">Não é necessário entrar na intranet para esta etapa.</p>
+        </div>
+    </div>
+
+
 
     <div id="vnLoginOverlay" style="position:fixed;inset:0;z-index:99999;background:var(--bg-main);display:flex;align-items:center;justify-content:center;padding:20px;overflow-y:auto;">
         <div style="width:100%;max-width:400px;background:var(--bg-card);border:1px solid var(--border-color);border-radius:16px;padding:30px 26px;box-shadow:0 20px 50px rgba(0,0,0,0.45);">
@@ -158,6 +219,48 @@
         </div>
     </div>
 
+<dialog id="vnConfigDialog" aria-labelledby="vnConfigTitulo" oncancel="window.cancelarConfiguracoesVonny(event)" onclose="window.limparConfiguracoesVonny()">
+  <div class="vn-config-head">
+    <div><h2 id="vnConfigTitulo">Configurações</h2><p class="vn-config-sub">Personalize sua experiência e proteja sua conta.</p></div>
+    <button type="button" id="vnConfigFechar" onclick="window.fecharConfiguracoesVonny()" aria-label="Fechar configurações"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+  </div>
+  <div class="vn-config-body">
+    <section class="vn-config-card vn-config-row">
+      <span class="vn-config-icon"><i class="fa-solid fa-user" aria-hidden="true"></i></span><div><h3 id="vnConfigNome">Minha conta</h3><p class="vn-config-sub" id="vnConfigEmail"></p></div>
+    </section>
+    <section class="vn-config-card">
+      <div class="vn-config-row"><span class="vn-config-icon"><i class="fa-solid fa-palette" aria-hidden="true"></i></span><div><h3>Aparência</h3><p class="vn-config-sub">Escolha o tema de toda a intranet. A preferência fica salva neste navegador.</p></div></div>
+      <div style="margin-top:12px"><label for="vnThemeSelect">Tema visual</label><select id="vnThemeSelect" onchange="vnAplicarTema(this.value)"><option value="dark">Modo Escuro</option><option value="light">Modo Claro</option><option value="vonny">Padrão Vonný</option></select></div>
+    </section>
+    <section class="vn-config-card">
+      <div class="vn-config-row"><span class="vn-config-icon"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i></span><div><h3>Segurança da conta</h3><p class="vn-config-sub">Altere somente a sua senha com segurança.</p></div><button type="button" id="vnConfigAbrirSenha" onclick="window.abrirSenhaConfiguracoesVonny()">Alterar senha</button></div>
+      <form id="vnConfigSenhaForm" hidden novalidate oninput="window.validarSenhaConfiguracoesVonny()" onsubmit="window.alterarSenhaConfiguracoesVonny(event)">
+        <div class="vn-config-fields">
+          <div><label for="vnConfigSenhaAtual">Senha atual</label><input id="vnConfigSenhaAtual" type="password" autocomplete="current-password" required></div>
+          <div><label for="vnConfigSenhaNova">Nova senha</label><input id="vnConfigSenhaNova" type="password" autocomplete="new-password" required minlength="12"></div>
+          <div><label for="vnConfigSenhaConfirmar">Confirmar nova senha</label><input id="vnConfigSenhaConfirmar" type="password" autocomplete="new-password" required minlength="12"></div>
+        </div>
+        <div class="vn-config-checklist" aria-label="Requisitos da nova senha">
+          <strong>Requisitos da nova senha</strong>
+          <ul id="vnConfigSenhaRegras">
+            <li data-regra="tamanho">Mínimo de 12 caracteres</li>
+            <li data-regra="maiuscula">Uma letra maiúscula</li>
+            <li data-regra="minuscula">Uma letra minúscula</li>
+            <li data-regra="numero">Um número</li>
+            <li data-regra="especial">Um caractere especial</li>
+            <li data-regra="diferente">Diferente da senha atual</li>
+            <li data-regra="confirmacao">Confirmação idêntica à nova senha</li>
+          </ul>
+        </div>
+        <p class="vn-config-sub">Após a alteração, entre novamente com a nova senha.</p>
+        <div class="vn-config-actions"><button type="button" id="vnConfigCancelarSenha" onclick="window.cancelarSenhaConfiguracoesVonny()">Cancelar</button><button type="submit" id="vnConfigSalvarSenha" class="vn-config-main">Salvar nova senha</button></div>
+      </form>
+      <p id="vnConfigStatus" class="vn-config-status" role="status" aria-live="polite"></p>
+    </section>
+    <section class="vn-config-card vn-config-row"><span class="vn-config-icon"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i></span><div><h3>Encerrar sessão</h3><p class="vn-config-sub">Saia da sua conta neste acesso.</p></div><button type="button" class="vn-config-logout" id="btnSairVonny" onclick="window.sairLoginVonny()">Sair</button></section>
+  </div>
+</dialog>
+
     <aside>
         <div style="display:flex;flex-direction:column;flex-grow:1;">
             <div class="logo-area">
@@ -201,13 +304,8 @@
         </div>
 
         <div class="sidebar-footer" style="opacity:1;text-align:left;">
-            <label for="vnThemeSelect" style="display:block;font-size:11px;font-weight:700;margin:0 0 5px;color:var(--text-dark);">APARÊNCIA</label>
-            <select id="vnThemeSelect" class="theme-toggle" onchange="vnAplicarTema(this.value)" style="width:100%;">
-                <option value="dark">Modo Escuro</option><option value="light">Modo Claro</option><option value="vonny">Padrão Vonný</option>
-            </select>
-            <button class="theme-toggle" id="btnSairVonny" onclick="window.sairLoginVonny()" style="width:100%;justify-content:center;margin-top:8px;border-color:rgba(239,68,68,0.45);color:#EF4444;">
-                <i class="fa-solid fa-right-from-bracket"></i>
-                <span>Sair</span>
+            <button class="theme-toggle" id="vnBtnConfiguracoes" type="button" hidden onclick="window.abrirConfiguracoesVonny()" style="width:100%;justify-content:center;">
+                <i class="fa-solid fa-gear" aria-hidden="true"></i><span>Configurações</span>
             </button>
         </div>
     </aside>
@@ -238,6 +336,6 @@
     <!-- Login exclusivo pelo Supabase Auth; script legado não deve alterar a produção. -->
     <script src="js/auditoria-deposito.js?v=20261202-prod-v11"></script>
     <script src="js/controladoria-agenda.js?v=20261210-prod-v12"></script>
-    <script src="js/main.js?v=20261211-acesso-isolado-v1"></script>
+    <script src="js/main.js?v=20261211-prod-config-v4"></script>
 </body>
 </html>

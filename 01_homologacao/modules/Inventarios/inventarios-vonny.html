@@ -51,8 +51,8 @@
  </div>
  <div class="vn-inv-notice"><strong>Ambiente de testes — acesso administrativo.</strong> Use dados fictícios ou autorizados. O inventário permanece somente nesta tela; sair, recarregar ou trocar de módulo descarta os dados. Nenhum saldo, contagem ou validade é enviado ao banco. Acesso de lojas e gravação central permanecem desativados.</div>
  <div class="vn-inv-panel">
-  <div class="vn-inv-flex" style="justify-content:space-between"><div><h3>1. Importar saldo do SAP</h3><p class="vn-inv-muted" style="margin-top:6px">Copie o relatório ZPIT SALDO ESTOQUE com cabeçalho ou importe um arquivo de uma única loja. Até 50.000 registros.</p></div><span id="vnInvCenter" class="vn-inv-kicker"></span></div>
-  <textarea id="vnInvPaste" aria-label="Colar relatório do SAP" placeholder="Cole aqui as 10 colunas do SAP com o cabeçalho. Dados copiados em formato de tabela são importados automaticamente."></textarea>
+  <div class="vn-inv-flex" style="justify-content:space-between"><div><h3>1. Importar saldo do SAP</h3><p class="vn-inv-muted" style="margin-top:6px">Importe o relatório ZPIT SALDO ESTOQUE original ou cole a tabela de uma única loja. O cabeçalho é localizado automaticamente, inclusive nas linhas 1 ou 6. Até 50.000 registros.</p></div><span id="vnInvCenter" class="vn-inv-kicker"></span></div>
+  <textarea id="vnInvPaste" aria-label="Colar relatório do SAP" placeholder="Cole o relatório SAP completo ou somente a tabela com as 10 colunas. Não é necessário apagar as linhas iniciais."></textarea>
   <div class="vn-inv-flex"><button id="vnInvImport" type="button"><i class="fa-solid fa-paste"></i> Importar texto colado</button><label class="vn-inv-file"><i class="fa-solid fa-file-excel"></i> Selecionar XLSX / CSV / TXT<input id="vnInvFile" type="file" accept=".xlsx,.csv,.tsv,.txt" aria-label="Importar arquivo SAP"></label><button id="vnInvClear" type="button" disabled>Limpar inventário</button></div>
   <p id="vnInvMsg" role="status" aria-live="polite"></p>
  </div>

@@ -6,7 +6,28 @@ const SAP=['EAN','Cod. Mater','Texto breve de material','Util Livre','Depósito'
 const FINAL=[...SAP.slice(0,4),'Contagem','Divergência','Validade','Situação',...SAP.slice(4)];
 const clean=v=>String(v??'').trim();
 const normalize=v=>clean(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
-const aliases=[['ean','codigoean','codigo de barras'],['codmater','material','codigomaterial'],['textobrevedematerial','textobrevematerial','descricao'],['utillivre','utilizacaolivre','estoque'],['deposito'],['centro','loja'],['prmedio','precomedio'],['vlrutliv','valutilizlivre'],['gpmercad','grupodemercadorias'],['denomgrup','denominacaogrupo']].map(a=>a.map(normalize));
+const aliases=[['ean','codigoean','codigo de barras'],['codmater','material','codigomaterial','código do material'],['textobrevedematerial','textobrevematerial','descricao'],['utillivre','utilizacaolivre','estoque'],['deposito'],['centro','loja'],['prmedio','precomedio'],['vlrutliv','valutilizlivre','valor utilizado livre','valor utilização livre'],['gpmercad','grupodemercadoria','grupodemercadorias'],['denomgrup','denominacaogrupo','denominação do grupo de mercadoria','denominação do grupo de mercadorias']].map(a=>a.map(normalize));
+// Procura pelas dez colunas do SAP, independentemente das linhas de título/metadados.
+function findHeader(input){
+ let best={index:-1,map:aliases.map(()=>-1),score:0,duplicate:false};
+ for(let index=0;index<input.length;index++){
+  const row=input[index];if(!Array.isArray(row)||row.length<2)continue;
+  const cols=row.map(normalize);
+  const hits=aliases.map(a=>cols.reduce((ids,x,j)=>{if(a.includes(x))ids.push(j);return ids;},[]));
+  const map=hits.map(ids=>ids[0]??-1),score=map.filter(j=>j>=0).length;
+  const duplicate=hits.some(ids=>ids.length>1)||new Set(map.filter(j=>j>=0)).size!==score;
+  const candidate={index,map,score,duplicate};
+  if(score===SAP.length&&!duplicate)return candidate;
+  if(score>best.score||(score===best.score&&best.duplicate&&!duplicate))best=candidate;
+ }
+ return best;
+}
+function requireHeader(input){
+ const header=findHeader(input);
+ if(header.score<SAP.length)throw Error(header.score?'Cabeçalho SAP incompleto na linha '+(header.index+1)+'. Faltando: '+SAP.filter((_,i)=>header.map[i]<0).join(', ')+'.':'Não foi localizado o cabeçalho do SAP. Importe o relatório completo (com título e informações iniciais) ou somente a tabela com as 10 colunas.');
+ if(header.duplicate)throw Error('Cabeçalho SAP duplicado ou ambíguo na linha '+(header.index+1)+'.');
+ return header;
+}
 function number(v,label,optional=false){
  if(v===null||v===undefined||clean(v)===''){if(optional)return null;throw Error(label+': informe um número.');}
  let s=typeof v==='number'?v:clean(v).replace(/^R\$\s*/,'').replace(/\s/g,'');
@@ -16,9 +37,7 @@ function number(v,label,optional=false){
  }
  const n=Number(s);if(!Number.isFinite(n))throw Error(label+': número inválido.');return n;
 }
-function parseDelimited(text){
- text=String(text).replace(/^\uFEFF/,'');const first=text.split(/\r?\n/,1)[0];
- const sep=first.includes('\t')?'\t':first.includes(';')?';':',';
+function parseWithDelimiter(text,sep){
  const rows=[];let row=[],cell='',quoted=false;
  for(let i=0;i<text.length;i++){
   const c=text[i];if(c==='"'){if(quoted&&text[i+1]==='"'){cell+='"';i++;}else if(quoted||!cell)quoted=!quoted;else cell+=c;}
@@ -28,16 +47,41 @@ function parseDelimited(text){
  }
  if(quoted)throw Error('Texto com aspas não fechadas.');if(cell||row.length){row.push(cell);rows.push(row);}return rows;
 }
+function parseDelimited(text){
+ text=String(text).replace(/^\uFEFF/,'');
+ // Metadados podem estar antes do cabeçalho e não conter delimitadores.
+ // Detecta o separador pelo próprio cabeçalho, não pela primeira linha do arquivo.
+ let best=null,lastError=null;
+ for(const sep of ['\t',';',',']){
+  try{
+   const rows=parseWithDelimiter(text,sep),header=findHeader(rows);
+   if(header.score===SAP.length&&!header.duplicate)return rows;
+   const columns=rows.reduce((max,r)=>Math.max(max,r.length),0);
+   if(!best||header.score>best.score||(header.score===best.score&&columns>best.columns))best={rows,score:header.score,columns};
+  }catch(e){lastError=e;}
+ }
+ if(best)return best.rows;throw lastError||Error('Texto SAP inválido.');
+}
+function mergeSheetRows(formatted,raw){
+ const header=requireHeader(formatted);
+ const numericColumns=[3,6,7].map(i=>header.map[i]);
+ // Mantém os identificadores em texto formatado (zeros à esquerda), mas usa números
+ // nativos do Excel em quantidades e valores que dependem de formato/região.
+ return formatted.map((row,i)=>{
+  if(i<=header.index)return row;
+  const result=row.slice();
+  numericColumns.forEach(j=>{if(typeof raw[i]?.[j]==='number')result[j]=raw[i][j];});
+  return result;
+ });
+}
 function importRows(input){
- const rows=input.filter(r=>r.some(v=>clean(v)!==''));
- if(rows.length<2)throw Error('Cole o cabeçalho do SAP e pelo menos uma linha de dados.');
- if(rows.length-1>LIMIT)throw Error('Limite de '+LIMIT.toLocaleString('pt-BR')+' registros excedido. Nenhuma linha foi importada.');
- const cols=rows[0].map(normalize),map=aliases.map(a=>cols.findIndex(x=>a.includes(x)));
- if(map.some(i=>i<0))throw Error('Cabeçalho SAP incompleto. Faltando: '+SAP.filter((_,i)=>map[i]<0).join(', ')+'.');
- if(new Set(map).size!==SAP.length)throw Error('Cabeçalhos duplicados ou ambíguos.');
+ const {index,map}=requireHeader(input);
+ const rows=input.slice(index+1).map((r,i)=>({r,line:index+i+2})).filter(({r})=>r.some(v=>clean(v)!==''));
+ if(!rows.length)throw Error('Cabeçalho localizado na linha '+(index+1)+', mas o relatório não contém produtos.');
+ if(rows.length>LIMIT)throw Error('Limite de '+LIMIT.toLocaleString('pt-BR')+' registros excedido. Nenhuma linha foi importada.');
  const centers=new Set();
- const result=rows.slice(1).map((r,i)=>{
-  const x=map.map(j=>r[j]);const line=i+2;
+ const result=rows.map(({r,line},i)=>{
+  const x=map.map(j=>r[j]);
   const material=clean(x[1]),desc=clean(x[2]),dep=clean(x[4]),center=clean(x[5]).toUpperCase();
   if(!material||!desc||!dep||!center)throw Error('Linha '+line+': material, descrição, depósito ou centro em branco.');
   centers.add(center);
@@ -57,7 +101,7 @@ function setCount(r,n){if(r.count!==n){r.count=n;if(diff(r)<=0||diff(r)===null)r
 const dateBR=v=>v?v.split('-').reverse().join('/'):'';
 const finalRow=r=>[r.ean,r.material,r.desc,r.stock,r.count??'',diff(r)??'',diff(r)>0?(r.validity?dateBR(r.validity):'COLOCAR VALIDADE'):'',status(r),r.dep,r.center,r.price??'',r.value??'',r.group,r.groupName];
 const ready=rows=>rows.length>0&&rows.every(r=>r.count!==null&&(diff(r)<=0||!!r.validity));
-const api={parseDelimited,importRows,number,diff,status,countValue,dateValue,setCount,finalRow,ready,LIMIT,SAP,FINAL};
+const api={parseDelimited,findHeader,mergeSheetRows,importRows,number,diff,status,countValue,dateValue,setCount,finalRow,ready,LIMIT,SAP,FINAL};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 if(!global.document)return;
 let library;
@@ -74,9 +118,9 @@ function init(){
  function resetViews(){view='count';page=0;$('vnInvSearch').value='';$('vnInvStatus').value='all';}
  function importData(data){
   if(!current())return;
-  const incoming=importRows(data);
+  const incoming=importRows(data);const headerLine=findHeader(data).index+1;
   if(rows.length&&!confirm('Substituir o inventário em andamento? As contagens e validades atuais serão descartadas.'))return;
-  rows=incoming;resetViews();$('vnInvPaste').value='';render();message(rows.length.toLocaleString('pt-BR')+' registros importados. Centro '+rows[0].center+'.');
+  rows=incoming;resetViews();$('vnInvPaste').value='';render();message(rows.length.toLocaleString('pt-BR')+' registros importados. Cabeçalho localizado na linha '+headerLine+'. Centro '+rows[0].center+'.');
  }
  const el=(tag,text,parent,className)=>{const e=document.createElement(tag);if(text!==null)e.textContent=text;if(className)e.className=className;if(parent)parent.appendChild(e);return e;};
  const cell=(tr,t)=>el('td',String(t??''),tr);
@@ -125,7 +169,7 @@ function init(){
  $('vnInvPaste').addEventListener('paste',e=>{if(!current())return;const data=e.clipboardData?.getData('text/plain');if(!data||!data.includes('\t'))return;e.preventDefault();try{importData(parseDelimited(data));}catch(err){message(err.message,true);}});
  $('vnInvImport').onclick=()=>{if(!current())return;try{importData(parseDelimited($('vnInvPaste').value));}catch(e){message(e.message,true);}};
  $('vnInvFile').onchange=async e=>{if(!current())return;const file=e.target.files?.[0];e.target.value='';if(!file)return;if(file.size>50*1024*1024){message('Arquivo acima de 50 MB.',true);return;}
-  try{busy=true;renderStats();message('Lendo o arquivo SAP…');let data;if(/\.xlsx$/i.test(file.name)){const X=await excel();const wb=X.read(await file.arrayBuffer(),{type:'array',cellDates:false});const sheet=wb.Sheets[wb.SheetNames[0]];data=X.utils.sheet_to_json(sheet,{header:1,raw:false,defval:''});const raw=X.utils.sheet_to_json(sheet,{header:1,raw:true,defval:''});const header=data.find(r=>r.some(v=>clean(v)!==''))||[];const numericColumns=[3,6,7].map(i=>header.map(normalize).findIndex(v=>aliases[i].includes(v))).filter(i=>i>=0);data.forEach((row,i)=>{if(row!==header)numericColumns.forEach(j=>{if(typeof raw[i]?.[j]==='number')row[j]=raw[i][j];});});}else if(/\.(csv|tsv|txt)$/i.test(file.name))data=parseDelimited(await file.text());else throw Error('Utilize XLSX, CSV ou TXT.');if(current())importData(data);}
+  try{busy=true;renderStats();message('Lendo o arquivo SAP…');let data;if(/\.xlsx$/i.test(file.name)){const X=await excel();const wb=X.read(await file.arrayBuffer(),{type:'array',cellDates:false});const sheet=wb.Sheets[wb.SheetNames[0]];data=X.utils.sheet_to_json(sheet,{header:1,range:0,raw:false,defval:'',blankrows:true});const raw=X.utils.sheet_to_json(sheet,{header:1,range:0,raw:true,defval:'',blankrows:true});data=mergeSheetRows(data,raw);}else if(/\.(csv|tsv|txt)$/i.test(file.name))data=parseDelimited(await file.text());else throw Error('Utilize XLSX, CSV ou TXT.');if(current())importData(data);}
   catch(err){message(err.message,true);}finally{busy=false;if(current())renderStats();}};
  root.querySelectorAll('[data-inv-view]').forEach(b=>b.onclick=()=>{if(!current())return;view=b.dataset.invView;page=0;$('vnInvStatus').value='all';render();});
  $('vnInvSearch').oninput=()=>{page=0;render();};$('vnInvStatus').onchange=()=>{page=0;render();};

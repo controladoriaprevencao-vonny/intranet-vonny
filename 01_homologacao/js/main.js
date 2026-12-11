@@ -50,6 +50,7 @@ const titles = {
     'controladoria': 'Controladoria / Prevenção de Perdas / Inventários',
     'controladoria-agenda': 'Agenda Controladoria - Prevenção',
     'controladoria-unidades': 'Painel Geral de Unidades & Redes',
+    'inventarios-vonny': 'Inventários Vonný',
     'recebimento': 'Setor de Recebimento & Lojas',
     'auditoria': 'Auditoria',
     'auditoria-lojas': 'Auditoria de unidades',
@@ -66,6 +67,7 @@ const modulePaths = {
     'controladoria': ['modules/Controladoria/controladoria.html', 'modules/controladoria.html'],
     'controladoria-agenda': ['modules/Controladoria/controladoria-agenda.html', 'modules/controladoria-agenda.html'],
     'controladoria-unidades': ['modules/Controladoria/controladoria-unidades.html', 'modules/controladoria-unidades.html'],
+    'inventarios-vonny': ['modules/Inventarios/inventarios-vonny.html'],
     'recebimento': ['modules/Recebimento/recebimento.html', 'modules/recebimento.html'],
 
     'administrativo': ['modules/Administrativo/administrativo.html', 'modules/administrativo.html']
@@ -237,6 +239,8 @@ window.usuarioTemVisaoVonny = function(chave) {
     var conta=window.obterContaLogadaVonny();
     if(!conta||String(conta.status||'').toUpperCase()!=='ATIVO')return false;
     var v=vnExpandirVisoes(conta.visoes);
+    // Piloto interno: reutiliza autorização administrativa, sem conceder nova visão ou grupo de loja.
+    if(chave==='inventarios-vonny')return v.has('administrativo')&&!conta.grupo_acesso;
     if(chave==='vonny-life')return true;
     if(chave==='auditoria-administracao')return v.has('auditoria-lojas')||v.has('auditoria-usuarios');
     if(vnGruposVisoes[chave])return vnGruposVisoes[chave].some(k=>v.has(k));
@@ -356,7 +360,8 @@ sub.textContent = 'Olá, ' + (conta.nome || conta.usuario) + '! Defina sua nova 
     }
 
     vnAtualizarConfiguracoes(autenticado && !precisaTrocar, conta);
-    [...window._VN_TODAS_VISOES,'vonny-life'].forEach(function(chave) {
+    if(!window.usuarioTemVisaoVonny('inventarios-vonny'))document.getElementById('vnInvRoot')?.remove();
+    [...window._VN_TODAS_VISOES,'vonny-life','inventarios-vonny'].forEach(function(chave) {
         var navEl = document.getElementById('nav-' + chave);
         if (!navEl) return;
         var liEl = navEl.parentElement;
@@ -1632,6 +1637,9 @@ function loadModule(moduleName, event) {
         var podeAuditoria = window.usuarioTemVisaoVonny('auditoria');
 
         var cardsHtml = '';
+        if(window.usuarioTemVisaoVonny('inventarios-vonny')){
+            cardsHtml += `<button type="button" onclick="loadModule('inventarios-vonny',event)" style="text-align:left;background:var(--bg-card);border:1px solid var(--border-color);border-radius:12px;padding:24px;cursor:pointer;color:var(--text-main);"><div style="display:flex;align-items:center;gap:14px;margin-bottom:12px;"><span style="width:44px;height:44px;background:rgba(228,40,126,.15);border-radius:10px;display:grid;place-items:center;color:var(--primary);font-size:18px;"><i class="fa-solid fa-boxes-stacked"></i></span><h3 style="font-size:16px;margin:0;">Inventários Vonný</h3></div><p style="font-size:12px;opacity:.7;margin:0;line-height:1.5;">Piloto de contagem, validades e exportação para Prevenção de Perdas.</p></button>`;
+        }
         if (podeControladoria) {
             cardsHtml += `
                 <div onclick="loadModule('controladoria', event)" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 24px; cursor: pointer; transition: all 0.3s ease;" onmouseover="this.style.borderColor='var(--primary)'; this.style.transform='translateY(-3px)';" onmouseout="this.style.borderColor='var(--border-color)'; this.style.transform='translateY(0)';">
@@ -1729,6 +1737,9 @@ function loadModule(moduleName, event) {
                         const total=r.data.lojas.length;badge.textContent=total+' '+(total===1?'Unidade':'Unidades');
                     }).catch(()=>{if(badge.isConnected)badge.textContent='Total indisponível';});
                 }
+            }
+            if (moduleName === 'inventarios-vonny' && typeof window.initInventariosVonny === 'function') {
+                window.initInventariosVonny();
             }
             if (moduleName === 'controladoria-agenda' && typeof window.initAgendaControladoriaVonny === 'function') {
                 window.initAgendaControladoriaVonny();

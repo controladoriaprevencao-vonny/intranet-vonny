@@ -275,6 +275,42 @@ function init(){
  $('vnInvExport').onclick=async()=>{if(!current()||!ready(rows))return;try{busy=true;renderStats();message('Gerando Excel…');const X=await excel();if(!current()||!ready(rows))return;
   const wb=X.utils.book_new(),ws=X.utils.aoa_to_sheet([FINAL,...rows.map(finalRow)]);ws['!cols']=[20,14,50,14,14,14,22,22,14,14,14,14,14,25].map(wch=>({wch}));ws['!autofilter']={ref:'A1:N'+(rows.length+1)};X.utils.book_append_sheet(wb,ws,FINAL_SHEET);X.writeFile(wb,'Inventario-Vonny-'+rows[0].center.replace(/[^A-Z0-9_-]/g,'')+'.xlsx');message('Excel gerado. Nenhum dado foi enviado ao servidor.');
  }catch(e){message(e.message,true);}finally{busy=false;if(current())renderStats();}};
+ const inbox=el('section',null,null);root.prepend(inbox);
+ el('h3','Inventários recebidos das lojas',inbox);
+ const refresh=el('button','Consultar recebidos',inbox);refresh.type='button';
+ const feedback=el('p','Consulte os envios registrados em homologação.',inbox);
+ const list=el('div',null,inbox);
+ refresh.onclick=async()=>{
+  if(!current())return;
+  refresh.disabled=true;list.replaceChildren();
+  try{
+   const db=global._supabaseCliente;
+   if(!db)throw Error('Sessão indisponível. Entre novamente na intranet.');
+   const {data,error}=await db.from('vn_inv_recepcao_homolog').select('id,centro,identificacao,recebido_em,inventario_id').order('recebido_em',{ascending:false}).limit(100);
+   if(error)throw error;if(!current())return;
+   feedback.textContent=data.length+' envio(s) recentes disponíveis para seu perfil.';
+   for(const item of data){
+    const line=el('div',null,list);
+    el('strong',item.centro+' • '+new Date(item.recebido_em).toLocaleString('pt-BR'),line);
+    el('p','Protocolo: '+item.id+' • '+(item.inventario_id?'Tratamento iniciado':'Recebido'),line);
+    const open=el('button','Consultar produtos',line);open.type='button';
+    const detail=el('div',null,line);
+    open.onclick=async()=>{
+     open.disabled=true;detail.replaceChildren();
+     try{
+      const {data:record,error}=await db.from('vn_inv_recepcao_homolog').select('produtos,identificacao').eq('id',item.id).single();
+      if(error)throw error;if(!current())return;
+      const products=record.produtos;if(!Array.isArray(products))throw Error('Formato de produtos inválido.');
+      el('p',products.length+' produto(s). Exibindo até 100 para conferência.',detail);
+      const table=el('table',null,detail),head=el('thead',null,table),hr=el('tr',null,head);
+      ['Material','Saldo SAP','Contagem','Recontagem','Validade'].forEach(t=>el('th',t,hr));
+      const body=el('tbody',null,table);
+      products.slice(0,100).forEach(p=>{const tr=el('tr',null,body);[p.material,p.stock,p.count,p.recount,p.validity].forEach(v=>cell(tr,v));});
+     }catch(e){detail.textContent='Não foi possível consultar os produtos: '+e.message;}finally{open.disabled=false;}
+    };
+   }
+  }catch(e){feedback.textContent='Não foi possível consultar os envios: '+e.message;}finally{refresh.disabled=false;}
+ };
  render();
 }
 global.initInventariosVonny=init;

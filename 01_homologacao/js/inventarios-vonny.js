@@ -375,6 +375,22 @@ function init(){
          }catch(e){confirmation.textContent=e.message;}finally{confirmSales.disabled=false;}
         };
        }
+       if(inv.situacao==='em_andamento'){
+        const finish=el('button','Finalizar inventário',checklist);finish.type='button';
+        const finishStatus=el('p','',checklist);
+        finish.onclick=async()=>{
+         if(!current()||!confirm('Confirma o encerramento definitivo? Esta ação bloqueia novas edições e libera o arquivamento da planilha.'))return;
+         finish.disabled=true;
+         try{
+          const {data:auth,error:authError}=await db.auth.getUser();if(authError)throw authError;
+          if(auth.user?.id!==inv.responsavel)throw Error('Somente o responsável pode finalizar.');
+          const {data,error}=await db.from('vn_inventarios_homologacao').update({situacao:'finalizado'}).eq('id',inv.id).eq('versao',inv.versao).eq('situacao','em_andamento').select('id,situacao,versao').maybeSingle();
+          if(error)throw error;if(!data||data.situacao!=='finalizado')throw Error('Versão alterada ou acesso negado.');
+          inv.situacao=data.situacao;inv.versao=data.versao;
+          panel.replaceChildren();el('p','Inventário finalizado. Consulte novamente para visualizar o histórico.',panel);
+         }catch(e){finishStatus.textContent=e.message;finish.disabled=false;}
+        };
+       }
        const check=el('button','Verificar pendências',checklist);check.type='button';
        const checkResult=el('div',null,checklist);
        check.onclick=async()=>{
@@ -396,7 +412,7 @@ function init(){
          el('p','Conferência de vendas: '+(latest.vendas.length?'Registros importados; conferir abrangência do relatório.':'Nenhum registro armazenado; confirmar se não houve vendas.'),checkResult);
          if(unresolved.length)el('p','Materiais pendentes (até 20): '+unresolved.slice(0,20).map(p=>p.material+' / '+p.dep).join(', '),checkResult);
 
-         el('p',latest.situacao==='finalizado'?'Inventário finalizado.':'Encerramento ainda indisponível: regra de compensação em validação.',checkResult);
+         el('p',latest.situacao==='finalizado'?'Inventário finalizado.':'Encerramento sujeito às validações obrigatórias do servidor.',checkResult);
         }catch(e){checkResult.textContent=e.message;}finally{check.disabled=false;}
        };
        const individual=el('section',null,panel);

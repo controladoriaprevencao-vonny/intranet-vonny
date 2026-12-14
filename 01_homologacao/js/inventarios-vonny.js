@@ -356,6 +356,25 @@ function init(){
        note.disabled=true;await loadNote();
        const checklist=el('section',null,panel);
        el('h4','Verificação para encerramento',checklist);
+       if(inv.situacao==='em_andamento'){
+        const confirmSales=el('button','Confirmar conferência das vendas',checklist);confirmSales.type='button';
+        const confirmation=el('p','',checklist);
+        confirmSales.onclick=async()=>{
+         if(!current())return;confirmSales.disabled=true;
+         try{
+          const {data:auth,error:authError}=await db.auth.getUser();if(authError)throw authError;
+          if(auth.user?.id!==inv.responsavel)throw Error('Somente o responsável pode confirmar.');
+          const {data:fresh,error:readError}=await db.from('vn_inventarios_homologacao').select('identificacao,vendas,versao,situacao').eq('id',inv.id).single();
+          if(readError)throw readError;
+          if(fresh.situacao!=='em_andamento'||fresh.versao!==inv.versao)throw Error('Consulte novamente o tratamento.');
+          if(!confirm(fresh.vendas.length?'Confirma que o relatório de vendas abrange todo o período necessário?':'Confirma que verificou o SAP e não houve movimentações no período necessário?'))return;
+          const identification={...fresh.identificacao,conferencia_vendas:{quantidade:fresh.vendas.length,confirmado_por:auth.user.id,confirmado_em:new Date().toISOString()}};
+          const {data,error}=await db.from('vn_inventarios_homologacao').update({identificacao:identification}).eq('id',inv.id).eq('versao',fresh.versao).eq('situacao','em_andamento').select('versao').maybeSingle();
+          if(error)throw error;if(!data)throw Error('Versão alterada ou acesso negado.');
+          inv.versao=data.versao;confirmation.textContent='Conferência registrada.';
+         }catch(e){confirmation.textContent=e.message;}finally{confirmSales.disabled=false;}
+        };
+       }
        const check=el('button','Verificar pendências',checklist);check.type='button';
        const checkResult=el('div',null,checklist);
        check.onclick=async()=>{
@@ -480,7 +499,10 @@ function init(){
             const {data:session,error:authError}=await db.auth.getUser();
             if(authError)throw authError;
             if(session.user?.id!==inv.responsavel)throw Error('Somente o responsável pelo tratamento pode salvar as vendas.');
-            const {data:updated,error}=await db.from('vn_inventarios_homologacao').update({vendas:records}).eq('id',inv.id).eq('versao',inv.versao).eq('situacao','em_andamento').select('id,versao').maybeSingle();
+            const {data:fresh,error:readError}=await db.from('vn_inventarios_homologacao').select('identificacao,versao').eq('id',inv.id).single();
+            if(readError)throw readError;if(fresh.versao!==inv.versao)throw Error('Consulte novamente o tratamento.');
+            const identification={...fresh.identificacao};delete identification.conferencia_vendas;
+            const {data:updated,error}=await db.from('vn_inventarios_homologacao').update({vendas:records,identificacao:identification}).eq('id',inv.id).eq('versao',inv.versao).eq('situacao','em_andamento').select('id,versao').maybeSingle();
             if(error)throw error;
             if(!updated)throw Error('Inventário alterado ou sem permissão. Consulte novamente antes de salvar.');
             if(current()){inv.versao=updated.versao;inv.vendas=records;el('p','Vendas gravadas com sucesso. Versão '+updated.versao,result);}

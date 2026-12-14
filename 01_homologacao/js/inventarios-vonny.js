@@ -342,8 +342,11 @@ function init(){
           try{
            const {data:auth,error:authError}=await db.auth.getUser();if(authError)throw authError;
            if(auth.user?.id!==inv.responsavel)throw Error('Somente o responsável pode salvar o parecer.');
-           const identification={...data.identificacao,parecer_controladoria:value};
-           const {data:updated,error}=await db.from('vn_inventarios_homologacao').update({identificacao:identification}).eq('id',inv.id).eq('versao',inv.versao).eq('situacao','em_andamento').select('versao').maybeSingle();
+           const {data:fresh,error:readError}=await db.from('vn_inventarios_homologacao').select('identificacao,versao').eq('id',inv.id).single();
+           if(readError)throw readError;
+           if(fresh.versao!==inv.versao)throw Error('Versão alterada. Consulte novamente.');
+           const identification={...fresh.identificacao,parecer_controladoria:value};
+           const {data:updated,error}=await db.from('vn_inventarios_homologacao').update({identificacao:identification}).eq('id',inv.id).eq('versao',fresh.versao).eq('situacao','em_andamento').select('versao').maybeSingle();
            if(error)throw error;if(!updated)throw Error('Versão alterada ou acesso negado.');
            inv.versao=updated.versao;feedback.textContent='Parecer salvo.';
           }catch(e){feedback.textContent=e.message;}finally{saveNote.disabled=false;}

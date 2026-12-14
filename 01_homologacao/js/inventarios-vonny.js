@@ -308,6 +308,23 @@ function init(){
       finally{assume.disabled=false;}
      };
     }
+    if(item.inventario_id){
+     const treatment=el('button','Consultar tratamento',line);treatment.type='button';
+     const panel=el('div',null,line);
+     treatment.onclick=async()=>{
+      treatment.disabled=true;panel.replaceChildren();
+      try{
+       const {data:inv,error}=await db.from('vn_inventarios_homologacao').select('id,situacao,responsavel,versao,produtos,vendas,finalizado_em').eq('id',item.inventario_id).single();
+       if(error)throw error;if(!current())return;
+       el('p','Situação: '+(inv.situacao==='finalizado'?'Finalizado':'Em andamento')+' • Versão '+inv.versao,panel);
+       const products=inv.produtos||[];
+       const totals=products.reduce((a,p)=>{const d=Number(p.recount??p.count)-Number(p.stock);if(d>0)a[0]++;else if(d<0)a[1]++;else a[2]++;return a;},[0,0,0]);
+       el('p','Produtos: '+products.length+' | Sobras: '+totals[0]+' | Faltas: '+totals[1]+' | Sem divergência: '+totals[2],panel);
+       el('p','Registros de vendas armazenados: '+(inv.vendas||[]).length,panel);
+       if(inv.finalizado_em)el('p','Finalizado em: '+new Date(inv.finalizado_em).toLocaleString('pt-BR'),panel);
+      }catch(e){panel.textContent='Não foi possível consultar o tratamento: '+e.message;}finally{treatment.disabled=false;}
+     };
+    }
     const open=el('button','Consultar produtos',line);open.type='button';
     const detail=el('div',null,line);
     open.onclick=async()=>{

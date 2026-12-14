@@ -366,8 +366,8 @@ function init(){
          movements.set(k,a);
         }
         const report=products.map(p=>{
-         const initial=p.count==null?null:Number(p.count)-Number(p.stock);
-         const pending=initial===null||(initial!==0&&p.recount==null);
+         const initial=p.firstCount==null?null:Number(p.firstCount)-Number(p.stock);
+         const pending=initial===null||p.count==null||(initial!==0&&p.recount==null);
          const final=pending?null:Number(p.recount??p.count)-Number(p.stock);
          return {p,initial,final,pending,m:movements.get(key(p.center||item.centro,p.material,p.dep))||{before:0,during:0,events:0}};
         });

@@ -322,6 +322,45 @@ function init(){
        el('p','Produtos: '+products.length+' | Sobras: '+totals[0]+' | Faltas: '+totals[1]+' | Sem divergência: '+totals[2],panel);
        el('p','Registros de vendas armazenados: '+(inv.vendas||[]).length,panel);
        if(inv.finalizado_em)el('p','Finalizado em: '+new Date(inv.finalizado_em).toLocaleString('pt-BR'),panel);
+       const sales=el('div',null,panel);
+       el('h4','Conferência de vendas SAP',sales);
+       el('p','Cole o relatório SAP com cabeçalho. As vendas serão classificadas por horário, sem alterar automaticamente a contagem.',sales);
+       const paste=el('textarea',null,sales);paste.rows=5;paste.placeholder='Data de lançamento, Hora do registro, Centro, Material, Depósito, Qtd. UM registro, Montante em MI';
+       const preview=el('button','Conferir vendas',sales);preview.type='button';
+       const result=el('div',null,sales);
+       preview.onclick=()=>{
+        result.replaceChildren();
+        try{
+         const schema=['Data de lançamento','Hora do registro','Centro','Material','Depósito','Qtd. UM registro','Montante em MI'].map(v=>[normalize(v)]);
+         let input,h;
+         for(const sep of ['\t',';',',']){const candidate=parseWithDelimiter(paste.value,sep),header=findHeader(candidate,schema);if(header.score===schema.length&&!header.duplicate){input=candidate;h=header;break;}}
+         if(!input)throw Error('Cabeçalho de vendas SAP incompleto ou ambíguo.');
+         const m=item.identificacao||{},date=m.date;
+         const time=v=>{const s=clean(v),match=/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(s);if(!match||+match[1]>23||+match[2]>59||+(match[3]||0)>59)throw Error('Horário inválido: '+s);return +match[1]*3600 + +match[2]*60 + +(match[3]||0);};
+         const extraction=time(m.extraction),start=time(m.start),end=time(m.end);
+         if(!date||extraction>start||start>end)throw Error('Horários do inventário inconsistentes.');
+         const key=(c,p,d)=>[clean(c).toUpperCase(),clean(p).replace(/^0+(?=\d)/,''),clean(d).padStart(4,'0')].join('|');
+         const keys=new Set(products.map(p=>key(p.center||item.centro,p.material,p.dep)));
+         const records=[];
+         for(const row of input.slice(h.index+1)){
+          if(!row.some(v=>clean(v)))continue;
+          const x=h.map(j=>clean(row[j]));
+          if(x.some(v=>['total','totalgeral'].includes(normalize(v))))continue;
+          const day=importedDate(x[0]),hour=time(x[1]);
+          if(!day||!x[2]||!x[3]||!x[4])throw Error('Registro de venda incompleto.');
+          const phase=day<date||(day===date&&hour<extraction)?'Antes da extração':day>date||hour>end?'Após término':hour<start?'Entre extração e início':'Durante contagem';
+          records.push({date:day,time:x[1],center:x[2],material:x[3],dep:x[4],quantity:number(x[5],'Quantidade'),amount:number(x[6],'Montante'),phase,matched:keys.has(key(x[2],x[3],x[4]))});
+         }
+         if(!records.length)throw Error('Nenhuma venda encontrada.');
+         el('p',records.length+' registro(s) conferidos; '+records.filter(x=>x.matched).length+' correspondem ao inventário.',result);
+         const table=el('table',null,result),head=el('thead',null,table),hr=el('tr',null,head);
+         ['Material','Depósito','Quantidade','Período','Correspondência'].forEach(v=>el('th',v,hr));
+         const body=el('tbody',null,table);
+         records.slice(0,100).forEach(x=>{const tr=el('tr',null,body);[x.material,x.dep,x.quantity,x.phase,x.matched?'Sim':'Não'].forEach(v=>cell(tr,v));});
+         el('p','Prévia de até 100 registros. Nenhum saldo ou contagem foi alterado.',result);
+        }catch(e){result.textContent=e.message;}
+       };
+
       }catch(e){panel.textContent='Não foi possível consultar o tratamento: '+e.message;}finally{treatment.disabled=false;}
      };
     }

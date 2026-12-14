@@ -322,6 +322,35 @@ function init(){
        el('p','Produtos: '+products.length+' | Sobras: '+totals[0]+' | Faltas: '+totals[1]+' | Sem divergência: '+totals[2],panel);
        el('p','Registros de vendas armazenados: '+(inv.vendas||[]).length,panel);
        if(inv.finalizado_em)el('p','Finalizado em: '+new Date(inv.finalizado_em).toLocaleString('pt-BR'),panel);
+       const notes=el('section',null,panel);
+       el('h4','Parecer da Controladoria / Prevenção',notes);
+       const note=el('textarea',null,notes);note.rows=5;note.maxLength=10000;
+       note.placeholder='Registre as divergências analisadas, movimentações e justificativas.';
+       const feedback=el('p','',notes);
+       const loadNote=async()=>{
+        try{
+         const {data,error}=await db.from('vn_inventarios_homologacao').select('identificacao,versao').eq('id',inv.id).single();
+         if(error)throw error;
+         if(data.versao!==inv.versao)throw Error('Versão alterada. Consulte novamente.');
+         note.value=data.identificacao?.parecer_controladoria||'';
+         if(inv.situacao!=='em_andamento')return;
+         const saveNote=el('button','Salvar parecer',notes);saveNote.type='button';note.disabled=false;
+         saveNote.onclick=async()=>{
+          if(!current())return;
+          const value=note.value.trim();if(!value){feedback.textContent='Informe o parecer.';return;}
+          saveNote.disabled=true;
+          try{
+           const {data:auth,error:authError}=await db.auth.getUser();if(authError)throw authError;
+           if(auth.user?.id!==inv.responsavel)throw Error('Somente o responsável pode salvar o parecer.');
+           const identification={...data.identificacao,parecer_controladoria:value};
+           const {data:updated,error}=await db.from('vn_inventarios_homologacao').update({identificacao:identification}).eq('id',inv.id).eq('versao',inv.versao).eq('situacao','em_andamento').select('versao').maybeSingle();
+           if(error)throw error;if(!updated)throw Error('Versão alterada ou acesso negado.');
+           inv.versao=updated.versao;feedback.textContent='Parecer salvo.';
+          }catch(e){feedback.textContent=e.message;}finally{saveNote.disabled=false;}
+         };
+        }catch(e){feedback.textContent=e.message;}
+       };
+       note.disabled=true;await loadNote();
        const analysis=el('section',null,panel);
        el('h4','Apuração das divergências',analysis);
        const showAnalysis=el('button','Conferir divergências e vendas salvas',analysis);showAnalysis.type='button';

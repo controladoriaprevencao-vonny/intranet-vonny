@@ -371,6 +371,28 @@ function init(){
          el('p',latest.situacao==='finalizado'?'Inventário finalizado.':'Encerramento ainda indisponível: regra de compensação em validação.',checkResult);
         }catch(e){checkResult.textContent=e.message;}finally{check.disabled=false;}
        };
+       const individual=el('section',null,panel);
+       el('h4','Justificativas por produto',individual);
+       const choice=el('select',null,individual);
+       const candidates=products.filter(p=>Number(p.recount??p.count)!==Number(p.stock)||(inv.vendas||[]).some(v=>v.matched&&clean(v.material).replace(/^0+(?=\d)/,'')===clean(p.material).replace(/^0+(?=\d)/,'')&&clean(v.dep).padStart(4,'0')===clean(p.dep).padStart(4,'0')));
+       candidates.forEach(p=>{const o=el('option',p.material+' | '+p.dep+' | '+p.desc,choice);o.value=String(p.id);});
+       const reason=el('textarea',null,individual);reason.rows=3;reason.maxLength=2000;
+       const saveReason=el('button','Salvar justificativa do produto',individual);saveReason.type='button';
+       const reasonStatus=el('p','',individual);
+       let loaded=null;
+       const readReason=async()=>{saveReason.disabled=true;reason.disabled=true;try{
+        const {data,error}=await db.from('vn_inventarios_homologacao').select('identificacao,versao,situacao').eq('id',inv.id).single();
+        if(error)throw error;loaded=data;reason.value=data.identificacao?.justificativas_produtos?.[choice.value]||'';
+        reason.disabled=data.situacao!=='em_andamento'||!choice.value;saveReason.disabled=reason.disabled;
+       }catch(e){reasonStatus.textContent=e.message;}};
+       choice.onchange=readReason;
+       saveReason.onclick=async()=>{if(!current()||!loaded||!choice.value||!reason.value.trim())return;saveReason.disabled=true;choice.disabled=true;try{
+        const identification={...loaded.identificacao,justificativas_produtos:{...loaded.identificacao.justificativas_produtos,[choice.value]:reason.value.trim()}};
+        const {data,error}=await db.from('vn_inventarios_homologacao').update({identificacao:identification}).eq('id',inv.id).eq('versao',loaded.versao).eq('situacao','em_andamento').select('versao').maybeSingle();
+        if(error)throw error;if(!data)throw Error('Versão alterada ou acesso negado. Consulte novamente.');
+        inv.versao=data.versao;reasonStatus.textContent='Justificativa salva.';await readReason();
+       }catch(e){reasonStatus.textContent=e.message;}finally{choice.disabled=false;}};
+       await readReason();
        const analysis=el('section',null,panel);
        el('h4','Apuração das divergências',analysis);
        const showAnalysis=el('button','Conferir divergências e vendas salvas',analysis);showAnalysis.type='button';

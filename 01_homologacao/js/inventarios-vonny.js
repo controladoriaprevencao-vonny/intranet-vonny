@@ -351,6 +351,26 @@ function init(){
         }catch(e){feedback.textContent=e.message;}
        };
        note.disabled=true;await loadNote();
+       const checklist=el('section',null,panel);
+       el('h4','Verificação para encerramento',checklist);
+       const check=el('button','Verificar pendências',checklist);check.type='button';
+       const checkResult=el('div',null,checklist);
+       check.onclick=async()=>{
+        checkResult.replaceChildren();check.disabled=true;
+        try{
+         const {data:latest,error}=await db.from('vn_inventarios_homologacao').select('situacao,identificacao,produtos,vendas,versao').eq('id',inv.id).single();
+         if(error)throw error;
+         const pending=latest.produtos.filter(p=>p.firstCount==null||p.count==null||(Number(p.firstCount)!==Number(p.stock)&&p.recount==null));
+         const missingValidity=latest.produtos.filter(p=>p.count!=null&&Number(p.recount??p.count)>Number(p.stock)&&!clean(p.validity));
+         const during=latest.vendas.filter(v=>v.phase==='Durante contagem');
+         el('p','Contagens/recontagens pendentes: '+pending.length,checkResult);
+         el('p','Sobras sem validade: '+missingValidity.length,checkResult);
+         el('p','Movimentações durante a contagem: '+during.length,checkResult);
+         el('p','Parecer registrado: '+(clean(latest.identificacao?.parecer_controladoria)?'Sim':'Não'),checkResult);
+         el('p','Vendas armazenadas: '+latest.vendas.length,checkResult);
+         el('p',latest.situacao==='finalizado'?'Inventário finalizado.':'Encerramento ainda indisponível: regra de compensação em validação.',checkResult);
+        }catch(e){checkResult.textContent=e.message;}finally{check.disabled=false;}
+       };
        const analysis=el('section',null,panel);
        el('h4','Apuração das divergências',analysis);
        const showAnalysis=el('button','Conferir divergências e vendas salvas',analysis);showAnalysis.type='button';

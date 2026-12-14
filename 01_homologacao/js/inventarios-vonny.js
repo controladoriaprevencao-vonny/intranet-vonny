@@ -358,6 +358,24 @@ function init(){
          const body=el('tbody',null,table);
          records.slice(0,100).forEach(x=>{const tr=el('tr',null,body);[x.material,x.dep,x.quantity,x.phase,x.matched?'Sim':'Não'].forEach(v=>cell(tr,v));});
          el('p','Prévia de até 100 registros. Nenhum saldo ou contagem foi alterado.',result);
+         if(inv.situacao==='em_andamento'){
+          const save=el('button','Salvar vendas conferidas',result);save.type='button';
+          save.onclick=async()=>{
+           if(!current()||!confirm('Salvar os '+records.length+' registros de vendas, substituindo a importação anterior?'))return;
+           save.disabled=true;
+           try{
+            const {data:session,error:authError}=await db.auth.getUser();
+            if(authError)throw authError;
+            if(session.user?.id!==inv.responsavel)throw Error('Somente o responsável pelo tratamento pode salvar as vendas.');
+            const {data:updated,error}=await db.from('vn_inventarios_homologacao').update({vendas:records}).eq('id',inv.id).eq('versao',inv.versao).eq('situacao','em_andamento').select('id,versao').maybeSingle();
+            if(error)throw error;
+            if(!updated)throw Error('Inventário alterado ou sem permissão. Consulte novamente antes de salvar.');
+            if(current()){inv.versao=updated.versao;inv.vendas=records;el('p','Vendas gravadas com sucesso. Versão '+updated.versao,result);}
+           }catch(e){if(current())el('p','Não foi possível salvar: '+e.message,result);}
+           finally{save.disabled=false;}
+          };
+         }
+
         }catch(e){result.textContent=e.message;}
        };
 

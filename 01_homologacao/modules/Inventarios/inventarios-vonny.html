@@ -52,6 +52,11 @@
  </div>
  <div class="vn-inv-notice"><strong>Ambiente de testes — acesso administrativo.</strong> Use dados fictícios ou autorizados. Inventários são registrados no banco de homologação. Aguarde a confirmação de salvamento antes de fechar o navegador. Acesso de lojas permanece desativado.</div>
  <div class="vn-inv-panel">
+  <div class="vn-inv-flex" style="justify-content:space-between"><div><h3>Inventários recebidos das lojas</h3><p class="vn-inv-muted">Piloto B001. Assuma um envio para tratar as divergências; o original permanece registrado.</p></div><button id="vnInvRefreshInbox" type="button">Atualizar</button></div>
+  <p id="vnInvInbox" class="vn-inv-muted" role="status">Consultando envios…</p>
+  <div class="vn-inv-flex"><select id="vnInvReceived" aria-label="Inventários recebidos" style="flex:1;min-width:220px"><option value="">Selecione um inventário recebido</option></select><button id="vnInvClaim" type="button" class="vn-inv-primary" disabled>Assumir tratamento</button></div>
+ </div>
+ <div class="vn-inv-panel">
   <div class="vn-inv-flex" style="justify-content:space-between"><div><h3>1. Importar inventário</h3><p class="vn-inv-muted" style="margin-top:6px">Selecione a planilha padrão preenchida pela loja. A aba <strong>ENVIO PARA PREVENÇÃO DE PERDAS</strong> será lida automaticamente, com contagens e validades. Para iniciar uma nova contagem, importe ou cole o relatório ZPIT SALDO ESTOQUE. Até 50.000 registros de uma única loja.</p></div><span id="vnInvCenter" class="vn-inv-kicker"></span></div>
   <textarea id="vnInvPaste" aria-label="Colar relatório do SAP" placeholder="Cole o relatório SAP completo ou somente a tabela com as 10 colunas. Não é necessário apagar as linhas iniciais."></textarea>
   <div class="vn-inv-flex"><button id="vnInvImport" type="button"><i class="fa-solid fa-paste"></i> Importar texto colado</button><label class="vn-inv-file"><i class="fa-solid fa-file-excel"></i> Selecionar planilha / arquivo<input id="vnInvFile" type="file" accept=".xlsx,.csv,.tsv,.txt" aria-label="Importar planilha padrão ou arquivo SAP"></label><button id="vnInvClear" type="button" disabled>Novo inventário</button></div>

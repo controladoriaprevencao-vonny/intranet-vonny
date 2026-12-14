@@ -293,6 +293,21 @@ function init(){
     const line=el('div',null,list);
     el('strong',item.centro+' • '+new Date(item.recebido_em).toLocaleString('pt-BR'),line);
     el('p','Protocolo: '+item.id+' • '+(item.inventario_id?'Tratamento iniciado':'Recebido'),line);
+    const meta=item.identificacao||{};
+    el('p','Data: '+(meta.date||'—')+' | Extração SAP: '+(meta.extraction||'—')+' | Início: '+(meta.start||'—')+' | Término: '+(meta.end||'—'),line);
+    if(!item.inventario_id){
+     const assume=el('button','Iniciar tratamento',line);assume.type='button';
+     assume.onclick=async()=>{
+      if(!current()||!confirm('Assumir o tratamento do inventário '+item.centro+'?'))return;
+      assume.disabled=true;
+      try{
+       const {data,error}=await db.rpc('vn_inv_assumir_homolog',{p_id:item.id});
+       if(error)throw error;if(!data)throw Error('Tratamento não confirmado.');
+       if(current()){feedback.textContent='Tratamento iniciado: '+data;refresh.click();}
+      }catch(e){if(current())feedback.textContent='Não foi possível iniciar o tratamento: '+e.message;}
+      finally{assume.disabled=false;}
+     };
+    }
     const open=el('button','Consultar produtos',line);open.type='button';
     const detail=el('div',null,line);
     open.onclick=async()=>{

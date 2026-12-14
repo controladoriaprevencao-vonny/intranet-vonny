@@ -322,6 +322,39 @@ function init(){
        el('p','Produtos: '+products.length+' | Sobras: '+totals[0]+' | Faltas: '+totals[1]+' | Sem divergência: '+totals[2],panel);
        el('p','Registros de vendas armazenados: '+(inv.vendas||[]).length,panel);
        if(inv.finalizado_em)el('p','Finalizado em: '+new Date(inv.finalizado_em).toLocaleString('pt-BR'),panel);
+       const analysis=el('section',null,panel);
+       el('h4','Apuração das divergências',analysis);
+       const showAnalysis=el('button','Conferir divergências e vendas salvas',analysis);showAnalysis.type='button';
+       const output=el('div',null,analysis);
+       showAnalysis.onclick=()=>{
+        output.replaceChildren();
+        const key=(c,m,d)=>[clean(c).toUpperCase(),clean(m).replace(/^0+(?=\d)/,''),clean(d).padStart(4,'0')].join('|');
+        const movements=new Map();
+        for(const s of inv.vendas||[]){
+         const k=key(s.center,s.material,s.dep),a=movements.get(k)||{before:0,during:0,events:0};
+         if(s.phase==='Entre extração e início')a.before+=s.quantity;
+         if(s.phase==='Durante contagem'){a.during+=s.quantity;a.events++;}
+         movements.set(k,a);
+        }
+        const report=products.map(p=>{
+         const initial=p.count==null?null:Number(p.count)-Number(p.stock);
+         const pending=initial===null||(initial!==0&&p.recount==null);
+         const final=pending?null:Number(p.recount??p.count)-Number(p.stock);
+         return {p,initial,final,pending,m:movements.get(key(p.center||item.centro,p.material,p.dep))||{before:0,during:0,events:0}};
+        });
+        const flagged=report.filter(x=>x.pending||x.final!==0||x.m.before!==0||x.m.events);
+        el('p',flagged.length+' produto(s) para conferência; '+report.filter(x=>x.pending).length+' com contagem ou recontagem pendente.',output);
+        el('p','Divergência física final = recontagem (quando existente) − saldo SAP. Vendas exibidas com sinal original, sem ajuste automático.',output);
+        const table=el('table',null,output),head=el('thead',null,table),hr=el('tr',null,head);
+        ['Material','Depósito','Divergência inicial','Divergência física final','Vendas antes do início','Vendas durante','Análise'].forEach(v=>el('th',v,hr));
+        const body=el('tbody',null,table);
+        let pageIndex=0;
+        const nav=el('div',null,output),prev=el('button','Anterior',nav),next=el('button','Próxima',nav),label=el('span','',nav);
+        prev.type=next.type='button';
+        const draw=()=>{body.replaceChildren();flagged.slice(pageIndex*100,(pageIndex+1)*100).forEach(x=>{const tr=el('tr',null,body);[x.p.material,x.p.dep,x.initial??'Pendente',x.final??'Pendente',x.m.before,x.m.during,x.pending?'Recontagem pendente':x.m.events?'Analisar vendas durante contagem':'Conferir'].forEach(v=>cell(tr,v));});prev.disabled=pageIndex===0;next.disabled=(pageIndex+1)*100>=flagged.length;label.textContent=' Página '+(pageIndex+1)+' de '+Math.max(1,Math.ceil(flagged.length/100));};
+        prev.onclick=()=>{pageIndex--;draw();};next.onclick=()=>{pageIndex++;draw();};draw();
+       };
+
        const sales=el('div',null,panel);
        el('h4','Conferência de vendas SAP',sales);
        el('p','Cole o relatório SAP com cabeçalho. As vendas serão classificadas por horário, sem alterar automaticamente a contagem.',sales);

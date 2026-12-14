@@ -4,20 +4,22 @@
 const LIMIT=50000, PAGE=100;
 const SAP=['EAN','Cod. Mater','Texto breve de material','Util Livre','Depósito','Centro','Pr. médio','Vlr.Ut.Liv','GP Mercad','Denom.Grup'];
 const FINAL=[...SAP.slice(0,4),'Contagem','Divergência','Validade','Situação',...SAP.slice(4)];
+const FINAL_SHEET='ENVIO PARA PREVENÇÃO DE PERDAS';
 const clean=v=>String(v??'').trim();
 const normalize=v=>clean(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const aliases=[['ean','codigoean','codigo de barras'],['codmater','material','codigomaterial','código do material'],['textobrevedematerial','textobrevematerial','descricao'],['utillivre','utilizacaolivre','estoque'],['deposito'],['centro','loja'],['prmedio','precomedio'],['vlrutliv','valutilizlivre','valor utilizado livre','valor utilização livre'],['gpmercad','grupodemercadoria','grupodemercadorias'],['denomgrup','denominacaogrupo','denominação do grupo de mercadoria','denominação do grupo de mercadorias']].map(a=>a.map(normalize));
+const finalAliases=[...aliases.slice(0,4),['contagem'],['divergencia'],['validade'],['situacao'],...aliases.slice(4)];
 // Procura pelas dez colunas do SAP, independentemente das linhas de título/metadados.
-function findHeader(input){
- let best={index:-1,map:aliases.map(()=>-1),score:0,duplicate:false};
+function findHeader(input,schema=aliases){
+ let best={index:-1,map:schema.map(()=>-1),score:0,duplicate:false};
  for(let index=0;index<input.length;index++){
   const row=input[index];if(!Array.isArray(row)||row.length<2)continue;
   const cols=row.map(normalize);
-  const hits=aliases.map(a=>cols.reduce((ids,x,j)=>{if(a.includes(x))ids.push(j);return ids;},[]));
+  const hits=schema.map(a=>cols.reduce((ids,x,j)=>{if(a.includes(x))ids.push(j);return ids;},[]));
   const map=hits.map(ids=>ids[0]??-1),score=map.filter(j=>j>=0).length;
   const duplicate=hits.some(ids=>ids.length>1)||new Set(map.filter(j=>j>=0)).size!==score;
   const candidate={index,map,score,duplicate};
-  if(score===SAP.length&&!duplicate)return candidate;
+  if(score===schema.length&&!duplicate)return candidate;
   if(score>best.score||(score===best.score&&best.duplicate&&!duplicate))best=candidate;
  }
  return best;
@@ -97,11 +99,84 @@ function dateValue(v){
  if(!v)return ''; const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v); if(!m)throw Error('Data de validade inválida.');
  const d=new Date(v+'T00:00:00Z');if(!Number.isFinite(d.valueOf())||d.toISOString().slice(0,10)!==v||+m[1]<1900)throw Error('Data de validade inválida.');return v;
 }
+// O arquivo da loja é lido exclusivamente na aba final; nunca se perde a
+// contagem ao interpretar a primeira aba de saldo como um novo inventário.
+function selectWorkbookSheet(names){
+ const finalNames=names.filter(n=>[normalize(FINAL_SHEET),'envioprevencaodeperdas'].includes(normalize(n)));
+ if(finalNames.length>1)throw Error('Mais de uma aba de envio encontrada. Mantenha somente a aba final do modelo padrão.');
+ if(finalNames.length===1)return {name:finalNames[0],final:true};
+ if(names.some(n=>['impressaoparacontagem','inserirvalidades'].includes(normalize(n))))throw Error('Não foi encontrada a aba “'+FINAL_SHEET+'”. Use a planilha padrão completa enviada pela loja.');
+ if(!names.length)throw Error('O arquivo Excel não contém abas.');
+ return {name:names[0],final:false};
+}
+function requireFinalHeader(input){
+ const h=findHeader(input,finalAliases);
+ if(h.score!==FINAL.length)throw Error('Cabeçalho da aba final incompleto. Faltando: '+FINAL.filter((_,i)=>h.map[i]<0).join(', ')+'.');
+ if(h.duplicate)throw Error('Cabeçalho da aba final duplicado ou ambíguo na linha '+(h.index+1)+'.');
+ return h;
+}
+function importedDate(value,date1904=false){
+ const s=clean(value);
+ if(!s||normalize(s)==='colocarvalidade')return '';
+ if(typeof value==='number'){
+  if(!Number.isInteger(value)||value<(date1904?0:1)||(!date1904&&value===60))throw Error('Data de validade inválida.');
+  const base=date1904?Date.UTC(1904,0,1):Date.UTC(1899,11,value<60?31:30);
+  const d=new Date(base+value*86400000);
+  if(!Number.isFinite(d.valueOf())||d.getUTCFullYear()>9999)throw Error('Data de validade inválida.');
+  return dateValue(d.toISOString().slice(0,10));
+ }
+ const match=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
+ return dateValue(match?match[3]+'-'+match[2].padStart(2,'0')+'-'+match[1].padStart(2,'0'):s);
+}
+function importFinalRows(formatted,raw=formatted,date1904=false){
+ const {index,map}=requireFinalHeader(formatted),result=[],centers=new Set();
+ const numbers=new Set([3,4,5,6,10,11]);
+ for(let i=index+1;i<formatted.length;i++){
+  const r=formatted[i]||[],native=raw[i]||[];
+  // Ignora as fórmulas auxiliares ocultas e as 30 mil linhas pré-formatadas vazias.
+  const x=map.map((j,k)=>numbers.has(k)&&typeof native[j]==='number'?native[j]:r[j]);
+  if(x.every(v=>clean(v)===''))continue;
+  const line=i+1,material=clean(x[1]),desc=clean(x[2]),dep=clean(x[8]),center=clean(x[9]).toUpperCase();
+  if(!material||!desc||!dep||!center)throw Error('Aba final, linha '+line+': material, descrição, depósito ou centro em branco. Confira se a planilha foi calculada e salva.');
+  try{
+   const row={id:result.length+1,ean:clean(x[0]),material,desc,stock:number(x[3],'Util Livre'),dep:/^\d{1,4}$/.test(dep)?dep.padStart(4,'0'):dep,center,price:number(x[10],'Pr. médio',true),value:number(x[11],'Vlr.Ut.Liv',true),group:clean(x[12]),groupName:clean(x[13]),count:countValue(x[4]),validity:importedDate(x[6],date1904)};
+   const actual=diff(row),declared=number(x[5],'Divergência',true);
+   if((actual===null)!==(declared===null)||(actual!==null&&Math.abs(actual-declared)>1e-8))throw Error('Divergência não confere com Contagem - Util Livre. Confira se a planilha foi calculada e salva.');
+   if(actual<=0&&row.validity)throw Error('Validade preenchida para produto sem sobra.');
+   if(normalize(x[7])!==normalize(status(row)))throw Error('Situação não confere com a contagem e a validade. Confira se a planilha foi calculada e salva.');
+   centers.add(center);result.push(row);
+   if(result.length>LIMIT)throw Error('Limite de '+LIMIT.toLocaleString('pt-BR')+' registros excedido.');
+  }catch(e){throw Error('Aba final, linha '+line+': '+e.message);}
+ }
+ if(!result.length)throw Error('A aba final não contém produtos calculados. Confira o preenchimento e salve a planilha no Excel antes de importar.');
+ if(centers.size!==1)throw Error('A aba final contém mais de um centro. Importe uma única loja por inventário.');
+ return result;
+}
+function readWorkbook(X,wb){
+ const selected=selectWorkbookSheet(wb.SheetNames),sheet=wb.Sheets[selected.name];
+ if(!sheet)throw Error('Não foi possível ler a aba selecionada.');
+ const opts={header:1,range:0,defval:'',blankrows:true};
+ const formatted=X.utils.sheet_to_json(sheet,{...opts,raw:false}),raw=X.utils.sheet_to_json(sheet,{...opts,raw:true});
+ if(selected.final)return {rows:importFinalRows(formatted,raw,!!wb.Workbook?.WBProps?.date1904),headerLine:requireFinalHeader(formatted).index+1,source:selected.name,final:true};
+ // Se a planilha tiver as colunas de contagem, não as descarte passando pelo importador de saldo.
+ const candidate=findHeader(formatted,finalAliases);
+ if(candidate.score>=SAP.length&&candidate.map.slice(4,8).some(j=>j>=0))throw Error('Renomeie a aba final para “'+FINAL_SHEET+'” ou use o modelo padrão.');
+ const data=mergeSheetRows(formatted,raw);
+ return {rows:importRows(data),headerLine:findHeader(data).index+1,source:selected.name,final:false};
+}
+function expiryWarning(validity,today=new Date()){
+ if(!validity)return '';
+ const yyyy=today.getFullYear(),mm=today.getMonth(),dd=today.getDate();
+ const iso=d=>[d.getUTCFullYear(),String(d.getUTCMonth()+1).padStart(2,'0'),String(d.getUTCDate()).padStart(2,'0')].join('-');
+ const start=new Date(Date.UTC(yyyy,mm,dd));
+ const end=new Date(Date.UTC(yyyy,mm+6,Math.min(dd,new Date(Date.UTC(yyyy,mm+7,0)).getUTCDate())));
+ return validity<iso(start)?'VENCIDA':validity<iso(end)?'VENCE EM MENOS DE 6 MESES':'';
+}
 function setCount(r,n){if(r.count!==n){r.count=n;if(diff(r)<=0||diff(r)===null)r.validity='';}}
 const dateBR=v=>v?v.split('-').reverse().join('/'):'';
 const finalRow=r=>[r.ean,r.material,r.desc,r.stock,r.count??'',diff(r)??'',diff(r)>0?(r.validity?dateBR(r.validity):'COLOCAR VALIDADE'):'',status(r),r.dep,r.center,r.price??'',r.value??'',r.group,r.groupName];
 const ready=rows=>rows.length>0&&rows.every(r=>r.count!==null&&(diff(r)<=0||!!r.validity));
-const api={parseDelimited,findHeader,mergeSheetRows,importRows,number,diff,status,countValue,dateValue,setCount,finalRow,ready,LIMIT,SAP,FINAL};
+const api={parseDelimited,findHeader,mergeSheetRows,importRows,importFinalRows,selectWorkbookSheet,readWorkbook,importedDate,expiryWarning,number,diff,status,countValue,dateValue,setCount,finalRow,ready,LIMIT,SAP,FINAL,FINAL_SHEET};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 if(!global.document)return;
 let library;
@@ -118,9 +193,13 @@ function init(){
  function resetViews(){view='count';page=0;$('vnInvSearch').value='';$('vnInvStatus').value='all';}
  function importData(data){
   if(!current())return;
-  const incoming=importRows(data);const headerLine=findHeader(data).index+1;
+  if(Array.isArray(data)){
+   const finalHeader=findHeader(data,finalAliases);
+   data=finalHeader.score>=SAP.length&&finalHeader.map.slice(4,8).some(j=>j>=0)?{rows:importFinalRows(data),headerLine:finalHeader.index+1,source:FINAL_SHEET,final:true}:{rows:importRows(data),headerLine:findHeader(data).index+1,source:'SAP',final:false};
+  }
   if(rows.length&&!confirm('Substituir o inventário em andamento? As contagens e validades atuais serão descartadas.'))return;
-  rows=incoming;resetViews();$('vnInvPaste').value='';render();message(rows.length.toLocaleString('pt-BR')+' registros importados. Cabeçalho localizado na linha '+headerLine+'. Centro '+rows[0].center+'.');
+  rows=data.rows;resetViews();if(data.final)view='final';$('vnInvPaste').value='';render();
+  message(rows.length.toLocaleString('pt-BR')+' registros importados '+(data.final?'da aba final “'+data.source+'” (contagens e validades preservadas).': 'do saldo SAP.')+' Cabeçalho na linha '+data.headerLine+'. Centro '+rows[0].center+'.');
  }
  const el=(tag,text,parent,className)=>{const e=document.createElement(tag);if(text!==null)e.textContent=text;if(className)e.className=className;if(parent)parent.appendChild(e);return e;};
  const cell=(tr,t)=>el('td',String(t??''),tr);
@@ -133,6 +212,7 @@ function init(){
   $('vnInvProgressText').textContent=rows.length?counted.toLocaleString('pt-BR')+' de '+rows.length.toLocaleString('pt-BR')+' contagens realizadas':'Nenhum inventário importado';
   $('vnInvCenter').textContent=rows.length?'Loja / centro: '+rows[0].center:'Aguardando importação';
   $('vnInvExport').disabled=busy||!ready(rows);$('vnInvPrint').disabled=busy||!rows.length;$('vnInvBulk').disabled=busy||!rows.length;$('vnInvClear').disabled=busy||!rows.length;
+  $('vnInvFile').disabled=busy;$('vnInvImport').disabled=busy;$('vnInvPaste').disabled=busy;
   $('vnInvFinalHint').textContent=rows.length&&ready(rows)?'Inventário completo. Excel disponível para a Prevenção de Perdas.':'Conclua todas as contagens e informe as validades das sobras para liberar o Excel.';
  }
  function render(){
@@ -148,10 +228,11 @@ function init(){
   const head=$('vnInvHead');head.replaceChildren();const headings=view==='count'?['#','EAN','Cod. Mater','Texto breve de material','Util Livre','Contagem','Situação']:view==='validity'?['#','EAN','Cod. Mater','Texto breve de material','Util Livre','Contagem','Divergência','Validade']:['#',...FINAL];
   headings.forEach(t=>el('th',t,head));
   const body=$('vnInvBody');body.replaceChildren();
-  if(!filtered.length){const tr=el('tr',null,body),td=cell(tr,rows.length?'Nenhum registro nesta visão.':'Importe ou cole o relatório SAP para começar.');td.colSpan=headings.length;return;}
+  if(!filtered.length){const tr=el('tr',null,body),td=cell(tr,rows.length?'Nenhum registro nesta visão.':'Importe a planilha padrão ou o saldo SAP para começar.');td.colSpan=headings.length;return;}
+  const markValidity=(td,r)=>{const warning=expiryWarning(r.validity);td.className=!r.validity&&diff(r)>0?'vn-inv-missing':warning==='VENCIDA'?'vn-inv-loss':warning?'vn-inv-pending':'';td.querySelector('small')?.remove();if(!r.validity&&diff(r)>0&&view==='validity')el('small','COLOCAR VALIDADE',td);else if(warning)el('small',warning,td);};
   filtered.slice(page*PAGE,(page+1)*PAGE).forEach(r=>{
    const tr=el('tr',null,body);cell(tr,r.id);
-   if(view==='final'){finalRow(r).forEach((v,i)=>{const d=cell(tr,typeof v==='number'?fmt.format(v):v);if(i===6&&v==='COLOCAR VALIDADE')d.className='vn-inv-missing';if(i===7)d.className='vn-inv-state '+stateClass(r);});return;}
+   if(view==='final'){finalRow(r).forEach((v,i)=>{const d=cell(tr,typeof v==='number'?fmt.format(v):v);if(i===6)markValidity(d,r);if(i===7)d.className='vn-inv-state '+stateClass(r);});return;}
    [r.ean,r.material,r.desc,fmt.format(r.stock)].forEach(v=>cell(tr,v));
    if(view==='count'){
     const td=cell(tr,'');const input=el('input',null,td);input.type='text';input.inputMode='decimal';input.value=r.count===null?'':String(r.count).replace('.',',');input.setAttribute('aria-label','Contagem do material '+r.material+', linha '+r.id);
@@ -160,16 +241,16 @@ function init(){
    }else{
     cell(tr,fmt.format(r.count));const d=cell(tr,fmt.format(diff(r)));d.className='vn-inv-state vn-inv-entry';
     const td=cell(tr,'');td.className=r.validity?'':'vn-inv-missing';const input=el('input',null,td);input.type='date';input.min='1900-01-01';input.max='9999-12-31';input.value=r.validity;input.setAttribute('aria-label','Validade do material '+r.material+', linha '+r.id);
-    if(!r.validity)el('small','COLOCAR VALIDADE',td);
-    input.addEventListener('change',()=>{if(!current())return;try{r.validity=dateValue(input.value);td.className=r.validity?'':'vn-inv-missing';let n=td.querySelector('small');if(r.validity)n?.remove();else if(!n)el('small','COLOCAR VALIDADE',td);renderStats();message('Validade atualizada.');}catch(e){input.value=r.validity;message(e.message,true);}});
+    markValidity(td,r);
+    input.addEventListener('change',()=>{if(!current())return;try{r.validity=dateValue(input.value);markValidity(td,r);renderStats();message('Validade atualizada.');}catch(e){input.value=r.validity;message(e.message,true);}});
    }
   });
  }
  function stateClass(r){return ({'Entrada':'vn-inv-entry','Saída':'vn-inv-loss','Sem divergência':'vn-inv-equal','Pendente validade':'vn-inv-missing','Pendente contagem':'vn-inv-pending'})[status(r)];}
- $('vnInvPaste').addEventListener('paste',e=>{if(!current())return;const data=e.clipboardData?.getData('text/plain');if(!data||!data.includes('\t'))return;e.preventDefault();try{importData(parseDelimited(data));}catch(err){message(err.message,true);}});
- $('vnInvImport').onclick=()=>{if(!current())return;try{importData(parseDelimited($('vnInvPaste').value));}catch(e){message(e.message,true);}};
- $('vnInvFile').onchange=async e=>{if(!current())return;const file=e.target.files?.[0];e.target.value='';if(!file)return;if(file.size>50*1024*1024){message('Arquivo acima de 50 MB.',true);return;}
-  try{busy=true;renderStats();message('Lendo o arquivo SAP…');let data;if(/\.xlsx$/i.test(file.name)){const X=await excel();const wb=X.read(await file.arrayBuffer(),{type:'array',cellDates:false});const sheet=wb.Sheets[wb.SheetNames[0]];data=X.utils.sheet_to_json(sheet,{header:1,range:0,raw:false,defval:'',blankrows:true});const raw=X.utils.sheet_to_json(sheet,{header:1,range:0,raw:true,defval:'',blankrows:true});data=mergeSheetRows(data,raw);}else if(/\.(csv|tsv|txt)$/i.test(file.name))data=parseDelimited(await file.text());else throw Error('Utilize XLSX, CSV ou TXT.');if(current())importData(data);}
+ $('vnInvPaste').addEventListener('paste',e=>{if(!current()||busy)return;const data=e.clipboardData?.getData('text/plain');if(!data||!data.includes('\t'))return;e.preventDefault();try{importData(parseDelimited(data));}catch(err){message(err.message,true);}});
+ $('vnInvImport').onclick=()=>{if(!current()||busy)return;try{importData(parseDelimited($('vnInvPaste').value));}catch(e){message(e.message,true);}};
+ $('vnInvFile').onchange=async e=>{if(!current()||busy)return;const file=e.target.files?.[0];e.target.value='';if(!file)return;if(file.size>50*1024*1024){message('Arquivo acima de 50 MB.',true);return;}
+  try{busy=true;renderStats();message('Lendo o arquivo de inventário…');let data;if(/\.xlsx$/i.test(file.name)){const X=await excel();const wb=X.read(await file.arrayBuffer(),{type:'array',cellDates:false});data=readWorkbook(X,wb);}else if(/\.(csv|tsv|txt)$/i.test(file.name))data=parseDelimited(await file.text());else throw Error('Utilize XLSX, CSV ou TXT.');if(current())importData(data);}
   catch(err){message(err.message,true);}finally{busy=false;if(current())renderStats();}};
  root.querySelectorAll('[data-inv-view]').forEach(b=>b.onclick=()=>{if(!current())return;view=b.dataset.invView;page=0;$('vnInvStatus').value='all';render();});
  $('vnInvSearch').oninput=()=>{page=0;render();};$('vnInvStatus').onchange=()=>{page=0;render();};
@@ -193,7 +274,7 @@ function init(){
   frame.contentWindow.addEventListener('afterprint',()=>frame.remove(),{once:true});frame.contentWindow.focus();frame.contentWindow.print();
  };
  $('vnInvExport').onclick=async()=>{if(!current()||!ready(rows))return;try{busy=true;renderStats();message('Gerando Excel…');const X=await excel();if(!current()||!ready(rows))return;
-  const wb=X.utils.book_new(),ws=X.utils.aoa_to_sheet([FINAL,...rows.map(finalRow)]);ws['!cols']=[20,14,50,14,14,14,22,22,14,14,14,14,14,25].map(wch=>({wch}));ws['!autofilter']={ref:'A1:N'+(rows.length+1)};X.utils.book_append_sheet(wb,ws,'Envio Prevenção de Perdas');X.writeFile(wb,'Inventario-Vonny-'+rows[0].center.replace(/[^A-Z0-9_-]/g,'')+'.xlsx');message('Excel gerado. Nenhum dado foi enviado ao servidor.');
+  const wb=X.utils.book_new(),ws=X.utils.aoa_to_sheet([FINAL,...rows.map(finalRow)]);ws['!cols']=[20,14,50,14,14,14,22,22,14,14,14,14,14,25].map(wch=>({wch}));ws['!autofilter']={ref:'A1:N'+(rows.length+1)};X.utils.book_append_sheet(wb,ws,FINAL_SHEET);X.writeFile(wb,'Inventario-Vonny-'+rows[0].center.replace(/[^A-Z0-9_-]/g,'')+'.xlsx');message('Excel gerado. Nenhum dado foi enviado ao servidor.');
  }catch(e){message(e.message,true);}finally{busy=false;if(current())renderStats();}};
  render();
 }

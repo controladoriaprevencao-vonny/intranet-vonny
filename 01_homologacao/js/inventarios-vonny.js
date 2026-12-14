@@ -169,8 +169,7 @@ function expiryWarning(validity,today=new Date()){
  const yyyy=today.getFullYear(),mm=today.getMonth(),dd=today.getDate();
  const iso=d=>[d.getUTCFullYear(),String(d.getUTCMonth()+1).padStart(2,'0'),String(d.getUTCDate()).padStart(2,'0')].join('-');
  const start=new Date(Date.UTC(yyyy,mm,dd));
- const end=new Date(Date.UTC(yyyy,mm+6,Math.min(dd,new Date(Date.UTC(yyyy,mm+7,0)).getUTCDate())));
- return validity<iso(start)?'VENCIDA':validity<iso(end)?'VENCE EM MENOS DE 6 MESES':'';
+ return validity<iso(start)?'VENCIDA':'';
 }
 function setCount(r,n){if(r.count!==n){r.count=n;if(diff(r)<=0||diff(r)===null)r.validity='';}}
 const dateBR=v=>v?v.split('-').reverse().join('/'):'';

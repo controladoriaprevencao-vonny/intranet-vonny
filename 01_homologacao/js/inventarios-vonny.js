@@ -1,4 +1,4 @@
-/* Inventários Vonný — piloto em homologação, sem gravação de dados. */
+/* Inventários Vonný — piloto em homologação, com persistência de tratamento. */
 (function (global) {
 'use strict';
 const LIMIT=50000, PAGE=100;
@@ -406,7 +406,7 @@ function init(){
          const records=[];
          for(const row of input.slice(h.index+1)){
           if(!row.some(v=>clean(v)))continue;
-          const x=h.map(j=>clean(row[j]));
+          const x=h.map.map(j=>clean(row[j]));
           if(x.some(v=>['total','totalgeral'].includes(normalize(v))))continue;
           const day=importedDate(x[0]),hour=time(x[1]);
           if(!day||!x[2]||!x[3]||!x[4])throw Error('Registro de venda incompleto.');

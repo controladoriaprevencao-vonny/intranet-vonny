@@ -371,6 +371,12 @@ function init(){
          el('p','Movimentações durante a contagem: '+during.length,checkResult);
          el('p','Parecer registrado: '+(clean(latest.identificacao?.parecer_controladoria)?'Sim':'Não'),checkResult);
          el('p','Vendas armazenadas: '+latest.vendas.length,checkResult);
+         const reasons=latest.identificacao?.justificativas_produtos||{};
+         const unresolved=latest.produtos.filter(p=>p.count!=null&&Number(p.recount??p.count)!==Number(p.stock)&&!clean(reasons[String(p.id)]));
+         el('p','Produtos divergentes sem justificativa: '+unresolved.length,checkResult);
+         el('p','Conferência de vendas: '+(latest.vendas.length?'Registros importados; conferir abrangência do relatório.':'Nenhum registro armazenado; confirmar se não houve vendas.'),checkResult);
+         if(unresolved.length)el('p','Materiais pendentes (até 20): '+unresolved.slice(0,20).map(p=>p.material+' / '+p.dep).join(', '),checkResult);
+
          el('p',latest.situacao==='finalizado'?'Inventário finalizado.':'Encerramento ainda indisponível: regra de compensação em validação.',checkResult);
         }catch(e){checkResult.textContent=e.message;}finally{check.disabled=false;}
        };

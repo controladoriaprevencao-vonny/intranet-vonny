@@ -1,0 +1,5 @@
+# Tratamento de inventários — homologação
+
+15/12/2026. O recebimento mantém os produtos, data de referência e horários da loja imutáveis. O responsável confere vendas SAP 251, informa justificativa para divergências físicas e parecer geral e confirma a abrangência do relatório. O banco exige estes critérios para a finalização, impede alteração posterior e invalida conferência quando as vendas mudam. Vendas não compensam automaticamente a contagem. Rascunhos manuais podem editar somente contagem e validade antes da auditoria; a finalização requer contagem inicial e recontagem auditadas. A planilha piloto retém o protocolo até finalização; antes de arquivar, reenvia os dados com o mesmo protocolo para verificar igualdade dos dados normalizados.
+
+Testes: parser e condições de tratamento em Node; testes SQL transacionais com rollback para imutabilidade, parecer obrigatório, encerramento e edição de rascunho. Teste real de bloqueio do Apps Script antes da finalização aprovado. Teste de ponta a ponta de encerramento e arquivamento real depende da conferência dos dados SAP pela Controladoria. Produção não alterada.

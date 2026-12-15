@@ -258,6 +258,24 @@ function zeroAnalysisColumns(items,deps,codes=MOV_CODES){
   deposits:deps.filter(dep=>items.every(p=>p.deposits[dep]===0))
  };
 }
+const TREATMENT_STATUS=['Ajustado SAP','Não ajustado','Em análise'];
+function applyMaterialTreatment(meta,rows,materials,patch,author,at=new Date().toISOString()){
+ const hasStatus=Object.hasOwn(patch,'status'),hasNote=Object.hasOwn(patch,'note');
+ if(!hasStatus&&!hasNote)throw Error('Informe uma situação ou justificativa.');
+ if(hasStatus&&patch.status!==''&&!TREATMENT_STATUS.includes(patch.status))throw Error('Situação inválida.');
+ const note=hasNote?clean(patch.note):'';if(note.length>2000)throw Error('A justificativa deve ter até 2.000 caracteres.');
+ const selected=new Set(materials.map(materialKey)),grouped=new Map();
+ for(const p of rows){const key=materialKey(p.material);if(selected.has(key)){if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(p);}}
+ if(!selected.size||grouped.size!==selected.size)throw Error('Seleção de materiais inválida para este inventário.');
+ const treatments={...(meta.tratamentos_materiais||{})},justs={...(meta.justificativas_produtos||{})};
+ for(const [key,products] of grouped){
+  const previous=Object.hasOwn(treatments,key)?treatments[key]:{};
+  const entry={...previous,...(hasStatus?{situacao:patch.status}:{}),...(hasNote?{motivo:note}:{}),atualizado_por:author,atualizado_em:at};
+  Object.defineProperty(treatments,key,{value:entry,writable:true,enumerable:true,configurable:true});
+  if(hasNote)for(const p of products)Object.defineProperty(justs,String(p.id),{value:note,writable:true,enumerable:true,configurable:true});
+ }
+ return {...meta,tratamentos_materiais:treatments,justificativas_produtos:justs};
+}
 function readWorkbook(X,wb){
  const selected=selectWorkbookSheet(wb.SheetNames),sheet=wb.Sheets[selected.name];
  if(!sheet)throw Error('Não foi possível ler a aba selecionada.');
@@ -294,7 +312,7 @@ function treatmentPending(rows,meta,sales,owner){
  if(!owner||meta.conferencia_vendas?.confirmado_por!==owner||Number(meta.conferencia_vendas?.quantidade)!==sales.length)pending.push('Conferência SAP pendente');
  return pending;
 }
-const api={reportData,analysisGrid,zeroAnalysisColumns,MOV_CODES,physicalDiff,treatmentPending,parseDelimited,findHeader,mergeSheetRows,importRows,importFinalRows,selectWorkbookSheet,readWorkbook,importedDate,expiryWarning,number,diff,status,countValue,dateValue,setCount,finalRow,ready,hasRecountAudit,auditedFinalRow,AUDIT,LIMIT,SAP,FINAL,FINAL_SHEET,clockValue,identification,salesData,keyOf};
+const api={reportData,analysisGrid,zeroAnalysisColumns,applyMaterialTreatment,TREATMENT_STATUS,MOV_CODES,physicalDiff,treatmentPending,parseDelimited,findHeader,mergeSheetRows,importRows,importFinalRows,selectWorkbookSheet,readWorkbook,importedDate,expiryWarning,number,diff,status,countValue,dateValue,setCount,finalRow,ready,hasRecountAudit,auditedFinalRow,AUDIT,LIMIT,SAP,FINAL,FINAL_SHEET,clockValue,identification,salesData,keyOf};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 if(!global.document)return;
 let library, dbQueue=Promise.resolve();
@@ -305,6 +323,7 @@ function init(){
  const root=document.getElementById('vnInvRoot');if(!root)return;
  const $=id=>root.querySelector('#'+id);
  let rows=[],view='count',page=0,filtered=[],busy=true,record=null,owner=null,sales=[],readonly=false,saveFailed=false,treatmentMeta={},sourceLocked=false,treatmentPage=0;
+ const selectedMaterials=new Set();let selectionRecord=null,selectionPage=[],selectPageBox=null;
  const db=global.obterClienteSupabase?.(), table='vn_inventarios_homologacao';
  const metaInputs=['Date','Extraction','Start','End'];
  const readMeta=()=>Object.fromEntries(['date','extraction','start','end'].map((k,i)=>[k,$('vnInv'+metaInputs[i]).value]));
@@ -389,6 +408,7 @@ function init(){
  const el=(tag,text,parent,className)=>{const e=document.createElement(tag);if(text!==null)e.textContent=text;if(className)e.className=className;if(parent)parent.appendChild(e);return e;};
  const cell=(tr,t)=>el('td',String(t??''),tr);
  function renderStats(){
+  syncTreatmentSelection();
   let counted=0,positive=0,missing=0,negative=0,zero=0;
   for(const r of rows){if(r.count!==null){counted++;const d=diff(r);if(d>0){positive++;if(!r.validity)missing++;}else if(d<0)negative++;else zero++;}}
   const value=(id,n)=>{$(id).textContent=n.toLocaleString('pt-BR');};
@@ -435,7 +455,7 @@ function init(){
  function treatmentRender(){
    renderSapGrid();
    const target=$('vnInvReasons');target.replaceChildren();
-   const preview=!!treatmentMeta.analise_sap;for(const id of ['vnInvReasons','vnInvTreatmentCount','vnInvReasonPrev','vnInvReasonNext'])$(id).hidden=preview;
+   const preview=!!treatmentMeta.analise_sap||!!Object.keys(treatmentMeta.tratamentos_materiais||{}).length;for(const id of ['vnInvReasons','vnInvTreatmentCount','vnInvReasonPrev','vnInvReasonNext'])$(id).hidden=preview;
    $('vnInvOpinion').value=treatmentMeta.parecer_controladoria||'';
    if(!record){$('vnInvTreatmentCount').textContent='Selecione um inventário.';$('vnInvReasonPrev').disabled=true;$('vnInvReasonNext').disabled=true;return;}
    const movements=new Map();
@@ -452,9 +472,42 @@ function init(){
     input.onchange=()=>{if(readonly)return;treatmentMeta.justificativas_produtos={...(treatmentMeta.justificativas_produtos||{}),[String(p.id)]:input.value.trim()};renderStats();save();};
    }
   }
+ function syncTreatmentSelection(){
+  if(selectionRecord!==record?.id){selectionRecord=record?.id;selectedMaterials.clear();selectionPage=[];selectPageBox=null;$('vnInvBatchStatus').value='';$('vnInvBatchNote').value='';}
+  const editable=!!record&&!readonly&&!busy,total=selectedMaterials.size;
+  const selectedOnPage=selectionPage.filter(p=>selectedMaterials.has(p.material)).length;
+  $('vnInvSelected').textContent=total+' material(is) selecionado(s)'+(total>selectedOnPage?' • '+(total-selectedOnPage)+' fora desta página':'');
+  $('vnInvBatchStatus').disabled=!editable||!total;$('vnInvBatchNote').disabled=!editable||!total;
+  $('vnInvClearSelection').disabled=!total||!editable;
+  $('vnInvBatchApply').disabled=!editable||!total||(!$('vnInvBatchStatus').value&&!$('vnInvBatchNote').value.trim());
+  if(selectPageBox){selectPageBox.checked=!!selectionPage.length&&selectedOnPage===selectionPage.length;selectPageBox.indeterminate=selectedOnPage>0&&selectedOnPage<selectionPage.length;selectPageBox.disabled=!editable||!selectionPage.length;}
+  for(const elem of $('vnInvSapGrid').querySelectorAll('[data-treatment-control]'))elem.disabled=!editable;
+  for(const elem of $('vnInvSapGrid').querySelectorAll('[data-material-select]'))elem.checked=selectedMaterials.has(elem.dataset.materialSelect);
+ }
+ function updateMaterialTreatment(materials,patch){
+  if(!record||readonly||busy)return Promise.resolve(false);
+  treatmentMeta=applyMaterialTreatment(treatmentMeta,rows,materials,patch,owner);
+  for(const id of ['vnInvReasons','vnInvTreatmentCount','vnInvReasonPrev','vnInvReasonNext'])$(id).hidden=true;
+  renderStats();
+  return save();
+ }
+ $('vnInvBatchStatus').onchange=syncTreatmentSelection;
+ $('vnInvBatchNote').oninput=syncTreatmentSelection;
+ $('vnInvClearSelection').onclick=()=>{selectedMaterials.clear();syncTreatmentSelection();};
+ $('vnInvBatchApply').onclick=async()=>{
+  if(!record||readonly||busy||!selectedMaterials.size)return;
+  const status=$('vnInvBatchStatus').value,note=$('vnInvBatchNote').value.trim(),materials=[...selectedMaterials];
+  if(!status&&!note)return;
+  const patch={...(status?{status}:{}),...(note?{note}:{})};
+  if(note&&!confirm('Aplicar a justificativa aos '+materials.length+' materiais selecionados? Justificativas anteriores desses materiais serão substituídas.'))return;
+  try{
+   const pending=updateMaterialTreatment(materials,patch);busy=true;renderStats();
+   if(await pending){selectedMaterials.clear();$('vnInvBatchStatus').value='';$('vnInvBatchNote').value='';message('Tratamento salvo para '+materials.length+' materiais.');}
+  }catch(e){message(e.message,true);}finally{busy=false;renderSapGrid(false);renderStats();}
+ };
  let hideZeroMoves=false,hideZeroDeps=false;
  function renderSapGrid(refreshFields=true){
-  const target=$('vnInvSapGrid');target.replaceChildren();
+  const target=$('vnInvSapGrid');target.replaceChildren();selectPageBox=null;selectionPage=[];syncTreatmentSelection();
   const a=treatmentMeta.analise_sap||{};
   if(refreshFields)for(const [id,value] of Object.entries({SapFrom:a.from,SapTo:a.to,SapRecountDate:a.recount?.date,SapRecountExtract:a.recount?.extraction,SapRecountStart:a.recount?.start,SapRecountEnd:a.recount?.end}))$('vnInv'+id).value=value||'';
   $('vnInvSapStatus').textContent='MB51: '+(a.mb51? a.mb51.length+' registros':'não importada')+' • MB52: '+(a.mb52?a.mb52.length+' registros':'não importada')+' • Saldo da recontagem: '+(a.fresh?a.fresh.length+' registros':'não importado');
@@ -467,11 +520,16 @@ function init(){
   const index=Math.min(Number(target.dataset.page||0),pages-1);target.dataset.page=index;
   $('vnInvSapPage').textContent=filtered.length+' materiais · página '+(index+1)+' de '+pages;
   $('vnInvSapPrev').disabled=index===0;$('vnInvSapNext').disabled=index+1>=pages;
+  selectionPage=filtered.slice(index*PAGE,(index+1)*PAGE);
   const t=el('table',null,target),h=el('tr',null,el('thead',null,t));
-  ['Material','Descrição','Saldo inicial','1ª contagem','Divergência inicial','Saldo SAP recontagem','Recontagem','Divergência apurada',...visibleMoves,...visibleDeps.map(d=>'Dep. '+d),'Alertas','Justificativa'].forEach(v=>el('th',v,h));
+  const selectHead=el('th',null,h);selectPageBox=el('input',null,selectHead);selectPageBox.type='checkbox';selectPageBox.setAttribute('aria-label','Selecionar materiais desta página');selectPageBox.title='Selecionar materiais desta página';
+  selectPageBox.onchange=()=>{if(readonly||busy)return;for(const p of selectionPage){if(selectPageBox.checked)selectedMaterials.add(p.material);else selectedMaterials.delete(p.material);}syncTreatmentSelection();};
+  ['Material','Descrição','Saldo inicial','1ª contagem','Divergência inicial','Saldo SAP recontagem','Recontagem','Divergência apurada',...visibleMoves,...visibleDeps.map(d=>'Dep. '+d),'Alertas','Situação Prevenção','Justificativa / motivo'].forEach(v=>el('th',v,h));
   const body=el('tbody',null,t);
-  for(const p of filtered.slice(index*PAGE,(index+1)*PAGE)){
+  for(const p of selectionPage){
    const tr=el('tr',null,body);
+   const check=el('input',null,cell(tr,''));check.type='checkbox';check.dataset.materialSelect=p.material;check.dataset.treatmentControl='1';check.setAttribute('aria-label','Selecionar material '+p.material);
+   check.onchange=()=>{if(readonly||busy)return;if(check.checked)selectedMaterials.add(p.material);else selectedMaterials.delete(p.material);syncTreatmentSelection();};
    [p.material,p.desc,p.stock,p.first,p.initial,p.updated,p.divergent?p.recount:null,p.final].forEach(v=>cell(tr,v??'—'));
    for(const code of visibleMoves){
     const [out,inc]=p.amounts.get(code)||[0,0],td=cell(tr,!p.valid?'—':!out&&!inc?'0':'');
@@ -485,8 +543,17 @@ function init(){
    for(const d of visibleDeps){const n=p.deposits[d],td=cell(tr,n??'—');if(n&&d!=='0020'){td.style.background='#fff0a6';td.style.color='#533a00';}}
    const alertCell=cell(tr,[p.divergent&&!p.updated&&p.updated!==0?'Saldo da recontagem pendente':'',!p.valid?'Período MB51 não confirmado':'',...p.alerts].filter(Boolean).join(' • ')||'—');
    if(p.history.length){const detail=el('details',null,alertCell);el('summary','Histórico MB51 ('+p.history.length+')',detail);for(const v of p.history){el('div',[v.date,v.time,v.movement,v.dep,v.qty,'Doc. '+(v.doc||'—')].join(' · '),detail);}}
-   const td=cell(tr,'');for(const src of p.ps){const input=el('textarea',null,td);input.rows=2;input.disabled=readonly;input.maxLength=2000;input.value=treatmentMeta.justificativas_produtos?.[String(src.id)]||'';input.setAttribute('aria-label','Justificativa '+p.material+' '+src.dep);input.onchange=()=>{if(readonly)return;treatmentMeta.justificativas_produtos={...(treatmentMeta.justificativas_produtos||{}),[String(src.id)]:input.value.trim()};renderStats();save();};}
+   const treatment=Object.hasOwn(treatmentMeta.tratamentos_materiais||{},p.material)?treatmentMeta.tratamentos_materiais[p.material]:{};
+   const select=el('select',null,cell(tr,''));select.dataset.treatmentControl='1';select.setAttribute('aria-label','Situação Prevenção do material '+p.material);
+   select.add(new Option('Sem classificação',''));for(const status of TREATMENT_STATUS)select.add(new Option(status,status));select.value=treatment.situacao||'';
+   select.onchange=()=>{if(readonly||busy)return;updateMaterialTreatment([p.material],{status:select.value}).catch(e=>message(e.message,true));};
+   const td=cell(tr,''),input=el('textarea',null,td);input.rows=2;input.maxLength=2000;input.dataset.treatmentControl='1';input.setAttribute('aria-label','Justificativa do material '+p.material);input.placeholder='Escreva a justificativa';
+   const previousNotes=[...new Set(p.ps.map(src=>treatmentMeta.justificativas_produtos?.[String(src.id)]||''))];
+   input.value=previousNotes.length===1?previousNotes[0]:(treatment.motivo||'');
+   if(previousNotes.length>1){const detail=el('details',null,td);el('summary','Justificativas anteriores por depósito',detail);for(const src of p.ps)el('div',src.dep+': '+(treatmentMeta.justificativas_produtos?.[String(src.id)]||'—'),detail);}
+   input.onchange=()=>{if(readonly||busy)return;updateMaterialTreatment([p.material],{note:input.value}).catch(e=>message(e.message,true));};
   }
+  syncTreatmentSelection();
  }
  $('vnInvZeroMoves').onclick=()=>{hideZeroMoves=!hideZeroMoves;renderSapGrid(false);};
  $('vnInvZeroDeps').onclick=()=>{hideZeroDeps=!hideZeroDeps;renderSapGrid(false);};

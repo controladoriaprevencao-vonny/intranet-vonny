@@ -327,7 +327,27 @@ function readWorkbook(X,wb){
  if(!sheet)throw Error('Não foi possível ler a aba selecionada.');
  const opts={header:1,range:0,defval:'',blankrows:true};
  const formatted=X.utils.sheet_to_json(sheet,{...opts,raw:false}),raw=X.utils.sheet_to_json(sheet,{...opts,raw:true});
- if(selected.final)return {rows:importFinalRows(formatted,raw,!!wb.Workbook?.WBProps?.date1904),headerLine:requireFinalHeader(formatted).index+1,source:selected.name,final:true,meta:metadataWorkbook(wb)};
+ if(selected.final){
+  const date1904=!!wb.Workbook?.WBProps?.date1904,rows=importFinalRows(formatted,raw,date1904),meta=metadataWorkbook(wb);
+  const freshSheet=wb.Sheets[wb.SheetNames.find(n=>normalize(n)==='saldosapdarecontagem')];
+  if(freshSheet){
+   const timeCells=['M2','M3','M4','M5'].map(k=>freshSheet[k]?.v);
+   const optsFresh={header:1,range:'A1:J30006',defval:'',blankrows:false};
+   const ff=X.utils.sheet_to_json(freshSheet,{...optsFresh,raw:false}),rr=X.utils.sheet_to_json(freshSheet,{...optsFresh,raw:true});
+   const divergent=rows.filter(isDivergent);
+   if(divergent.length){
+    if(!meta||timeCells.some(v=>v==null||v===''))throw Error('Identificação da recontagem incompleta na aba SALDO SAP DA RECONTAGEM.');
+    const recount=identification({date:importedDate(timeCells[0],date1904),extraction:timeCells[1],start:timeCells[2],end:timeCells[3]});
+    if(recount.date<meta.date||(recount.date===meta.date&&recount.extraction<meta.end))throw Error('Extração da recontagem anterior ao término da primeira contagem.');
+    const fresh=importRows(mergeSheetRows(ff,rr)),keys=new Set(fresh.map(keyOf)),counts=new Map();
+    if(fresh.some(r=>r.center!==rows[0].center))throw Error('Saldo da recontagem contém outro centro.');
+    for(const r of rows)counts.set(keyOf(r),(counts.get(keyOf(r))||0)+1);
+    for(const r of divergent)if(!keys.has(keyOf(r))||counts.get(keyOf(r))!==1)throw Error('Saldo da recontagem ausente ou identificação duplicada: '+r.material+' / '+r.dep+'.');
+    meta.analise_sap={recount,fresh:fresh.map(r=>({material:r.material,dep:r.dep,center:r.center,stock:r.stock}))};
+   }
+  }
+  return {rows,headerLine:requireFinalHeader(formatted).index+1,source:selected.name,final:true,meta};
+ }
  // Se a planilha tiver as colunas de contagem, não as descarte passando pelo importador de saldo.
  const candidate=findHeader(formatted,finalAliases);
  if(candidate.score>=SAP.length&&candidate.map.slice(4,8).some(j=>j>=0))throw Error('Renomeie a aba final para “'+FINAL_SHEET+'” ou use o modelo padrão.');
@@ -614,8 +634,8 @@ function init(){
   if(readonly||busy||!record)return;
   try{const from=dateValue($('vnInvSapFrom').value),to=dateValue($('vnInvSapTo').value);if(!from||!to||from>to)throw Error('Informe o período completo da MB51.');
    const date=$('vnInvSapRecountDate').value,recount=date?identification({date,extraction:$('vnInvSapRecountExtract').value,start:$('vnInvSapRecountStart').value,end:$('vnInvSapRecountEnd').value}):null;
-   if(recount&&recount.date<validMeta().date)throw Error('Recontagem anterior à contagem.');
-   const old=treatmentMeta.analise_sap||{},changed=(old.from!==from||old.to!==to),recountChanged=JSON.stringify(old.recount||null)!==JSON.stringify(recount);
+   if(recount&&(recount.date<validMeta().date||(recount.date===validMeta().date&&recount.extraction<validMeta().end)))throw Error('A extração da recontagem é anterior ao término da primeira contagem.');
+   const old=treatmentMeta.analise_sap||{},changed=(old.from!==from||old.to!==to),recountChanged=['date','extraction','start','end'].some(k=>(old.recount?.[k]||'')!==(recount?.[k]||''));
    treatmentMeta.analise_sap={...old,from,to,recount};if(changed)delete treatmentMeta.analise_sap.mb51;if(recountChanged)delete treatmentMeta.analise_sap.fresh;delete treatmentMeta.conferencia_vendas;
    treatmentRender();render();await save();
   }catch(e){message(e.message,true);}

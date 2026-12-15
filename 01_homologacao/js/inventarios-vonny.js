@@ -129,7 +129,8 @@ function importedDate(value,date1904=false){
  const match=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
  return dateValue(match?match[3]+'-'+match[2].padStart(2,'0')+'-'+match[1].padStart(2,'0'):s);
 }
-function importFinalRows(formatted,raw=formatted,date1904=false){
+function importFinalRows(formatted,raw=formatted,date1904=false,freshAudit=[]){
+ const freshKeys=new Map();for(const f of freshAudit){const k=[f.center,f.material,f.dep].join("|");const a=freshKeys.get(k)||[];a.push(f.stock);freshKeys.set(k,a);}
  const {index,map}=requireFinalHeader(formatted),result=[],centers=new Set();
  const numbers=new Set([3,4,5,6,10,11]);
  const header=formatted[index].map(normalize), auditMap=AUDIT.map(x=>header.indexOf(normalize(x)));
@@ -152,7 +153,13 @@ function importFinalRows(formatted,raw=formatted,date1904=false){
    if(hasAudit){
     const a=auditMap.map(j=>typeof native[j]==='number'?native[j]:r[j]);
     const first=countValue(a[0]),recount=countValue(a[1]),initial=number(a[2],'Divergência inicial',true);
-    if(first===null||initial===null||Math.abs(first-row.stock-initial)>1e-8)throw Error('Primeira contagem ou divergência inicial inconsistente.');
+    if(first===null||initial===null)throw Error('Primeira contagem ou divergência inicial inconsistente.');
+    const original=first-initial;
+    if(Math.abs(original-row.stock)>1e-8){
+     const fresh=freshKeys.get([row.center,row.material,row.dep].join("|"))||[];
+     if(Math.abs(initial)<=1e-8||fresh.length!==1||Math.abs(fresh[0]-row.stock)>1e-8)throw Error('Saldo da recontagem não confere com a nova extração SAP.');
+     row.appliedStock=row.stock;row.stock=original;
+    }
     if(Math.abs(initial)>1e-8?(recount===null||recount!==row.count):(recount!==null||first!==row.count))throw Error('Recontagem obrigatória ausente ou incompatível com a contagem final.');
     row.firstCount=first;row.recount=recount;row.initialDiff=initial;
    }
@@ -328,8 +335,14 @@ function readWorkbook(X,wb){
  const opts={header:1,range:0,defval:'',blankrows:true};
  const formatted=X.utils.sheet_to_json(sheet,{...opts,raw:false}),raw=X.utils.sheet_to_json(sheet,{...opts,raw:true});
  if(selected.final){
-  const date1904=!!wb.Workbook?.WBProps?.date1904,rows=importFinalRows(formatted,raw,date1904),meta=metadataWorkbook(wb);
+  const date1904=!!wb.Workbook?.WBProps?.date1904,meta=metadataWorkbook(wb);let freshAudit=[];
   const freshSheet=wb.Sheets[wb.SheetNames.find(n=>normalize(n)==='saldosapdarecontagem')];
+  if(freshSheet){
+   const optsFresh={header:1,range:'A1:J30006',defval:'',blankrows:false};
+   const ff=X.utils.sheet_to_json(freshSheet,{...optsFresh,raw:false}),rr=X.utils.sheet_to_json(freshSheet,{...optsFresh,raw:true});
+   if(ff.some((r,i)=>i>0&&r.some(v=>clean(v)!=='')))freshAudit=importRows(mergeSheetRows(ff,rr));
+  }
+  const rows=importFinalRows(formatted,raw,date1904,freshAudit);
   if(freshSheet){
    const timeCells=['M2','M3','M4','M5'].map(k=>freshSheet[k]?.v);
    const optsFresh={header:1,range:'A1:J30006',defval:'',blankrows:false};
@@ -339,7 +352,7 @@ function readWorkbook(X,wb){
     if(!meta||timeCells.some(v=>v==null||v===''))throw Error('Identificação da recontagem incompleta na aba SALDO SAP DA RECONTAGEM.');
     const recount=identification({date:importedDate(timeCells[0],date1904),extraction:timeCells[1],start:timeCells[2],end:timeCells[3]});
     if(recount.date<meta.date||(recount.date===meta.date&&recount.extraction<meta.end))throw Error('Extração da recontagem anterior ao término da primeira contagem.');
-    const fresh=importRows(mergeSheetRows(ff,rr)),keys=new Set(fresh.map(keyOf)),counts=new Map();
+    const fresh=freshAudit,keys=new Set(fresh.map(keyOf)),counts=new Map();
     if(fresh.some(r=>r.center!==rows[0].center))throw Error('Saldo da recontagem contém outro centro.');
     for(const r of rows)counts.set(keyOf(r),(counts.get(keyOf(r))||0)+1);
     for(const r of divergent)if(!keys.has(keyOf(r))||counts.get(keyOf(r))!==1)throw Error('Saldo da recontagem ausente ou identificação duplicada: '+r.material+' / '+r.dep+'.');
@@ -366,7 +379,7 @@ const dateBR=v=>v?v.split('-').reverse().join('/'):'';
 const finalRow=r=>[r.ean,r.material,r.desc,r.stock,r.count??'',diff(r)??'',diff(r)>0?(r.validity?dateBR(r.validity):'COLOCAR VALIDADE'):'',status(r),r.dep,r.center,r.price??'',r.value??'',r.group,r.groupName];
 const hasRecountAudit=rows=>rows.length>0&&rows.every(r=>r.firstCount!==undefined);
 const auditedFinalRow=r=>[...finalRow(r),r.firstCount??'',r.recount??'',r.initialDiff??''];
-const ready=rows=>rows.length>0&&rows.every(r=>r.count!==null&&(diff(r)<=0||!!r.validity));
+const ready=rows=>rows.length>0&&rows.every(r=>r.count!==null&&(r.count-(r.appliedStock??r.stock)<=0||!!r.validity));
 function physicalDiff(p,stock=p.stock){return p.count==null||stock==null?null:Math.round((Number(p.recount??p.count)-Number(stock))*1e9)/1e9;}
 function treatmentPending(rows,meta,sales,owner){
  const pending=[];

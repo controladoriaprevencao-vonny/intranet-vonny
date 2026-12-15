@@ -175,7 +175,37 @@ function setCount(r,n){if(r.count!==n){r.count=n;if(diff(r)<=0||diff(r)===null)r
 const dateBR=v=>v?v.split('-').reverse().join('/'):'';
 const finalRow=r=>[r.ean,r.material,r.desc,r.stock,r.count??'',diff(r)??'',diff(r)>0?(r.validity?dateBR(r.validity):'COLOCAR VALIDADE'):'',status(r),r.dep,r.center,r.price??'',r.value??'',r.group,r.groupName];
 const ready=rows=>rows.length>0&&rows.every(r=>r.count!==null&&(diff(r)<=0||!!r.validity));
-const api={parseDelimited,findHeader,mergeSheetRows,importRows,importFinalRows,selectWorkbookSheet,readWorkbook,importedDate,expiryWarning,number,diff,status,countValue,dateValue,setCount,finalRow,ready,LIMIT,SAP,FINAL,FINAL_SHEET};
+// Importa apenas vendas 251 do centro e dia do inventário, preservando o sinal SAP.
+function importSales(text,meta,center,products){
+ const schema=[['datadelancamento','datalancamento','data'],['horadoregistro','horaregistro','hora','horarioregistro'],['centro','loja'],['material','codmater','codigodomaterial'],['deposito'],['qtdumregistro','qtd','quantidade','quantidadeumregistro','quantidadenaumregistro'],['montanteemmi','montante','valor'],['tipodemovimento','tipomovimento']].map(a=>a.map(normalize));
+ let input,h;
+ for(const sep of ['\t',';',',']){const rows=parseWithDelimiter(String(text).replace(/^\uFEFF/,''),sep),header=findHeader(rows,schema);if(header.score===schema.length&&!header.duplicate){input=rows;h=header;break;}}
+ if(!input)throw Error('Cabeçalho de vendas SAP incompleto ou ambíguo. Inclua o Tipo de movimento.');
+ const time=v=>{const s=clean(v),match=/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(s);if(!match||+match[1]>23||+match[2]>59||+(match[3]||0)>59)throw Error('Horário inválido: '+s);return +match[1]*3600 + +match[2]*60 + +(match[3]||0);};
+ const date=dateValue(meta.date),extraction=time(meta.extraction),start=time(meta.start),end=time(meta.end);
+ if(!date||extraction>start||start>end)throw Error('Horários do inventário inconsistentes.');
+ center=clean(center).toUpperCase();
+ const key=(c,p,d)=>[clean(c).toUpperCase(),clean(p).replace(/^0+(?=\d)/,''),clean(d).padStart(4,'0')].join('|');
+ const keys=new Set(products.map(p=>key(p.center||center,p.material,p.dep)));
+ const records=[];let ignoredType=0,ignoredDate=0;
+ for(const row of input.slice(h.index+1)){
+  if(!row.some(v=>clean(v)))continue;
+  const x=h.map.map(j=>clean(row[j]));
+  if(!x[3]&&row.some(v=>['total','totais','totalgeral'].includes(normalize(v))))continue;
+  if(!x[2]||!x[3]||!x[4]||!x[7])throw Error('Registro de venda incompleto.');
+  if(x[2].toUpperCase()!==center)throw Error('Relatório contém centro diferente do inventário.');
+  if(!/^\d{3}$/.test(x[7]))throw Error('Tipo de movimento inválido.');
+  if(x[7]!=='251'){ignoredType++;continue;}
+  const day=importedDate(x[0].replace(/\./g,'/'));
+  if(!day)throw Error('Data da venda ausente.');
+  if(day!==date){ignoredDate++;continue;}
+  const hour=time(x[1]);
+  const phase=hour<extraction?'Antes da extração':hour>end?'Após término':hour<start?'Entre extração e início':'Durante contagem';
+  records.push({date:day,time:x[1],center,material:x[3],dep:x[4],movement:'251',quantity:number(x[5],'Quantidade'),amount:number(x[6],'Montante'),phase,matched:keys.has(key(center,x[3],x[4]))});
+ }
+ return {records,ignoredType,ignoredDate};
+}
+const api={importSales,parseDelimited,findHeader,mergeSheetRows,importRows,importFinalRows,selectWorkbookSheet,readWorkbook,importedDate,expiryWarning,number,diff,status,countValue,dateValue,setCount,finalRow,ready,LIMIT,SAP,FINAL,FINAL_SHEET};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 if(!global.document)return;
 let library;
@@ -472,35 +502,17 @@ function init(){
 
        const sales=el('div',null,panel);
        el('h4','Conferência de vendas SAP',sales);
-       el('p','Cole o relatório SAP com cabeçalho. As vendas serão classificadas por horário, sem alterar automaticamente a contagem.',sales);
-       const paste=el('textarea',null,sales);paste.rows=5;paste.placeholder='Data de lançamento, Hora do registro, Centro, Material, Depósito, Qtd. UM registro, Montante em MI';
+       el('p','Cole o relatório SAP com cabeçalho. Será considerado o movimento 251 na data e centro do inventário, sem alterar automaticamente a contagem.',sales);
+       const paste=el('textarea',null,sales);paste.rows=5;paste.placeholder='Data de lançamento, Hora do registro, Centro, Material, Depósito, Qtd. UM registro, Montante em MI, Tipo de movimento';
        const preview=el('button','Conferir vendas',sales);preview.type='button';
        const result=el('div',null,sales);
        preview.onclick=()=>{
         result.replaceChildren();
         try{
-         const schema=['Data de lançamento','Hora do registro','Centro','Material','Depósito','Qtd. UM registro','Montante em MI'].map(v=>[normalize(v)]);
-         let input,h;
-         for(const sep of ['\t',';',',']){const candidate=parseWithDelimiter(paste.value,sep),header=findHeader(candidate,schema);if(header.score===schema.length&&!header.duplicate){input=candidate;h=header;break;}}
-         if(!input)throw Error('Cabeçalho de vendas SAP incompleto ou ambíguo.');
-         const m=item.identificacao||{},date=m.date;
-         const time=v=>{const s=clean(v),match=/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(s);if(!match||+match[1]>23||+match[2]>59||+(match[3]||0)>59)throw Error('Horário inválido: '+s);return +match[1]*3600 + +match[2]*60 + +(match[3]||0);};
-         const extraction=time(m.extraction),start=time(m.start),end=time(m.end);
-         if(!date||extraction>start||start>end)throw Error('Horários do inventário inconsistentes.');
-         const key=(c,p,d)=>[clean(c).toUpperCase(),clean(p).replace(/^0+(?=\d)/,''),clean(d).padStart(4,'0')].join('|');
-         const keys=new Set(products.map(p=>key(p.center||item.centro,p.material,p.dep)));
-         const records=[];
-         for(const row of input.slice(h.index+1)){
-          if(!row.some(v=>clean(v)))continue;
-          const x=h.map.map(j=>clean(row[j]));
-          if(x.some(v=>['total','totalgeral'].includes(normalize(v))))continue;
-          const day=importedDate(x[0]),hour=time(x[1]);
-          if(!day||!x[2]||!x[3]||!x[4])throw Error('Registro de venda incompleto.');
-          const phase=day<date||(day===date&&hour<extraction)?'Antes da extração':day>date||hour>end?'Após término':hour<start?'Entre extração e início':'Durante contagem';
-          records.push({date:day,time:x[1],center:x[2],material:x[3],dep:x[4],quantity:number(x[5],'Quantidade'),amount:number(x[6],'Montante'),phase,matched:keys.has(key(x[2],x[3],x[4]))});
-         }
-         if(!records.length)throw Error('Nenhuma venda encontrada.');
-         el('p',records.length+' registro(s) conferidos; '+records.filter(x=>x.matched).length+' correspondem ao inventário.',result);
+         const {records,ignoredType,ignoredDate}=importSales(paste.value,item.identificacao||{},item.centro,products);
+         el('p',records.length+' venda(s) 251 na data do inventário; '+records.filter(x=>x.matched).length+' correspondem aos produtos contados.',result);
+         el('p','Ignorados: '+ignoredType+' de outros tipos de movimento e '+ignoredDate+' de outras datas.',result);
+         if(!records.length)el('p','Nenhuma venda elegível. Confira o relatório antes de confirmar a ausência de vendas.',result);
          const table=el('table',null,result),head=el('thead',null,table),hr=el('tr',null,head);
          ['Material','Depósito','Quantidade','Período','Correspondência'].forEach(v=>el('th',v,hr));
          const body=el('tbody',null,table);

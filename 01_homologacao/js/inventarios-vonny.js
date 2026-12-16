@@ -301,13 +301,20 @@ function analysisGrid(rows,analysis,meta){
  return {deps:[...deps].sort(),items:[...byMaterial].map(([material,ps])=>{
   const first=sum(ps,p=>p.firstCount),stock=sum(ps,p=>p.stock),initial=first==null?null:first-stock,divergent=ps.some(isDivergent),recount=sum(ps,p=>p.recount??(!isDivergent(p)?p.firstCount:null)),updated=divergent?sum(ps,p=>stocks.get(p.id)):null;
   const final=divergent?(updated!=null&&recount!=null?Math.round((recount-updated)*1e9)/1e9:null):initial,window=first==null?null:divergent?a.recount:meta;
-  const all=mb51.get(material)||[],valid=covered(window),movements=valid?all.filter(v=>scope(v,window)):[];
-  const amounts=new Map(),alerts=[];
-  for(const v of movements){if(!MOV_CODES.includes(v.movement)){alerts.push('Movimento não classificado '+v.movement);continue;}const m=amounts.get(v.movement)||[0,0];m[v.qty<0?0:1]+=v.qty;amounts.set(v.movement,m);
-   if(['311','312','Z38','Z40','913','914'].includes(v.movement))alerts.push(v.movement+' '+v.dep+' '+(v.qty>0?'+':'')+v.qty);
+  const all=mb51.get(material)||[],valid=!!covered(window),reportValid=Array.isArray(a.mb51)&&!!a.from&&!!a.to&&a.from<=a.to;
+  const period=reportValid?all.filter(v=>v.date>=a.from&&v.date<=a.to):[],movements=valid?period.filter(v=>scope(v,window)):[];
+  const amounts=new Map(),windowAmounts=new Map(),alerts=[],transfers=new Map();
+  const add=(map,v)=>{const m=map.get(v.movement)||[0,0];m[v.qty<0?0:1]+=v.qty;map.set(v.movement,m);};
+  for(const v of period){if(!MOV_CODES.includes(v.movement)){alerts.push('Movimento não classificado '+v.movement);continue;}add(amounts,v);
+   if(['311','312','Z38','Z40','913','914'].includes(v.movement)){
+    const phase=!valid?'Janela não confirmada':scope(v,window)?(divergent?'Durante recontagem':'Durante contagem'):(v.date<window.date||(v.date===window.date&&v.time<window.start))?'Antes da janela':'Após a janela';
+    const k=[phase,v.movement,v.dep].join(' | '),m=transfers.get(k)||[0,0];m[v.qty<0?0:1]+=v.qty;transfers.set(k,m);
+   }
   }
+  for(const v of movements)if(MOV_CODES.includes(v.movement))add(windowAmounts,v);
+  for(const [k,[out,inc]] of transfers)alerts.push(k+': '+[out?String(out):'',inc?'+'+inc:''].filter(Boolean).join(' / '));
   alerts.push(...reversalAlerts(all,movements,window));
-  return {material,ps,desc:ps[0].desc,stock,first,initial,updated,recount,final,divergent,valid,amounts,history:all,alerts:[...new Set(alerts)],deposits:Object.fromEntries([...deps].map(d=>[d,a.mb52?mb52.get(material+'|'+d)||0:null]))};
+  return {material,ps,desc:ps[0].desc,stock,first,initial,updated,recount,final,divergent,valid,reportValid,amounts,windowAmounts,history:all,alerts:[...new Set(alerts)],deposits:Object.fromEntries([...deps].map(d=>[d,a.mb52?mb52.get(material+'|'+d)||0:null]))};
  })};
 }
 
@@ -316,7 +323,7 @@ function analysisGrid(rows,analysis,meta){
 function zeroAnalysisColumns(items,deps,codes=MOV_CODES){
  if(!items.length)return {movements:[],deposits:[]};
  return {
-  movements:codes.filter(code=>items.every(p=>{const [out,inc]=p.amounts.get(code)||[0,0];return !!p.valid&&out===0&&inc===0;})),
+  movements:codes.filter(code=>items.every(p=>{const [out,inc]=p.amounts.get(code)||[0,0];return !!p.reportValid&&out===0&&inc===0;})),
   deposits:deps.filter(dep=>items.every(p=>p.deposits[dep]===0))
  };
 }
@@ -627,16 +634,20 @@ function init(){
    check.onchange=()=>{if(readonly||busy)return;if(check.checked)selectedMaterials.add(p.material);else selectedMaterials.delete(p.material);syncTreatmentSelection();};
    [p.material,p.desc,p.stock,p.first,p.initial,p.updated,p.divergent?p.recount:null,p.final].forEach(v=>cell(tr,v??'—'));
    for(const code of visibleMoves){
-    const [out,inc]=p.amounts.get(code)||[0,0],td=cell(tr,!p.valid?'—':!out&&!inc?'0':'');
-    if(p.valid&&(out||inc)){
+    const [out,inc]=p.amounts.get(code)||[0,0],td=cell(tr,!p.reportValid?'—':!out&&!inc?'0':'');
+    if(p.reportValid&&(out||inc)){
      td.classList.add('vn-inv-sap-highlight');
      if(out){const x=el('span',String(out),td,'vn-inv-sap-out');x.title='Saída';}
      if(out&&inc)el('span',' / ',td);
      if(inc){const x=el('span','+'+inc,td,'vn-inv-sap-in');x.title='Entrada';}
+     const [wo,wi]=p.windowAmounts.get(code)||[0,0];
+     const windowText=p.divergent?'Recontagem':'Contagem';
+     const sub=el('small',p.valid?windowText+': '+([wo?String(wo):'',wi?'+'+wi:''].filter(Boolean).join(' / ')||'0'):'Janela pendente',td,'vn-inv-move-window');
+     sub.title='Somente registros SAP durante o horário da '+windowText.toLowerCase()+'; não altera a divergência física.';
     }
    }
    for(const d of visibleDeps){const n=p.deposits[d],td=cell(tr,n??'—');if(n){td.style.background='#fff0a6';td.style.color='#533a00';}}
-   const alertCell=cell(tr,[p.divergent&&!p.updated&&p.updated!==0?'Saldo da recontagem pendente':'',!p.valid?'Período MB51 não confirmado':'',...p.alerts].filter(Boolean).join(' • ')||'—');
+   const alertCell=cell(tr,[p.divergent&&!p.updated&&p.updated!==0?'Saldo da recontagem pendente':'',!p.reportValid?'Período MB51 não confirmado':!p.valid?'Janela da contagem/recontagem não coberta pelo relatório':'',...p.alerts].filter(Boolean).join(' • ')||'—');
    if(p.history.length){const detail=el('details',null,alertCell);el('summary','Histórico MB51 ('+p.history.length+')',detail);const list=el('div',null,detail);let cursor=0;const more=el('button','Exibir próximas movimentações',detail);more.type='button';const load=()=>{for(const v of p.history.slice(cursor,cursor+50))el('div',[v.date,v.time,v.movement,v.dep,v.qty,'Doc. '+(v.doc||'—')].join(' · '),list);cursor+=50;more.hidden=cursor>=p.history.length;};detail.addEventListener('toggle',()=>{if(detail.open&&cursor===0)load();});more.onclick=load;}
    const treatment=Object.hasOwn(treatmentMeta.tratamentos_materiais||{},p.material)?treatmentMeta.tratamentos_materiais[p.material]:{};
    const select=el('select',null,cell(tr,''));select.dataset.treatmentControl='1';select.setAttribute('aria-label','Situação Prevenção do material '+p.material);

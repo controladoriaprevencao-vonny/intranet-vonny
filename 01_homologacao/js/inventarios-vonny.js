@@ -672,9 +672,12 @@ function init(){
      for(const route of routes.slice(0,4))showRoute(route,td);
      if(routes.length>4){const detail=el('details',null,td);el('summary','Mais '+(routes.length-4)+' trajetos',detail);for(const route of routes.slice(4))showRoute(route,detail);}
      const [wo,wi]=p.windowAmounts.get(code)||[0,0];
-     const windowText=p.divergent?'Recontagem':'Contagem';
-     const sub=el('small',p.valid?windowText+': '+([wo?String(wo):'',wi?'+'+wi:''].filter(Boolean).join(' / ')||'0'):'Janela pendente',td,'vn-inv-move-window');
-     sub.title='Somente registros SAP durante o horário da '+windowText.toLowerCase()+'; não altera a divergência física.';
+     // Não exibir zero na janela: transferência não é compensação de saldo.
+     if(p.valid&&(wo||wi)){
+      const windowText=p.divergent?'Recontagem':'Contagem';
+      const sub=el('small',windowText+': '+[wo?String(wo):'',wi?'+'+wi:''].filter(Boolean).join(' / '),td,'vn-inv-move-window');
+      sub.title='Somente registros SAP durante o horário da '+windowText.toLowerCase()+'; não altera a divergência física.';
+     }
     }
    }
    for(const d of visibleDeps){const n=p.deposits[d],td=cell(tr,n??'—');if(n){td.style.background='#fff0a6';td.style.color='#533a00';}}

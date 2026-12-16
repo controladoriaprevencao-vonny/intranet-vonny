@@ -328,9 +328,22 @@ function analysisGrid(rows,analysis,meta){
   const all=mb51.get(material)||[],valid=!!covered(window),reportValid=Array.isArray(a.mb51)&&!!a.from&&!!a.to&&a.from<=a.to;
   const period=reportValid?all.filter(v=>v.date>=a.from&&v.date<=a.to):[],movements=valid?period.filter(v=>scope(v,window)):[];
   const amounts=new Map(),windowAmounts=new Map(),alerts=[],transfers=new Map();
+  // Uma transferência interna comprovada fora da janela é histórico, não alerta.
+  const internalCodes=new Set(['311','312','Z38','Z40','913','914']),documentGroups=new Map(),normalTransfers=new Set();
+  for(const v of period){
+   if(!internalCodes.has(v.movement)||!v.doc||!v.qty)continue;
+   const key=JSON.stringify([v.movement,v.center,v.date,v.time,v.doc,v.year||'']);
+   if(!documentGroups.has(key))documentGroups.set(key,[]);
+   documentGroups.get(key).push(v);
+  }
+  for(const group of documentGroups.values()){
+   const routes=movementRoutes(group).get(group[0].movement)||[];
+   if(routes.length===1&&routes[0].linked)for(const v of group)normalTransfers.add(v);
+  }
   const add=(map,v)=>{const m=map.get(v.movement)||[0,0];m[v.qty<0?0:1]+=v.qty;map.set(v.movement,m);};
   for(const v of period){if(!MOV_CODES.includes(v.movement)){alerts.push('Movimento não classificado '+v.movement);continue;}add(amounts,v);
    if(['311','312','Z38','Z40','913','914'].includes(v.movement)){
+    if(valid&&!scope(v,window)&&normalTransfers.has(v))continue;
     const phase=!valid?'Janela não confirmada':scope(v,window)?(divergent?'Durante recontagem':'Durante contagem'):(v.date<window.date||(v.date===window.date&&v.time<window.start))?'Antes da janela':'Após a janela';
     const k=[phase,v.movement,v.dep].join(' | '),m=transfers.get(k)||[0,0];m[v.qty<0?0:1]+=v.qty;transfers.set(k,m);
    }

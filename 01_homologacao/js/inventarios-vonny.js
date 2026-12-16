@@ -670,6 +670,9 @@ function init(){
    const check=el('input',null,cell(tr,''));check.type='checkbox';check.dataset.materialSelect=p.material;check.dataset.treatmentControl='1';check.setAttribute('aria-label','Selecionar material '+p.material);
    check.onchange=()=>{if(readonly||busy)return;if(check.checked)selectedMaterials.add(p.material);else selectedMaterials.delete(p.material);syncTreatmentSelection();};
    [p.material,p.desc,p.stock,p.first,p.initial,p.updated,p.divergent?p.recount:null,p.final].forEach(v=>cell(tr,v??'—'));
+   const showHistory=(parent,history)=>{if(history.length){const detail=el('details',null,parent);el('summary','Histórico MB51 ('+history.length+')',detail);const list=el('div',null,detail);let cursor=0;const more=el('button','Exibir próximas movimentações',detail);more.type='button';const load=()=>{for(const v of history.slice(cursor,cursor+50))el('div',[v.date,v.time,v.movement,v.dep,v.qty,'Doc. '+(v.doc||'—')].join(' · '),list);cursor+=50;more.hidden=cursor>=history.length;};detail.addEventListener('toggle',()=>{if(detail.open&&cursor===0)load();});more.onclick=load;}};
+   const otherHistory=p.history.filter(v=>!visibleMoves.includes(v.movement));
+   if(otherHistory.length)showHistory(tr.cells[2],otherHistory);
    for(const code of visibleMoves){
     const [out,inc]=p.amounts.get(code)||[0,0],td=cell(tr,!p.reportValid?'—':!out&&!inc?'0':'');
     if(p.reportValid&&(out||inc)){
@@ -692,10 +695,11 @@ function init(){
       sub.title='Somente registros SAP durante o horário da '+windowText.toLowerCase()+'; não altera a divergência física.';
      }
     }
+    showHistory(td,p.history.filter(v=>v.movement===code));
    }
    for(const d of visibleDeps){const n=p.deposits[d],td=cell(tr,n??'—');if(n){td.style.background='#fff0a6';td.style.color='#533a00';}}
    const alertCell=cell(tr,[p.divergent&&!p.updated&&p.updated!==0?'Saldo da recontagem pendente':'',!p.reportValid?'Período MB51 não confirmado':!p.valid?'Janela da contagem/recontagem não coberta pelo relatório':'',...p.alerts].filter(Boolean).join(' • ')||'—');
-   if(p.history.length){const detail=el('details',null,alertCell);el('summary','Histórico MB51 ('+p.history.length+')',detail);const list=el('div',null,detail);let cursor=0;const more=el('button','Exibir próximas movimentações',detail);more.type='button';const load=()=>{for(const v of p.history.slice(cursor,cursor+50))el('div',[v.date,v.time,v.movement,v.dep,v.qty,'Doc. '+(v.doc||'—')].join(' · '),list);cursor+=50;more.hidden=cursor>=p.history.length;};detail.addEventListener('toggle',()=>{if(detail.open&&cursor===0)load();});more.onclick=load;}
+
    const treatment=Object.hasOwn(treatmentMeta.tratamentos_materiais||{},p.material)?treatmentMeta.tratamentos_materiais[p.material]:{};
    const select=el('select',null,cell(tr,''));select.dataset.treatmentControl='1';select.setAttribute('aria-label','Situação Prevenção do material '+p.material);
    select.add(new Option('Sem classificação',''));for(const status of TREATMENT_STATUS)select.add(new Option(status,status));select.value=treatment.situacao||'';

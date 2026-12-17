@@ -444,6 +444,24 @@ function hasIntegratedRecount(rows,meta){
 const auditedFinalRow=r=>[...finalRow(r),r.firstCount??'',r.recount??'',r.initialDiff??''];
 const ready=rows=>rows.length>0&&rows.every(r=>r.count!==null&&(r.count-(r.appliedStock??r.stock)<=0||!!r.validity));
 function physicalDiff(p,stock=p.stock){return p.count==null||stock==null?null:Math.round((Number(p.recount??p.count)-Number(stock))*1e9)/1e9;}
+function sapAdjustmentBatch(rows,meta,config,direction){
+ if(!['entrada','saida'].includes(direction))throw Error('Tipo de ajuste inválido.');
+ if(!config?.loja||!config.centro_custo||!config.conta_razao)throw Error('Configuração contábil da loja pendente.');
+ if(rows.some(p=>p.center!==config.loja))throw Error('Configuração contábil incompatível com o inventário.');
+ const items=analysisGrid(rows,meta.analise_sap,meta).items;
+ const batch=[];
+ for(const p of items){
+  if(meta.tratamentos_materiais?.[p.material]?.situacao!=='Autorizado para ajuste SAP')continue;
+  if(p.final==null||!Number.isFinite(p.final))throw Error('Divergência final pendente: '+p.material);
+  if(direction==='entrada'?p.final<=0:p.final>=0)continue;
+  const dates=[...new Set(p.ps.map(x=>clean(x.validity)).filter(Boolean))];
+  if(direction==='entrada'&&(dates.length!==1||p.ps.some(x=>!clean(x.validity))))throw Error('Confira a validade do material '+p.material+' antes de copiar.');
+  const fields=[p.material,p.final,20,config.loja,config.centro_custo,config.conta_razao,direction==='entrada'?'Entrada Inventario':'Perda inventário',1];
+  if(fields.some(x=>/[\t\r\n]/.test(String(x))))throw Error('Campo inválido no layout SAP.');
+  batch.push({material:p.material,quantidade:p.final,validade:direction==='entrada'?dates[0]:'',fields});
+ }
+ return batch;
+}
 function treatmentPending(rows,meta,sales,owner){
  const pending=[];
  if(Object.values(meta.tratamentos_materiais||{}).some(t=>t.situacao==='Autorizado para ajuste SAP'))pending.push('Ajustes SAP autorizados ainda não confirmados');
@@ -455,7 +473,7 @@ function treatmentPending(rows,meta,sales,owner){
  if(!owner||meta.conferencia_vendas?.confirmado_por!==owner||Number(meta.conferencia_vendas?.quantidade)!==sales.length)pending.push('Conferência SAP pendente');
  return pending;
 }
-const api={hasIntegratedRecount,movementRoutes,localDateSP,mb51Period,reportData,analysisGrid,reversalAlerts,effectiveStockMap,zeroAnalysisColumns,applyMaterialTreatment,TREATMENT_STATUS,MOV_CODES,physicalDiff,treatmentPending,parseDelimited,findHeader,mergeSheetRows,importRows,importFinalRows,selectWorkbookSheet,readWorkbook,importedDate,expiryWarning,number,diff,status,countValue,dateValue,setCount,finalRow,ready,hasRecountAudit,auditedFinalRow,AUDIT,LIMIT,SAP,FINAL,FINAL_SHEET,clockValue,identification,salesData,keyOf};
+const api={sapAdjustmentBatch,hasIntegratedRecount,movementRoutes,localDateSP,mb51Period,reportData,analysisGrid,reversalAlerts,effectiveStockMap,zeroAnalysisColumns,applyMaterialTreatment,TREATMENT_STATUS,MOV_CODES,physicalDiff,treatmentPending,parseDelimited,findHeader,mergeSheetRows,importRows,importFinalRows,selectWorkbookSheet,readWorkbook,importedDate,expiryWarning,number,diff,status,countValue,dateValue,setCount,finalRow,ready,hasRecountAudit,auditedFinalRow,AUDIT,LIMIT,SAP,FINAL,FINAL_SHEET,clockValue,identification,salesData,keyOf};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 if(!global.document)return;
 let library, dbQueue=Promise.resolve();

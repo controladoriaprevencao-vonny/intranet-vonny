@@ -467,6 +467,35 @@ function init(){
  let rows=[],view='count',page=0,filtered=[],busy=true,record=null,owner=null,sales=[],readonly=false,saveFailed=false,treatmentMeta={},sourceLocked=false,treatmentPage=0;
  const selectedMaterials=new Set();let selectionRecord=null,selectionPage=[],selectPageBox=null;
  const db=global.obterClienteSupabase?.(), table='vn_inventarios_homologacao';
+ const transferPanel=document.createElement('div');transferPanel.style.cssText='padding:12px;margin:8px 0;border:1px solid var(--primary);border-radius:8px';transferPanel.hidden=true;
+ const transferLabel=document.createElement('div'),transferSelect=document.createElement('select'),transferButton=document.createElement('button'),transferHistory=document.createElement('details'),transferSummary=document.createElement('summary'),transferLog=document.createElement('div');
+ transferButton.type='button';transferButton.textContent='Transferir inventário';transferSummary.textContent='Histórico de transferências';transferHistory.append(transferSummary,transferLog);transferPanel.append(transferLabel,transferSelect,transferButton,transferHistory);$('vnInvHistory').parentElement.after(transferPanel);
+ let transferInfo=null;
+ async function refreshTransfer(){
+  const id=record?.id;transferInfo=null;transferPanel.hidden=!id;transferButton.disabled=true;transferSelect.hidden=true;transferButton.hidden=true;transferLog.replaceChildren();if(!id)return;
+  transferLabel.textContent='Consultando responsável…';
+  const {data,error}=await db.rpc('vn_inv_transferencia_info_homolog',{p_id:id});
+  if(record?.id!==id||!current())return;
+  if(error){transferLabel.textContent='Não foi possível consultar responsável: '+error.message;return;}
+  transferInfo=data;transferLabel.textContent='Responsável atual: '+(data.responsavel||'Não identificado');
+  transferSelect.replaceChildren(new Option('Selecione o novo responsável',''));
+  for(const u of data.usuarios||[])transferSelect.add(new Option(u.nome,u.id));
+  transferSelect.hidden=transferButton.hidden=!data.pode_transferir;
+  transferButton.disabled=busy||!transferSelect.value;
+  for(const h of data.historico||[]){const line=document.createElement('div');line.textContent=new Date(h.data).toLocaleString('pt-BR')+' — '+h.anterior+' → '+h.novo+' (por '+h.por+')';transferLog.append(line);}
+  if(!transferLog.childNodes.length)transferLog.textContent='Nenhuma transferência registrada.';
+ }
+ transferSelect.onchange=()=>{transferButton.disabled=busy||!transferSelect.value||!transferInfo?.pode_transferir;};
+ transferButton.onclick=async()=>{
+  if(busy||!record||!transferInfo?.pode_transferir||!transferSelect.value)return;
+  const id=record.id,target=transferSelect.value,name=transferSelect.selectedOptions[0].text;
+  if(!confirm('Transferir este inventário para '+name+'? O responsável anterior ficará somente com acesso de consulta.'))return;
+  busy=true;renderStats();
+  try{await dbQueue;if(saveFailed||record?.id!==id)throw Error('Existem alterações não salvas ou o inventário mudou.');
+   const {error}=await db.rpc('vn_inv_transferir_homolog',{p_id:id,p_novo:target,p_versao:record.versao});if(error)throw error;
+   readonly=true;transferInfo=null;await loadRecord(id);await history();message('Inventário transferido para '+name+'.');
+  }catch(e){message(e.message,true);}finally{busy=false;render();saleRender();treatmentRender();await refreshTransfer();}
+ };
  const metaInputs=['Date','Extraction','Start','End'];
  const readMeta=()=>Object.fromEntries(['date','extraction','start','end'].map((k,i)=>[k,$('vnInv'+metaInputs[i]).value]));
  function setMeta(meta={}){['date','extraction','start','end'].forEach((k,i)=>$('vnInv'+metaInputs[i]).value=meta[k]||'');}
@@ -515,13 +544,13 @@ function init(){
  async function loadRecord(id){
   await dbQueue;if(saveFailed)throw Error('Há alterações não salvas. Tente salvar novamente antes de trocar de inventário.');
   const {data,error}=await db.from(table).select('*').eq('id',id).single();if(error)throw error;
-  record=data;rows=data.produtos;sales=data.vendas||[];treatmentMeta=data.identificacao||{};sourceLocked=hasRecountAudit(rows)&&!!treatmentMeta.date;treatmentPage=0;readonly=data.situacao==='finalizado'||data.responsavel!==owner;setMeta(treatmentMeta);resetViews();view=sourceLocked||readonly?'final':'count';render();saleRender();treatmentRender();saveNotice(readonly?'Histórico em modo somente leitura':'Inventário recuperado do banco');
+  record=data;rows=data.produtos;sales=data.vendas||[];treatmentMeta=data.identificacao||{};sourceLocked=hasRecountAudit(rows)&&!!treatmentMeta.date;treatmentPage=0;readonly=data.situacao==='finalizado'||data.responsavel!==owner;setMeta(treatmentMeta);resetViews();view=sourceLocked||readonly?'final':'count';render();saleRender();treatmentRender();saveNotice(readonly?'Histórico em modo somente leitura':'Inventário recuperado do banco');await refreshTransfer();
  }
  async function startRecord(data){
   await dbQueue;if(saveFailed)throw Error('Há alterações não salvas. Salve antes de iniciar outro inventário.');
   const {data:newRecord,error}=await db.from(table).insert({centro:data.rows[0].center,produtos:data.rows,identificacao:data.meta||{},vendas:[]}).select('id,versao,situacao,responsavel').single();
   if(error)throw Error('Não foi possível registrar o inventário: '+error.message);
-  record=newRecord;rows=data.rows;readonly=false;sales=[];treatmentMeta=data.meta||{};sourceLocked=hasRecountAudit(rows)&&!!treatmentMeta.date;treatmentPage=0;setMeta(treatmentMeta);await history();saleRender();treatmentRender();saveNotice('Inventário registrado no banco');
+  record=newRecord;rows=data.rows;readonly=false;sales=[];treatmentMeta=data.meta||{};sourceLocked=hasRecountAudit(rows)&&!!treatmentMeta.date;treatmentPage=0;setMeta(treatmentMeta);await history();saleRender();treatmentRender();saveNotice('Inventário registrado no banco');await refreshTransfer();
  }
  function saleRender(){
   const target=$('vnInvSalesResult');target.replaceChildren();if(!sales.length){target.textContent='Nenhuma venda importada.';return;}
@@ -549,7 +578,7 @@ function init(){
  }
  const el=(tag,text,parent,className)=>{const e=document.createElement(tag);if(text!==null)e.textContent=text;if(className)e.className=className;if(parent)parent.appendChild(e);return e;};
  const cell=(tr,t)=>el('td',String(t??''),tr);
- function renderStats(){
+ function renderStats(){transferButton.disabled=busy||!transferSelect.value||!transferInfo?.pode_transferir;
   syncTreatmentSelection();
   let counted=0,positive=0,missing=0,negative=0,zero=0;const stocks=effectiveStockMap(rows,treatmentMeta.analise_sap);
   for(const r of rows){if(r.count!==null){counted++;const d=physicalDiff(r,stocks.get(r.id));if(d==null)continue;if(d>0){positive++;if(!r.validity)missing++;}else if(d<0)negative++;else zero++;}}
@@ -820,7 +849,7 @@ function stateClass(r){return ({'Entrada':'vn-inv-entry','Saída':'vn-inv-loss',
  root.querySelectorAll('[data-inv-view]').forEach(b=>b.onclick=()=>{if(!current())return;view=b.dataset.invView;page=0;$('vnInvStatus').value='all';render();});
  $('vnInvSearch').oninput=()=>{page=0;render();};$('vnInvStatus').onchange=()=>{page=0;render();};
  $('vnInvPrev').onclick=()=>{page--;render();};$('vnInvNext').onclick=()=>{page++;render();};
- $('vnInvClear').onclick=async()=>{if(!current()||!confirm('Iniciar um novo inventário mantendo o anterior no histórico?'))return;await dbQueue;if(saveFailed){message('Salve as alterações antes de iniciar outro inventário.',true);return;}record=null;rows=[];sales=[];readonly=false;sourceLocked=false;treatmentMeta={};treatmentPage=0;setMeta();resetViews();render();saleRender();treatmentRender();saveNotice('Aguardando novo inventário');};
+ $('vnInvClear').onclick=async()=>{if(!current()||!confirm('Iniciar um novo inventário mantendo o anterior no histórico?'))return;await dbQueue;if(saveFailed){message('Salve as alterações antes de iniciar outro inventário.',true);return;}record=null;transferPanel.hidden=true;transferInfo=null;rows=[];sales=[];readonly=false;sourceLocked=false;treatmentMeta={};treatmentPage=0;setMeta();resetViews();render();saleRender();treatmentRender();saveNotice('Aguardando novo inventário');};
  $('vnInvHistory').onchange=async e=>{if(busy){e.target.value=record?.id||'';return;}if(!e.target.value)return;try{await loadRecord(e.target.value);}catch(err){message(err.message,true);}};
  $('vnInvRefreshInbox').onclick=()=>refreshInbox().catch(e=>message(e.message,true));
  $('vnInvReceived').onchange=()=>{$('vnInvClaim').disabled=!$('vnInvReceived').value;};

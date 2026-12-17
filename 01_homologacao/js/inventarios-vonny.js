@@ -431,6 +431,16 @@ function setCount(r,n){if(r.firstCount!==undefined&&r.count!==n)throw Error('A c
 const dateBR=v=>v?v.split('-').reverse().join('/'):'';
 const finalRow=r=>[r.ean,r.material,r.desc,r.stock,r.count??'',diff(r)??'',diff(r)>0?(r.validity?dateBR(r.validity):'COLOCAR VALIDADE'):'',status(r),r.dep,r.center,r.price??'',r.value??'',r.group,r.groupName];
 const hasRecountAudit=rows=>rows.length>0&&rows.every(r=>r.firstCount!==undefined);
+function hasIntegratedRecount(rows,meta){
+ if(!hasRecountAudit(rows)||!meta?.date||rows.some(p=>p.firstCount==null))return false;
+ const divergent=rows.filter(isDivergent);
+ if(!divergent.length)return true;
+ const a=meta.analise_sap;
+ if(!Array.isArray(a?.fresh)||!a.recount)return false;
+ try{identification(a.recount);}catch{return false;}
+ const stocks=effectiveStockMap(rows,a),invalid=new Set(a.fresh.filter(p=>p.stock==null||p.stock===''||!Number.isFinite(Number(p.stock))).map(keyOf));
+ return divergent.every(p=>p.recount!=null&&!invalid.has(keyOf(p))&&stocks.get(p.id)!=null&&Number.isFinite(stocks.get(p.id)));
+}
 const auditedFinalRow=r=>[...finalRow(r),r.firstCount??'',r.recount??'',r.initialDiff??''];
 const ready=rows=>rows.length>0&&rows.every(r=>r.count!==null&&(r.count-(r.appliedStock??r.stock)<=0||!!r.validity));
 function physicalDiff(p,stock=p.stock){return p.count==null||stock==null?null:Math.round((Number(p.recount??p.count)-Number(stock))*1e9)/1e9;}
@@ -444,7 +454,7 @@ function treatmentPending(rows,meta,sales,owner){
  if(!owner||meta.conferencia_vendas?.confirmado_por!==owner||Number(meta.conferencia_vendas?.quantidade)!==sales.length)pending.push('Conferência SAP pendente');
  return pending;
 }
-const api={movementRoutes,localDateSP,mb51Period,reportData,analysisGrid,reversalAlerts,effectiveStockMap,zeroAnalysisColumns,applyMaterialTreatment,TREATMENT_STATUS,MOV_CODES,physicalDiff,treatmentPending,parseDelimited,findHeader,mergeSheetRows,importRows,importFinalRows,selectWorkbookSheet,readWorkbook,importedDate,expiryWarning,number,diff,status,countValue,dateValue,setCount,finalRow,ready,hasRecountAudit,auditedFinalRow,AUDIT,LIMIT,SAP,FINAL,FINAL_SHEET,clockValue,identification,salesData,keyOf};
+const api={hasIntegratedRecount,movementRoutes,localDateSP,mb51Period,reportData,analysisGrid,reversalAlerts,effectiveStockMap,zeroAnalysisColumns,applyMaterialTreatment,TREATMENT_STATUS,MOV_CODES,physicalDiff,treatmentPending,parseDelimited,findHeader,mergeSheetRows,importRows,importFinalRows,selectWorkbookSheet,readWorkbook,importedDate,expiryWarning,number,diff,status,countValue,dateValue,setCount,finalRow,ready,hasRecountAudit,auditedFinalRow,AUDIT,LIMIT,SAP,FINAL,FINAL_SHEET,clockValue,identification,salesData,keyOf};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 if(!global.document)return;
 let library, dbQueue=Promise.resolve();
@@ -549,7 +559,10 @@ function init(){
   $('vnInvProgressText').textContent=rows.length?counted.toLocaleString('pt-BR')+' de '+rows.length.toLocaleString('pt-BR')+' contagens realizadas':'Nenhum inventário importado';
   $('vnInvCenter').textContent=rows.length?'Loja / centro: '+rows[0].center:'Aguardando importação';
   $('vnInvExport').disabled=busy||!ready(rows)||!validMeta()||!!treatmentMeta.analise_sap;$('vnInvFinalize').disabled=busy||readonly||saveFailed||!ready(rows)||!validMeta()||treatmentPending(rows,treatmentMeta,sales,owner).length>0;$('vnInvConfirmSales').disabled=busy||readonly||!record||!validMeta()||saveFailed;$('vnInvOpinion').disabled=busy||readonly||!record;$('vnInvTreatmentSave').disabled=busy||readonly||!record;$('vnInvSave').disabled=busy||readonly||!rows.length;$('vnInvSalesFile').disabled=true;metaInputs.forEach(k=>$('vnInv'+k).disabled=readonly||busy||sourceLocked);$('vnInvPrint').disabled=busy||!rows.length;$('vnInvBulk').disabled=busy||readonly||!rows.length||hasRecountAudit(rows);$('vnInvClear').disabled=busy||!rows.length;
-  for(const id of ['SapFrom','SapTo','SapRecountDate','SapRecountExtract','SapRecountStart','SapRecountEnd','SapPeriod','SapMb51','SapMb52','SapFresh'])$('vnInv'+id).disabled=busy||readonly||!record||!validMeta();
+  const integrated=!!record&&hasIntegratedRecount(rows,treatmentMeta),freshInput=$('vnInvSapFresh');
+  for(const id of ['SapFrom','SapTo','SapPeriod','SapMb51','SapMb52'])$('vnInv'+id).disabled=busy||readonly||!record||!validMeta();
+  for(const id of ['SapRecountDate','SapRecountExtract','SapRecountStart','SapRecountEnd','SapFresh'])$('vnInv'+id).disabled=busy||readonly||!record||!validMeta()||integrated;
+  freshInput.closest('label').style.display=integrated?'none':'';
   $('vnInvFile').disabled=busy;$('vnInvImport').disabled=busy;$('vnInvPaste').disabled=busy;
   const pend=treatmentPending(rows,treatmentMeta,sales,owner);$('vnInvFinalHint').textContent=!record?'Selecione um inventário.':readonly?(record.situacao==='finalizado'?'Inventário finalizado e disponível para consulta.':'Inventário de outro responsável — somente consulta.'):pend.length?pend.join(' • ')+(validMeta()?'':' • Identificação incompleta'):'Conferências concluídas. Finalize para liberar o arquivamento da planilha.'; $('vnInvSalesConfirmed').textContent=treatmentMeta.conferencia_vendas?.confirmado_por===owner&&owner&&Number(treatmentMeta.conferencia_vendas?.quantidade)===sales.length?'Conferência registrada.':'Conferência SAP não confirmada.';
  }
@@ -649,7 +662,7 @@ function init(){
   const a=treatmentMeta.analise_sap||{};
   const initial=record?validMeta()?.date:'',today=localDateSP();
   if(refreshFields)for(const [id,value] of Object.entries({SapFrom:a.from||initial,SapTo:a.to||(initial&&initial<=today?today:''),SapRecountDate:a.recount?.date,SapRecountExtract:a.recount?.extraction,SapRecountStart:a.recount?.start,SapRecountEnd:a.recount?.end}))$('vnInv'+id).value=value||'';
-  $('vnInvSapStatus').textContent='MB51: '+(a.mb51? a.mb51.length+' registros':'não importada')+' • MB52: '+(a.mb52?a.mb52.length+' registros':'não importada')+' • Saldo da recontagem: '+(a.fresh?a.fresh.length+' registros':'não importado');
+  $('vnInvSapStatus').textContent='MB51: '+(a.mb51? a.mb51.length+' registros':'não importada')+' • MB52: '+(a.mb52?a.mb52.length+' registros':'não importada')+' • Saldo da recontagem: '+(hasIntegratedRecount(rows,treatmentMeta)?(rows.some(isDivergent)?a.fresh.length+' registros já integrados ao inventário':'não necessária — sem divergências iniciais'):(a.fresh?a.fresh.length+' registros':'não importado'));
   if(!record){for(const id of ['vnInvZeroMoves','vnInvZeroDeps','vnInvSapPrev','vnInvSapNext'])$(id).disabled=true;$('vnInvSapPage').textContent='';target.replaceChildren(el('p','Selecione um inventário para analisar.'));delete target.dataset.renderedRecord;selectionPage=[];selectPageBox=null;warning.hidden=true;return;}
   const {deps,items}=analysisGrid(rows,a,validMeta()),q=normalize($('vnInvSapSearch').value),filtered=items.filter(p=>!q||normalize(p.material+' '+p.desc).includes(q)),pages=Math.max(1,Math.ceil(filtered.length/PAGE));
   const zero=zeroAnalysisColumns(items,deps),visibleMoves=hideZeroMoves?MOV_CODES.filter(c=>!zero.movements.includes(c)):MOV_CODES,visibleDeps=hideZeroDeps?deps.filter(d=>!zero.deposits.includes(d)):deps;
@@ -733,7 +746,7 @@ function init(){
  $('vnInvSapPeriod').onclick=async()=>{
   if(readonly||busy||!record)return;
   try{const from=dateValue($('vnInvSapFrom').value),to=dateValue($('vnInvSapTo').value);if(!from||!to||from>to)throw Error('Informe o período completo da MB51.');
-   const date=$('vnInvSapRecountDate').value,recount=date?identification({date,extraction:$('vnInvSapRecountExtract').value,start:$('vnInvSapRecountStart').value,end:$('vnInvSapRecountEnd').value}):null;
+   const date=$('vnInvSapRecountDate').value,integrated=hasIntegratedRecount(rows,treatmentMeta),recount=integrated?(treatmentMeta.analise_sap?.recount||null):date?identification({date,extraction:$('vnInvSapRecountExtract').value,start:$('vnInvSapRecountStart').value,end:$('vnInvSapRecountEnd').value}):null;
    if(recount&&(recount.date<validMeta().date||(recount.date===validMeta().date&&recount.extraction<validMeta().end)))throw Error('A extração da recontagem é anterior ao término da primeira contagem.');
    const old=treatmentMeta.analise_sap||{},changed=(old.from!==from||old.to!==to),recountChanged=['date','extraction','start','end'].some(k=>(old.recount?.[k]||'')!==(recount?.[k]||''));
    if((changed&&old.mb51||recountChanged&&old.fresh)&&!confirm('Alterar o período ou a identificação invalida o relatório correspondente. Confirma que deseja continuar?'))return;
@@ -754,6 +767,7 @@ function init(){
  $('vnInvImportProgress')?.addEventListener('close',()=>{if(current()){const status=$('vnInvSapStatus');status.focus({preventScroll:true});status.scrollIntoView({block:'center',inline:'nearest'});}});
  async function importSap(f,kind,key){
   if(!f||readonly||busy||!record||!current())return;
+  if(kind==='ZPIT'&&hasIntegratedRecount(rows,treatmentMeta))return;
   const title='Importação '+kind;let previous=null,committed=false,finish='';
   busy=true;
   try{

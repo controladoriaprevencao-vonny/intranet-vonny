@@ -143,9 +143,20 @@ if(!remove&&form.elements.data_fim){const f=form.elements.data_fim;f.setCustomVa
 if(!remove&&!form.reportValidity())return;
 let payload=Object.fromEntries(new FormData(form));payload.titulo=payload.titulo.trim();payload.hora=payload.hora||null;if('data_fim' in payload)payload.data_fim=payload.data_fim||null;
 if(!remove&&!payload.titulo){$('agFormNotice').textContent='Informe um título válido.';return;}
+let series=null;
+if(!remove&&!editing&&freq.value!=='none'){
+ const rule={freq:freq.value,ordinal:Number(ordinal.value),day:Number(weekday.value)};
+ if(endMode.value==='until'){rule.until=until.value;if(!rule.until||rule.until<payload.data){$('agFormNotice').textContent='Informe uma data de término válida.';return;}}
+ else{rule.count=Number(count.value);if(!Number.isInteger(rule.count)||rule.count<1||rule.count>3660){$('agFormNotice').textContent='Informe uma quantidade válida.';return;}}
+ const dates=recurrenceDates(payload.data,rule),horizon=iso(shift(date(payload.data),3659));
+ if(!dates.length||(rule.count&&dates.length!==rule.count)||(rule.until&&rule.until>horizon)){$('agFormNotice').textContent='A série excede o horizonte de 3.660 dias ou não contém ocorrências.';return;}
+ const duration=payload.data_fim?Math.round((date(payload.data_fim)-date(payload.data))/86400000):0,seriesId=crypto.randomUUID();
+ series=dates.map(d=>({...payload,data:d,data_fim:payload.data_fim?iso(shift(date(d),duration)):null,serie_id:seriesId,recorrencia:rule}));
+ if(!confirm('Cadastrar '+series.length+' ocorrências nesta série?'))return;
+}
 const previous=editing;lock(true);$('agFormNotice').textContent='Salvando…';
 try{
-const result=remove?await client.from(TABLE).update({excluido_em:new Date().toISOString()}).eq('id',previous.id).is('excluido_em',null).select('id').single():previous?await client.from(TABLE).update(payload).eq('id',previous.id).is('excluido_em',null).select('id').single():await client.from(TABLE).insert(payload).select('id').single();
+const result=remove?await client.from(TABLE).update({excluido_em:new Date().toISOString()}).eq('id',previous.id).is('excluido_em',null).select('id').single():previous?await client.from(TABLE).update(payload).eq('id',previous.id).is('excluido_em',null).select('id').single():series?await client.from(TABLE).insert(series).select('id'):await client.from(TABLE).insert(payload).select('id').single();
 if(result.error||!result.data)throw result.error||Error('Registro não encontrado');
 if(!active())return;
 audit(remove?'EXCLUIR':previous?'EDITAR':'ADICIONAR',(remove?'Excluiu':previous?'Editou':'Cadastrou')+' compromisso da agenda.');

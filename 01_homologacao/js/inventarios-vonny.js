@@ -532,6 +532,17 @@ function init(){
  }
  sapBtn('Confirmar entradas ajustadas no SAP',()=>confirmSap('entrada'));
  sapBtn('Confirmar saídas ajustadas no SAP',()=>confirmSap('saida'));
+ const sapPreview=document.createElement('pre');sapPreview.style.cssText='overflow:auto;white-space:pre;max-height:260px';sapPanel.append(sapPreview);
+ async function allSap(){
+  if(!record||readonly||busy||saveFailed)throw Error('Inventário indisponível.');
+  await dbQueue;if(saveFailed)throw Error('Existem alterações não salvas.');
+  const {data,error}=await db.from('vn_inv_config_sap_homolog').select('*').eq('loja',record.centro).single();if(error)throw Error('Configuração contábil pendente.');
+  return {entrada:sapAdjustmentBatch(rows,treatmentMeta,data,'entrada'),saida:sapAdjustmentBatch(rows,treatmentMeta,data,'saida')};
+ }
+ sapBtn('Visualizar layout SAP',async()=>{const b=await allSap();sapPreview.textContent=['Material\tDivergência\t20\tLoja\tCentro de custo\tConta razão\tDescrição\tMotivo\tValidade',...[...b.entrada,...b.saida].map(x=>[...x.fields,x.validade].join('\t'))].join('\n');});
+ sapBtn('Copiar todos os ajustes',async()=>{const b=await allSap();if(!b.entrada.length&&!b.saida.length)throw Error('Nenhum ajuste autorizado.');await navigator.clipboard.writeText([...b.entrada,...b.saida].map(x=>x.fields.join('\t')).join('\n'));for(const d of ['entrada','saida'])if(b[d].length)batches[d]={id:record.id,items:b[d]};sapNotice.textContent='Entradas e saídas copiadas.';});
+ sapBtn('Exportar ajustes em Excel',async()=>{const b=await allSap(),X=await excel(),wb=X.utils.book_new(),header=['Material','Divergência','20','Loja','Centro de custo','Conta razão','Descrição','Motivo','Validade'];for(const d of ['entrada','saida'])X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet([header,...b[d].map(x=>[...x.fields,x.validade])]),d==='entrada'?'Entradas':'Saídas');X.writeFile(wb,'Ajustes-SAP-'+record.centro+'.xlsx');});
+
  let transferInfo=null;
  async function refreshTransfer(){
   const id=record?.id;transferInfo=null;transferPanel.hidden=!id;transferButton.disabled=true;transferSelect.hidden=true;transferButton.hidden=true;transferLog.replaceChildren();if(!id)return;

@@ -107,10 +107,21 @@ const safe=v=>{let s=String(v??'');if(/^[\s]*[=+\-@]/.test(s))s="'"+s;return '"'
 const lines=[['Data início','Data fim','Hora','Compromisso','Categoria','Status','Prioridade','Unidade','Responsável','Observações','Origem','Categoria original'],...data.map(r=>[r.data,r.data_fim||r.data,r.hora,r.titulo,r.categoria,r.status,r.prioridade,r.unidade,r.responsavel,r.observacoes,r.origem,r.categoria_original])];
 const blob=new Blob(['\uFEFF'+lines.map(r=>r.map(safe).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='agenda-vonny-'+selected.slice(0,4)+'.csv';root.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+const repeatBox=el('fieldset',null,null);repeatBox.style.cssText='border:1px solid var(--primary);border-radius:10px;padding:12px;margin:12px 0;display:grid;gap:8px';el('legend','Repetição do evento',repeatBox);
+const repeatSelect=(label,entries)=>{const wrap=el('label',label,repeatBox);const select=el('select',null,wrap);for(const [v,t] of entries){const o=el('option',t,select);o.value=v;}return select;};
+const freq=repeatSelect('Frequência ',[['none','Não repetir'],['daily','Diariamente'],['weekly','Semanalmente'],['monthly','Mensalmente'],['yearly','Anualmente']]);
+const ordinal=repeatSelect('Ocorrência ',[['1','Primeira'],['2','Segunda'],['3','Terceira'],['4','Quarta'],['-1','Última']]);
+const weekday=repeatSelect('Dia da semana ',dayNames.map((_,i)=>[String(i),['Domingo','Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado'][i]]));
+const endMode=repeatSelect('Encerrar repetição ',[['until','Em uma data'],['count','Após quantidade de eventos']]);
+const untilWrap=el('label','Data de término ',repeatBox),until=el('input',null,untilWrap);until.type='date';
+const countWrap=el('label','Quantidade ',repeatBox),count=el('input',null,countWrap);count.type='number';count.min='1';count.max='3660';count.value='12';
+const repeatHint=el('small','',repeatBox);
+function repeatVisibility(){const on=freq.value!=='none',monthly=freq.value==='monthly';ordinal.parentElement.hidden=!monthly;weekday.parentElement.hidden=!monthly;endMode.parentElement.hidden=!on;untilWrap.hidden=!on||endMode.value!=='until';countWrap.hidden=!on||endMode.value!=='count';repeatHint.textContent=on?'As ocorrências serão cadastradas como uma série.':'';}
+freq.onchange=endMode.onchange=repeatVisibility;form.querySelector('button[type=submit]').parentElement.before(repeatBox);repeatVisibility();
 const duplicateButton=el('button','Duplicar evento',null,'ag-btn');duplicateButton.type='button';duplicateButton.hidden=true;root.querySelector('[data-ag=delete]').before(duplicateButton);
 duplicateButton.onclick=()=>{if(!editing||editing.automatico||saving)return;const copy=Object.fromEntries(new FormData(form));dialog.close();open(null);for(const name of ['titulo','data','data_fim','hora','categoria','prioridade','unidade','responsavel','observacoes'])if(form.elements[name])form.elements[name].value=copy[name]??'';form.elements.status.value='Agendado';if(form.elements.data_fim)form.elements.data_fim.min=form.elements.data.value;$('agDialogTitle').textContent='Duplicar compromisso';$('agSource').textContent='Cópia independente. Confira as datas antes de salvar.';form.elements.data.focus();};
 function open(r){
-if(!active()||!loaded||saving)return;editing=r||null;form.reset();
+if(!active()||!loaded||saving)return;editing=r||null;form.reset();freq.value='none';endMode.value='until';until.value='';count.value='12';repeatBox.hidden=!!r;repeatVisibility();
 const values=r||{titulo:'',data:selected,data_fim:'',hora:'',categoria:'Reunião',prioridade:'Normal',status:'Agendado',unidade:'',responsavel:'',observacoes:''};
 for(const name of ['titulo','data','data_fim','hora','categoria','prioridade','status','unidade','responsavel','observacoes']){let v=values[name]??'';if(name==='hora')v=v.slice(0,5);if(form.elements[name])form.elements[name].value=v;}
 if(form.elements.data_fim){form.elements.data_fim.min=form.elements.data.value;form.elements.data_fim.setCustomValidity('');}

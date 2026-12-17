@@ -489,6 +489,49 @@ function init(){
  const transferPanel=document.createElement('div');transferPanel.style.cssText='padding:12px;margin:8px 0;border:1px solid var(--primary);border-radius:8px';transferPanel.hidden=true;
  const transferLabel=document.createElement('div'),transferSelect=document.createElement('select'),transferButton=document.createElement('button'),transferHistory=document.createElement('details'),transferSummary=document.createElement('summary'),transferLog=document.createElement('div');
  transferButton.type='button';transferButton.textContent='Transferir inventário';transferSummary.textContent='Histórico de transferências';transferHistory.append(transferSummary,transferLog);transferPanel.append(transferLabel,transferSelect,transferButton,transferHistory);$('vnInvHistory').parentElement.after(transferPanel);
+ const sapPanel=document.createElement('details');sapPanel.style.cssText='padding:12px;margin:8px 0;border:1px solid var(--primary);border-radius:8px';const sapTitle=document.createElement('summary');sapTitle.textContent='Ajustes de inventário no SAP';sapPanel.append(sapTitle);transferPanel.after(sapPanel);
+ const sapNotice=document.createElement('div');sapPanel.append(sapNotice);
+ const sapBtn=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=async()=>{try{await fn();}catch(e){message(e.message,true);}};sapPanel.append(b);return b;};
+ const batches={};
+ async function getSapBatch(direction){
+  if(!record||readonly||busy||saveFailed)throw Error('Inventário indisponível para ajuste.');
+  await dbQueue;if(saveFailed)throw Error('Existem alterações não salvas.');
+  const {data,error}=await db.from('vn_inv_config_sap_homolog').select('*').eq('loja',record.centro).single();
+  if(error)throw Error('Configuração contábil da loja indisponível.');
+  const items=sapAdjustmentBatch(rows,treatmentMeta,data,direction);
+  if(!items.length)throw Error('Nenhum material autorizado para '+direction+'.');
+  return {id:record.id,items,config:data};
+ }
+ async function copySap(direction){
+  const batch=await getSapBatch(direction);
+  await navigator.clipboard.writeText(batch.items.map(x=>x.fields.join('\t')).join('\n'));
+  batches[direction]=batch;sapNotice.textContent=batch.items.length+' materiais copiados para '+direction+'.';
+ }
+ sapBtn('Copiar entradas para o SAP',()=>copySap('entrada'));
+ sapBtn('Copiar validades das entradas',async()=>{const b=batches.entrada;if(!b||b.id!==record?.id||readonly)throw Error('Copie as entradas primeiro.');await navigator.clipboard.writeText(b.items.map(x=>x.validade).join('\n'));sapNotice.textContent='Validades copiadas na sequência das entradas.';});
+ sapBtn('Copiar saídas para o SAP',()=>copySap('saida'));
+ async function confirmSap(direction){
+  const b=batches[direction];if(!b||b.id!==record?.id)throw Error('Copie o lote antes de confirmar.');
+  const fresh=await getSapBatch(direction);
+  if(JSON.stringify(fresh.items)!==JSON.stringify(b.items))throw Error('O lote mudou. Copie novamente antes de confirmar.');
+  if(!confirm('Confirma que os '+b.items.length+' materiais foram efetivamente ajustados no SAP?'))return;
+  const {data:user,error}=await db.auth.getUser();if(error||user.user?.id!==owner)throw Error('Sessão inválida.');
+  const {data:profile,error:pe}=await db.from('intranet_perfis').select('nome,usuario').eq('id',owner).single();if(pe||!profile)throw Error('Não foi possível identificar o responsável.');
+  if(readonly||busy||record?.id!==b.id)throw Error('Inventário indisponível.');
+  const at=new Date().toISOString(),stamp=new Date(at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}),who=profile.nome||profile.usuario;
+  const previous=treatmentMeta;let next=treatmentMeta;
+  for(const item of b.items){
+   next=applyMaterialTreatment(next,rows,[item.material],{status:'Ajustado SAP'},owner,at);
+   const suffix='Ajuste de '+direction+' realizado no SAP — '+stamp+' — '+who;
+   const notes={...next.justificativas_produtos};
+   for(const p of rows.filter(p=>materialKey(p.material)===item.material))notes[String(p.id)]=[notes[String(p.id)],suffix].filter(Boolean).join('\n');
+   next={...next,justificativas_produtos:notes,tratamentos_materiais:{...next.tratamentos_materiais,[item.material]:{...next.tratamentos_materiais[item.material],motivo:[next.tratamentos_materiais[item.material].motivo,suffix].filter(Boolean).join('\n')}}};
+  }
+  treatmentMeta=next;if(!await save()){treatmentMeta=previous;throw Error('Confirmação não salva. Confira o inventário antes de tentar novamente.');}
+  delete batches[direction];treatmentRender();renderStats();sapNotice.textContent='Ajustes de '+direction+' confirmados.';
+ }
+ sapBtn('Confirmar entradas ajustadas no SAP',()=>confirmSap('entrada'));
+ sapBtn('Confirmar saídas ajustadas no SAP',()=>confirmSap('saida'));
  let transferInfo=null;
  async function refreshTransfer(){
   const id=record?.id;transferInfo=null;transferPanel.hidden=!id;transferButton.disabled=true;transferSelect.hidden=true;transferButton.hidden=true;transferLog.replaceChildren();if(!id)return;

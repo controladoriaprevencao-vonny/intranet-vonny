@@ -168,7 +168,7 @@ if(previous?.serie_id&&scope!=='one'){
 if(result.error||!result.data)throw result.error||Error('Registro não encontrado');
 if(!active())return;
 audit(remove?'EXCLUIR':previous?'EDITAR':'ADICIONAR',(remove?'Excluiu':previous?'Editou':'Cadastrou')+' compromisso da agenda.');
-if(!remove)selected=payload.data;dialog.close();await refresh();
+if(!remove)selected=series?.[0]?.data||payload.data;dialog.close();await refresh();
 }catch(e){if(active()){$('agFormNotice').textContent='Não foi possível salvar. Confira sua conexão e a permissão de acesso.';console.error('Agenda:',e);}}finally{lock(false);}
 }
 if(form.elements.data_fim){const validatePeriod=()=>{const f=form.elements.data_fim;f.min=form.elements.data.value;f.setCustomValidity(f.value&&f.value<form.elements.data.value?'A data fim deve ser igual ou posterior à data início.':'');};form.elements.data.addEventListener('input',validatePeriod);form.elements.data_fim.addEventListener('input',validatePeriod);}

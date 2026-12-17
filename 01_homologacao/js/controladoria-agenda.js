@@ -104,12 +104,14 @@ const safe=v=>{let s=String(v??'');if(/^[\s]*[=+\-@]/.test(s))s="'"+s;return '"'
 const lines=[['Data início','Data fim','Hora','Compromisso','Categoria','Status','Prioridade','Unidade','Responsável','Observações','Origem','Categoria original'],...data.map(r=>[r.data,r.data_fim||r.data,r.hora,r.titulo,r.categoria,r.status,r.prioridade,r.unidade,r.responsavel,r.observacoes,r.origem,r.categoria_original])];
 const blob=new Blob(['\uFEFF'+lines.map(r=>r.map(safe).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='agenda-vonny-'+selected.slice(0,4)+'.csv';root.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+const duplicateButton=el('button','Duplicar evento',null,'ag-btn');duplicateButton.type='button';duplicateButton.hidden=true;root.querySelector('[data-ag=delete]').before(duplicateButton);
+duplicateButton.onclick=()=>{if(!editing||editing.automatico||saving)return;const copy=Object.fromEntries(new FormData(form));dialog.close();open(null);for(const name of ['titulo','data','data_fim','hora','categoria','prioridade','unidade','responsavel','observacoes'])if(form.elements[name])form.elements[name].value=copy[name]??'';form.elements.status.value='Agendado';if(form.elements.data_fim)form.elements.data_fim.min=form.elements.data.value;$('agDialogTitle').textContent='Duplicar compromisso';$('agSource').textContent='Cópia independente. Confira as datas antes de salvar.';form.elements.data.focus();};
 function open(r){
 if(!active()||!loaded||saving)return;editing=r||null;form.reset();
 const values=r||{titulo:'',data:selected,data_fim:'',hora:'',categoria:'Reunião',prioridade:'Normal',status:'Agendado',unidade:'',responsavel:'',observacoes:''};
 for(const name of ['titulo','data','data_fim','hora','categoria','prioridade','status','unidade','responsavel','observacoes']){let v=values[name]??'';if(name==='hora')v=v.slice(0,5);if(form.elements[name])form.elements[name].value=v;}
 if(form.elements.data_fim){form.elements.data_fim.min=form.elements.data.value;form.elements.data_fim.setCustomValidity('');}
-const linked=!!r?.automatico;
+const linked=!!r?.automatico;duplicateButton.hidden=!r||linked;
 $('agDialogTitle').textContent=linked?'Evento vinculado à unidade':r?'Detalhes do compromisso':'Novo compromisso';
 $('agSource').textContent=linked?'Origem: Painel Geral de Unidades & Redes • para alterar ou remover esta data, atualize o cadastro da unidade.':r?'Origem: '+r.origem+(r.categoria_original?' • Categoria original: '+r.categoria_original:''):'O compromisso será salvo na agenda compartilhada.';
 $('agFormNotice').textContent='';root.querySelector('[data-ag=delete]').hidden=!r||linked;

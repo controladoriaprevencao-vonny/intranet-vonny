@@ -118,10 +118,11 @@ const countWrap=el('label','Quantidade ',repeatBox),count=el('input',null,countW
 const repeatHint=el('small','',repeatBox);
 function repeatVisibility(){const on=freq.value!=='none',monthly=freq.value==='monthly';ordinal.parentElement.hidden=!monthly;weekday.parentElement.hidden=!monthly;endMode.parentElement.hidden=!on;untilWrap.hidden=!on||endMode.value!=='until';countWrap.hidden=!on||endMode.value!=='count';repeatHint.textContent=on?'As ocorrências serão cadastradas como uma série.':'';}
 freq.onchange=endMode.onchange=repeatVisibility;form.querySelector('button[type=submit]').parentElement.before(repeatBox);repeatVisibility();
+const scopeWrap=el('label','Aplicar alteração a ',null);const seriesScope=el('select',null,scopeWrap);for(const [v,t] of [['one','Somente este evento'],['future','Este evento e os próximos'],['all','Todos os eventos da série']]){const o=el('option',t,seriesScope);o.value=v;}repeatBox.before(scopeWrap);scopeWrap.hidden=true;
 const duplicateButton=el('button','Duplicar evento',null,'ag-btn');duplicateButton.type='button';duplicateButton.hidden=true;root.querySelector('[data-ag=delete]').before(duplicateButton);
 duplicateButton.onclick=()=>{if(!editing||editing.automatico||saving)return;const copy=Object.fromEntries(new FormData(form));dialog.close();open(null);for(const name of ['titulo','data','data_fim','hora','categoria','prioridade','unidade','responsavel','observacoes'])if(form.elements[name])form.elements[name].value=copy[name]??'';form.elements.status.value='Agendado';if(form.elements.data_fim)form.elements.data_fim.min=form.elements.data.value;$('agDialogTitle').textContent='Duplicar compromisso';$('agSource').textContent='Cópia independente. Confira as datas antes de salvar.';form.elements.data.focus();};
 function open(r){
-if(!active()||!loaded||saving)return;editing=r||null;form.reset();freq.value='none';endMode.value='until';until.value='';count.value='12';repeatBox.hidden=!!r;repeatVisibility();
+if(!active()||!loaded||saving)return;editing=r||null;form.reset();freq.value='none';endMode.value='until';until.value='';count.value='12';repeatBox.hidden=!!r;scopeWrap.hidden=!r?.serie_id||!!r?.automatico;seriesScope.value='one';repeatVisibility();
 const values=r||{titulo:'',data:selected,data_fim:'',hora:'',categoria:'Reunião',prioridade:'Normal',status:'Agendado',unidade:'',responsavel:'',observacoes:''};
 for(const name of ['titulo','data','data_fim','hora','categoria','prioridade','status','unidade','responsavel','observacoes']){let v=values[name]??'';if(name==='hora')v=v.slice(0,5);if(form.elements[name])form.elements[name].value=v;}
 if(form.elements.data_fim){form.elements.data_fim.min=form.elements.data.value;form.elements.data_fim.setCustomValidity('');}
@@ -138,7 +139,10 @@ function lock(b){saving=b;dialog.querySelectorAll('button,input,select,textarea'
 function audit(type,text){try{window.registrarHistoricoVonny?.(type,text,'CONTROLADORIA-AGENDA');}catch(e){console.warn('Histórico da agenda:',e);}}
 async function save(remove=false){
 if(!active()||saving||!loaded||editing?.automatico)return;
-if(remove&&(!editing||!confirm('Excluir este compromisso da agenda?')))return;
+if(remove&&!editing)return;
+const scope=editing?.serie_id?seriesScope.value:'one';
+if(remove&&!confirm(scope==='all'?'Excluir todos os compromissos desta série?':scope==='future'?'Excluir este compromisso e os próximos da série?':'Excluir este compromisso da agenda?'))return;
+if(!remove&&scope!=='one'&&editing&&(form.elements.data.value!==editing.data||(form.elements.data_fim?.value||'')!==(editing.data_fim||''))){$('agFormNotice').textContent='Para alterar datas, selecione somente este evento.';return;}
 if(!remove&&form.elements.data_fim){const f=form.elements.data_fim;f.setCustomValidity(f.value&&f.value<form.elements.data.value?'A data fim deve ser igual ou posterior à data início.':'');}
 if(!remove&&!form.reportValidity())return;
 let payload=Object.fromEntries(new FormData(form));payload.titulo=payload.titulo.trim();payload.hora=payload.hora||null;if('data_fim' in payload)payload.data_fim=payload.data_fim||null;
@@ -156,7 +160,11 @@ if(!remove&&!editing&&freq.value!=='none'){
 }
 const previous=editing;lock(true);$('agFormNotice').textContent='Salvando…';
 try{
-const result=remove?await client.from(TABLE).update({excluido_em:new Date().toISOString()}).eq('id',previous.id).is('excluido_em',null).select('id').single():previous?await client.from(TABLE).update(payload).eq('id',previous.id).is('excluido_em',null).select('id').single():series?await client.from(TABLE).insert(series).select('id'):await client.from(TABLE).insert(payload).select('id').single();
+let result;
+if(previous?.serie_id&&scope!=='one'){
+ const changes=remove?{excluido_em:new Date().toISOString()}:{...payload};if(!remove){delete changes.data;delete changes.data_fim;}
+ let query=client.from(TABLE).update(changes).eq('serie_id',previous.serie_id).is('excluido_em',null);if(scope==='future')query=query.gte('data',previous.data);result=await query.select('id');if(!result.error&&!result.data?.length)throw Error('Nenhum evento alterado.');
+}else result=remove?await client.from(TABLE).update({excluido_em:new Date().toISOString()}).eq('id',previous.id).is('excluido_em',null).select('id').single():previous?await client.from(TABLE).update(payload).eq('id',previous.id).is('excluido_em',null).select('id').single():series?await client.from(TABLE).insert(series).select('id'):await client.from(TABLE).insert(payload).select('id').single();
 if(result.error||!result.data)throw result.error||Error('Registro não encontrado');
 if(!active())return;
 audit(remove?'EXCLUIR':previous?'EDITAR':'ADICIONAR',(remove?'Excluiu':previous?'Editou':'Cadastrou')+' compromisso da agenda.');

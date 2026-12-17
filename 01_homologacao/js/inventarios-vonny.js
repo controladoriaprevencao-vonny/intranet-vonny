@@ -491,6 +491,18 @@ function init(){
  transferButton.type='button';transferButton.textContent='Transferir inventário';transferSummary.textContent='Histórico de transferências';transferHistory.append(transferSummary,transferLog);transferPanel.append(transferLabel,transferSelect,transferButton,transferHistory);$('vnInvHistory').parentElement.after(transferPanel);
  const sapPanel=document.createElement('details');sapPanel.style.cssText='padding:12px;margin:8px 0;border:1px solid var(--primary);border-radius:8px';const sapTitle=document.createElement('summary');sapTitle.textContent='Ajustes de inventário no SAP';sapPanel.append(sapTitle);transferPanel.after(sapPanel);
  const sapNotice=document.createElement('div');sapPanel.append(sapNotice);
+ const configPanel=document.createElement('details'),configSummary=document.createElement('summary');configSummary.textContent='Configurações de ajustes SAP — cadastro contábil';configPanel.append(configSummary);sapPanel.after(configPanel);
+ const configFields=['Loja','Centro de custo','Conta razão'].map((label,i)=>{const wrap=document.createElement('label'),input=document.createElement('input');wrap.textContent=label+' ';input.type='text';input.placeholder=label;input.maxLength=40;if(i===2)input.value='4121000003';wrap.append(input);configPanel.append(wrap);return input;});
+ const configList=document.createElement('select');configPanel.append(configList);
+ const configMsg=document.createElement('div');configPanel.append(configMsg);
+ async function refreshConfig(){const {data,error}=await db.from('vn_inv_config_sap_homolog').select('loja,centro_custo,conta_razao').order('loja');if(error)throw error;configList.replaceChildren(new Option('Selecione uma loja cadastrada',''));for(const row of data){const opt=new Option(row.loja+' — '+row.centro_custo+' — '+row.conta_razao,row.loja);opt.dataset.cc=row.centro_custo;opt.dataset.razao=row.conta_razao;configList.add(opt);}configMsg.textContent=data.length+' lojas cadastradas.';}
+ configList.onchange=()=>{const o=configList.selectedOptions[0];configFields[0].value=o.value;configFields[1].value=o.dataset.cc||'';configFields[2].value=o.dataset.razao||'4121000003';};
+ const configButton=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=async()=>{try{await fn();}catch(e){configMsg.textContent=e.message;}};configPanel.append(b);};
+ configButton('Atualizar cadastro',refreshConfig);
+ configButton('Salvar configuração',async()=>{const [loja,centro_custo,conta_razao]=configFields.map(x=>x.value.trim().toUpperCase());if(!/^B[0-9]{3}$/.test(loja)||!centro_custo||!conta_razao)throw Error('Informe loja, centro de custo e conta razão válidos.');if(!confirm('Salvar configuração contábil de '+loja+'?'))return;const {error}=await db.from('vn_inv_config_sap_homolog').upsert({loja,centro_custo,conta_razao,atualizado_em:new Date().toISOString()});if(error)throw error;await refreshConfig();configMsg.textContent='Configuração salva.';});
+ configButton('Excluir configuração',async()=>{const loja=configList.value;if(!loja||!confirm('Excluir configuração contábil de '+loja+'?'))return;const {error}=await db.from('vn_inv_config_sap_homolog').delete().eq('loja',loja);if(error)throw error;await refreshConfig();configFields[0].value=configFields[1].value='';configMsg.textContent='Configuração excluída.';});
+ configPanel.ontoggle=()=>{if(configPanel.open)refreshConfig().catch(e=>{configMsg.textContent=e.message;});};
+
  const sapBtn=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=async()=>{try{await fn();}catch(e){message(e.message,true);}};sapPanel.append(b);return b;};
  const batches={};
  async function getSapBatch(direction){

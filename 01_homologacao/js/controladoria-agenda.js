@@ -29,6 +29,9 @@ function mergeUnitEvents(manual,central){
     return {...r,observacoes:[original?.observacoes,original?'Registro original da agenda: '+original.titulo:'','Data sincronizada automaticamente com o Painel Geral de Unidades & Redes.'].filter(Boolean).join('\n'),responsavel:original?.responsavel||'',automatico:true};
   })];
 }
+function recurrenceDates(start,rule,limit=3660){
+ const base=date(start),out=[];for(let i=0;i<limit;i++){const d=shift(base,i),v=iso(d);if(rule.until&&v>rule.until)break;const ordinal=Math.ceil(d.getDate()/7),last=shift(d,7).getMonth()!==d.getMonth();const match=rule.freq==='daily'||rule.freq==='weekly'&&d.getDay()===base.getDay()||rule.freq==='monthly'&&d.getDay()===Number(rule.day)&&(Number(rule.ordinal)===-1?last:ordinal===Number(rule.ordinal))||rule.freq==='yearly'&&d.getMonth()===base.getMonth()&&d.getDate()===base.getDate();if(match)out.push(v);if(rule.count&&out.length>=rule.count)break;}return out;
+}
 const allowed=()=>window.usuarioTemVisaoVonny?.('controladoria-agenda')===true;
 window.initAgendaControladoriaVonny=function(){
 const root=document.getElementById('vnAgenda');

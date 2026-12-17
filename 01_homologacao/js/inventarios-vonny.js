@@ -634,7 +634,7 @@ function init(){
   if(!record||readonly||busy||!selectedMaterials.size)return;
   const status=$('vnInvBatchStatus').value,note=$('vnInvBatchNote').value.trim(),materials=[...selectedMaterials];
   if(!status&&!note)return;
-  const patch={...(status?{status}:{}),...(note?{note}:{})};
+  const patch={...(status?{status:status==='__clear__'?'':status}:{}),...(note?{note}:{})};
   if(note&&!confirm('Aplicar a justificativa aos '+materials.length+' materiais selecionados? Justificativas anteriores desses materiais serão substituídas.'))return;
   try{
    const pending=updateMaterialTreatment(materials,patch);busy=true;renderStats();

@@ -364,7 +364,7 @@ function zeroAnalysisColumns(items,deps,codes=MOV_CODES){
   deposits:deps.filter(dep=>items.every(p=>p.deposits[dep]===0))
  };
 }
-const TREATMENT_STATUS=['Ajustado SAP','Não ajustado','Em análise'];
+const TREATMENT_STATUS=['Autorizado para ajuste SAP','Ajustado SAP','Não ajustado','Em análise'];
 function applyMaterialTreatment(meta,rows,materials,patch,author,at=new Date().toISOString()){
  const hasStatus=Object.hasOwn(patch,'status'),hasNote=Object.hasOwn(patch,'note');
  if(!hasStatus&&!hasNote)throw Error('Informe uma situação ou justificativa.');
@@ -446,6 +446,7 @@ const ready=rows=>rows.length>0&&rows.every(r=>r.count!==null&&(r.count-(r.appli
 function physicalDiff(p,stock=p.stock){return p.count==null||stock==null?null:Math.round((Number(p.recount??p.count)-Number(stock))*1e9)/1e9;}
 function treatmentPending(rows,meta,sales,owner){
  const pending=[];
+ if(Object.values(meta.tratamentos_materiais||{}).some(t=>t.situacao==='Autorizado para ajuste SAP'))pending.push('Ajustes SAP autorizados ainda não confirmados');
  if(meta.analise_sap)pending.push('Análise comparativa piloto: aguarde validação da integração da recontagem antes de finalizar');
  if(!rows.length||!rows.every(p=>p.firstCount!=null&&p.count!=null&&(Number(p.firstCount)===Number(p.stock)||p.recount!=null)))pending.push('Contagem ou recontagem auditada pendente');
  if(rows.some(p=>physicalDiff(p)>0&&!clean(p.validity)))pending.push('Sobras sem validade');

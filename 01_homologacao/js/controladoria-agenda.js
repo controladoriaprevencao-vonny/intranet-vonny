@@ -191,7 +191,12 @@ if(result.error||!result.data)throw result.error||Error('Registro não encontrad
 if(!active())return;
 audit(remove?'EXCLUIR':previous?'EDITAR':'ADICIONAR',(remove?'Excluiu':previous?'Editou':'Cadastrou')+' compromisso da agenda.');
 if(!remove)selected=series?.[0]?.data||payload.data;dialog.close();await refresh();
-}catch(e){if(active()){$('agFormNotice').textContent='Não foi possível salvar. Confira sua conexão e a permissão de acesso.';console.error('Agenda:',e);}}finally{lock(false);}
+}catch(e){if(active()){
+let unavailable=false;
+if(previous){try{const check=await client.from(TABLE).select('id,excluido_em').eq('id',previous.id).maybeSingle();if(!check.error){if(check.data?.excluido_em){dialog.close();await refresh();notice('Este compromisso já foi excluído em outra sessão. A agenda foi consultada novamente.',true);unavailable=true;}else if(!check.data){dialog.close();await refresh();notice('Este compromisso não está mais disponível para você. A agenda foi consultada novamente.',true);unavailable=true;}}}catch(checkError){console.warn('Verificação do compromisso:',checkError);}}
+if(!unavailable)$('agFormNotice').textContent=e?.message==='Você não possui permissão para gerenciar todos os compromissos desta série.'?e.message:'Não foi possível salvar. Confira sua conexão e a permissão de acesso.';
+console.error('Agenda:',e);
+}}finally{lock(false);}
 }
 if(form.elements.data_fim){const validatePeriod=()=>{const f=form.elements.data_fim;f.min=form.elements.data.value;f.setCustomValidity(f.value&&f.value<form.elements.data.value?'A data fim deve ser igual ou posterior à data início.':'');};form.elements.data.addEventListener('input',validatePeriod);form.elements.data_fim.addEventListener('input',validatePeriod);}
 form.addEventListener('submit',e=>{e.preventDefault();void save();});dialog.addEventListener('cancel',e=>{if(saving)e.preventDefault();});

@@ -1574,7 +1574,7 @@ function loadModule(moduleName, event) {
 
     vnModuloAtual=moduleName;const rota=++vnRotaGeracao;
     document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
-    const navKey = moduleName==='conhecendo-vonny'?'vonny-life':moduleName==='auditoria-administracao'?'auditoria':(Object.keys(vnGruposVisoes).find(g=>vnGruposVisoes[g].includes(moduleName)) || moduleName);
+    const navKey = moduleName==='controladoria-fornecedores'?'administrativo':moduleName==='conhecendo-vonny'?'vonny-life':moduleName==='auditoria-administracao'?'auditoria':(Object.keys(vnGruposVisoes).find(g=>vnGruposVisoes[g].includes(moduleName)) || moduleName);
     const activeNav = document.getElementById('nav-' + navKey);
     if (activeNav) activeNav.classList.add('active');
 
@@ -1639,7 +1639,6 @@ function loadModule(moduleName, event) {
         var podeAuditoria = window.usuarioTemVisaoVonny('auditoria');
 
         var cardsHtml = '';
-        if(window.usuarioTemVisaoVonny('controladoria-fornecedores'))cardsHtml += `<button type="button" onclick="loadModule('controladoria-fornecedores',event)" class="vn-audit-card"><strong>Painel Geral de Fornecedores e Produtos</strong><small>Importação Excel e pré-visualização</small></button>`;
         if(window.usuarioTemVisaoVonny('inventarios-vonny')){
             cardsHtml += `<button type="button" onclick="loadModule('inventarios-vonny',event)" style="text-align:left;background:var(--bg-card);border:1px solid var(--border-color);border-radius:12px;padding:24px;cursor:pointer;color:var(--text-main);"><div style="display:flex;align-items:center;gap:14px;margin-bottom:12px;"><span style="width:44px;height:44px;background:rgba(228,40,126,.15);border-radius:10px;display:grid;place-items:center;color:var(--primary);font-size:18px;"><i class="fa-solid fa-boxes-stacked"></i></span><h3 style="font-size:16px;margin:0;">Inventários Vonný</h3></div><p style="font-size:12px;opacity:.7;margin:0;line-height:1.5;">Piloto de contagem, validades e exportação para Prevenção de Perdas.</p></button>`;
         }
@@ -1756,6 +1755,16 @@ function loadModule(moduleName, event) {
             if (moduleName === 'administrativo') {
                 vnMontarVisoesCadastro();
                 vnMontarGruposAcesso();vnMontarModelosVisoes();
+                if(window.usuarioTemVisaoVonny('controladoria-fornecedores')){
+                    const grid=document.querySelector('#vnAdminCentral [data-pane="menu"] .vn-audit-grid');
+                    if(grid&&!grid.querySelector('[data-vn-fornecedores-card]')){
+                        const card=document.createElement('button');
+                        card.type='button';card.className='vn-audit-card';card.dataset.vnFornecedoresCard='true';
+                        card.innerHTML='<span class="vn-audit-icon"><i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i></span><span class="vn-audit-copy"><strong>Painel Geral de Fornecedores e Produtos</strong><small>Cadastro central, consulta e histórico de importações Excel.</small></span><i class="fa-solid fa-chevron-right vn-audit-arrow" aria-hidden="true"></i>';
+                        card.onclick=e=>loadModule('controladoria-fornecedores',e);
+                        grid.prepend(card);
+                    }
+                }
                 vnMontarCentralMaster();
                 if (typeof window.renderizarPontosSalvamentoVonny === 'function') {
                     window.renderizarPontosSalvamentoVonny();

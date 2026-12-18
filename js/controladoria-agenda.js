@@ -1,3 +1,4 @@
+
 /* Agenda nativa da Controladoria - produção */
 (function(){
 'use strict';
@@ -84,13 +85,25 @@ for(const r of items){const groupDate=r.data<yearStart?yearStart:r.data;if(view=
 $('agSelectedTitle').textContent=long(selected);const dayList=$('agSelected');dayList.replaceChildren();const sel=eventsOn(selected);sel.forEach(r=>makeItem(r,dayList,false));if(!sel.length)empty(dayList,'Nenhum compromisso neste dia.');
 const upcoming=$('agUpcoming');upcoming.replaceChildren();const next=matches.filter(r=>endOf(r)>=today()&&!['Concluído','Cancelado'].includes(r.status)).slice(0,6);next.forEach(r=>makeItem(r,upcoming));if(!next.length)empty(upcoming,'Nenhum compromisso futuro.');
 }
+let refreshPending=false;
+async function expandSeries(target){
+ for(let i=0;i<100;i++){
+ const q=await client.from(TABLE).select('serie_inicio,serie_gerado_ate,serie_encerramento').eq('serie_controlador',true).is('excluido_em',null).or('serie_gerado_ate.is.null,serie_gerado_ate.lt.'+target).lte('serie_inicio',target).limit(1000);
+ if(q.error)throw q.error;
+ const pending=q.data.some(r=>r.serie_inicio<=target&&(!r.serie_encerramento||r.serie_encerramento>=r.serie_inicio)&&(!r.serie_gerado_ate||r.serie_gerado_ate<(r.serie_encerramento&&r.serie_encerramento<target?r.serie_encerramento:target)));
+ if(!pending)return;
+ const x=await client.rpc('vn_agenda_expandir_series_producao',{p_ate:target});if(x.error)throw x.error;
+ }throw Error('Geração incompleta: atualize novamente.');
+}
 async function refresh(){
-if(loading||!active())return;loading=true;notice('Consultando a agenda…');
+if(!active())return;if(loading){refreshPending=true;return;}loading=true;notice('Consultando a agenda…');
 try{
 if(!client)throw Error('Conexão indisponível');
-let data=[];for(let from=0;;from+=500){const r=await client.from(TABLE).select('*').is('excluido_em',null).order('data',{ascending:true}).order('id',{ascending:true}).range(from,from+499);if(r.error)throw r.error;data.push(...r.data);if(r.data.length<500)break;}
+const target=String(Math.max(date(selected).getFullYear(),date(today()).getFullYear())+1)+'-12-31';
+await expandSeries(target);
+let data=[];for(let from=0;;from+=500){const r=await client.from(TABLE).select('*').eq('serie_controlador',false).is('excluido_em',null).order('data',{ascending:true}).order('id',{ascending:true}).range(from,from+499);if(r.error)throw r.error;data.push(...r.data);if(r.data.length<500)break;}
 let syncError=null;
-try{const central=await client.rpc('vn_agenda_unidades_producao');if(central.error||!Array.isArray(central.data))throw central.error||Error('Dados de unidades indisponíveis');unitCache=central.data;}catch(e){syncError=e;console.error('Sincronização de unidades:',e);}
+try{const central=await client.rpc('vn_agenda_unidades_producaoacao');if(central.error||!Array.isArray(central.data))throw central.error||Error('Dados de unidades indisponíveis');unitCache=central.data;}catch(e){syncError=e;console.error('Sincronização de unidades:',e);}
 if(!active())return;
 rows=unitCache!==null?mergeUnitEvents(data,unitCache):data.map(r=>r.unidade_vinculada_uid?{...r,automatico:true}:r);
 loaded=true;
@@ -98,7 +111,7 @@ for(const [id,key,label] of [['agUnit','unidade','Todas as unidades'],['agOwner'
 const node=$(id),current=node.value,values=[...new Set(rows.map(r=>r[key]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));options(node,values,label);if(values.includes(current))node.value=current;
 }
 if(syncError)notice('Agenda disponível, mas as datas vinculadas podem estar incompletas ou desatualizadas. Clique em atualizar.',true);else notice(rows.length+' compromissos • '+rows.filter(r=>r.automatico).length+' vinculados ao Painel Geral de Unidades & Redes • sincronização automática');render();
-}catch(e){if(active()){notice('Não foi possível atualizar a agenda e as datas das unidades. Clique em atualizar para tentar novamente.',true);console.error('Agenda:',e);}}finally{loading=false;}
+}catch(e){if(active()){notice('Não foi possível atualizar a agenda e as datas das unidades. Clique em atualizar para tentar novamente.',true);console.error('Agenda:',e);}}finally{loading=false;if(refreshPending){refreshPending=false;void refresh();}}
 }
 function exportCsv(){
 if(!active()||!loaded)return;
@@ -112,7 +125,7 @@ const repeatSelect=(label,entries)=>{const wrap=el('label',label,repeatBox);cons
 const freq=repeatSelect('Frequência ',[['none','Não repetir'],['daily','Diariamente'],['weekly','Semanalmente'],['monthly','Mensalmente'],['yearly','Anualmente']]);
 const ordinal=repeatSelect('Ocorrência ',[['1','Primeira'],['2','Segunda'],['3','Terceira'],['4','Quarta'],['-1','Última']]);
 const weekday=repeatSelect('Dia da semana ',dayNames.map((_,i)=>[String(i),['Domingo','Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado'][i]]));
-const endMode=repeatSelect('Encerrar repetição ',[['until','Em uma data'],['count','Após quantidade de eventos']]);
+const endMode=repeatSelect('Encerrar repetição ',[['until','Em uma data'],['count','Após quantidade de eventos'],['open','Nunca encerrar a repetição']]);
 const untilWrap=el('label','Data de término ',repeatBox),until=el('input',null,untilWrap);until.type='date';
 const countWrap=el('label','Quantidade ',repeatBox),count=el('input',null,countWrap);count.type='number';count.min='1';count.max='3660';count.value='12';
 const repeatHint=el('small','',repeatBox);
@@ -122,7 +135,7 @@ const scopeWrap=el('label','Aplicar alteração a ',null);const seriesScope=el('
 const duplicateButton=el('button','Duplicar evento',null,'ag-btn');duplicateButton.type='button';duplicateButton.hidden=true;root.querySelector('[data-ag=delete]').before(duplicateButton);
 duplicateButton.onclick=()=>{if(!editing||editing.automatico||saving)return;const copy=Object.fromEntries(new FormData(form));dialog.close();open(null);for(const name of ['titulo','data','data_fim','hora','categoria','prioridade','unidade','responsavel','observacoes'])if(form.elements[name])form.elements[name].value=copy[name]??'';form.elements.status.value='Agendado';if(form.elements.data_fim)form.elements.data_fim.min=form.elements.data.value;$('agDialogTitle').textContent='Duplicar compromisso';$('agSource').textContent='Cópia independente. Confira as datas antes de salvar.';form.elements.data.focus();};
 function open(r){
-if(!active()||!loaded||saving)return;editing=r||null;form.reset();freq.value='none';endMode.value='until';until.value='';count.value='12';repeatBox.hidden=!!r;scopeWrap.hidden=!r?.serie_id||!!r?.automatico;seriesScope.value='one';repeatVisibility();
+if(!active()||!loaded||saving)return;editing=r||null;form.reset();freq.value='none';endMode.value='until';until.value='';count.value='12';repeatBox.hidden=!!r;repeatBox.style.display=r?'none':'grid';scopeWrap.hidden=!r?.serie_id||!!r?.automatico;seriesScope.value='one';repeatVisibility();
 const values=r||{titulo:'',data:selected,data_fim:'',hora:'',categoria:'Reunião',prioridade:'Normal',status:'Agendado',unidade:'',responsavel:'',observacoes:''};
 for(const name of ['titulo','data','data_fim','hora','categoria','prioridade','status','unidade','responsavel','observacoes']){let v=values[name]??'';if(name==='hora')v=v.slice(0,5);if(form.elements[name])form.elements[name].value=v;}
 if(form.elements.data_fim){form.elements.data_fim.min=form.elements.data.value;form.elements.data_fim.setCustomValidity('');}
@@ -147,21 +160,30 @@ if(!remove&&form.elements.data_fim){const f=form.elements.data_fim;f.setCustomVa
 if(!remove&&!form.reportValidity())return;
 let payload=Object.fromEntries(new FormData(form));payload.titulo=payload.titulo.trim();payload.hora=payload.hora||null;if('data_fim' in payload)payload.data_fim=payload.data_fim||null;
 if(!remove&&!payload.titulo){$('agFormNotice').textContent='Informe um título válido.';return;}
-let series=null;
+let series=null,controller=null;
 if(!remove&&!editing&&freq.value!=='none'){
  const rule={freq:freq.value,ordinal:Number(ordinal.value),day:Number(weekday.value)};
+ if(endMode.value==='open'){
+ rule.open=true;controller={...payload,serie_id:crypto.randomUUID(),recorrencia:rule,serie_inicio:payload.data,serie_continua:true,serie_controlador:true};
+ if(!confirm('Cadastrar uma série sem término?'))return;
+ }else{
  if(endMode.value==='until'){rule.until=until.value;if(!rule.until||rule.until<payload.data){$('agFormNotice').textContent='Informe uma data de término válida.';return;}}
  else{rule.count=Number(count.value);if(!Number.isInteger(rule.count)||rule.count<1||rule.count>3660){$('agFormNotice').textContent='Informe uma quantidade válida.';return;}}
  const dates=recurrenceDates(payload.data,rule),horizon=iso(shift(date(payload.data),3659));
  if(!dates.length||(rule.count&&dates.length!==rule.count)||(rule.until&&rule.until>horizon)){$('agFormNotice').textContent='A série excede o horizonte de 3.660 dias ou não contém ocorrências.';return;}
  const duration=payload.data_fim?Math.round((date(payload.data_fim)-date(payload.data))/86400000):0,seriesId=crypto.randomUUID();
- series=dates.map(d=>({...payload,data:d,data_fim:payload.data_fim?iso(shift(date(d),duration)):null,serie_id:seriesId,recorrencia:rule}));
+ series=dates.map(d=>({...payload,data:d,data_fim:payload.data_fim?iso(shift(date(d),duration)):null,serie_id:seriesId,recorrencia:rule,ocorrencia_data:d}));
  if(!confirm('Cadastrar '+series.length+' ocorrências nesta série?'))return;
+ }
 }
 const previous=editing;lock(true);$('agFormNotice').textContent='Salvando…';
 try{
 let result;
-if(previous?.serie_id&&scope!=='one'){
+if(controller){result=await client.from(TABLE).insert(controller).select('id').single();}
+else if(previous?.serie_id&&previous.recorrencia?.open&&scope!=='one'){
+ const changes={...payload};delete changes.data;delete changes.data_fim;
+ result=await client.rpc('vn_agenda_gerenciar_serie_producao',{p_id:previous.id,p_scope:scope,p_remove:remove,p_changes:remove?{}:changes});
+}else if(previous?.serie_id&&scope!=='one'){
  const changes=remove?{excluido_em:new Date().toISOString()}:{...payload};if(!remove){delete changes.data;delete changes.data_fim;}
  let query=client.from(TABLE).update(changes).eq('serie_id',previous.serie_id).is('excluido_em',null);if(scope==='future')query=query.gte('data',previous.data);result=await query.select('id');if(!result.error&&!result.data?.length)throw Error('Nenhum evento alterado.');
 }else result=remove?await client.from(TABLE).update({excluido_em:new Date().toISOString()}).eq('id',previous.id).is('excluido_em',null).select('id').single():previous?await client.from(TABLE).update(payload).eq('id',previous.id).is('excluido_em',null).select('id').single():series?await client.from(TABLE).insert(series).select('id'):await client.from(TABLE).insert(payload).select('id').single();
@@ -169,15 +191,21 @@ if(result.error||!result.data)throw result.error||Error('Registro não encontrad
 if(!active())return;
 audit(remove?'EXCLUIR':previous?'EDITAR':'ADICIONAR',(remove?'Excluiu':previous?'Editou':'Cadastrou')+' compromisso da agenda.');
 if(!remove)selected=series?.[0]?.data||payload.data;dialog.close();await refresh();
-}catch(e){if(active()){$('agFormNotice').textContent='Não foi possível salvar. Confira sua conexão e a permissão de acesso.';console.error('Agenda:',e);}}finally{lock(false);}
+}catch(e){if(active()){
+let unavailable=false;
+if(previous){try{const check=await client.from(TABLE).select('id,excluido_em').eq('id',previous.id).maybeSingle();if(!check.error){if(check.data?.excluido_em){dialog.close();await refresh();notice('Este compromisso já foi excluído em outra sessão. A agenda foi consultada novamente.',true);unavailable=true;}else if(!check.data){dialog.close();await refresh();notice('Este compromisso não está mais disponível para você. A agenda foi consultada novamente.',true);unavailable=true;}}}catch(checkError){console.warn('Verificação do compromisso:',checkError);}}
+if(!unavailable)$('agFormNotice').textContent=e?.message==='Você não possui permissão para gerenciar todos os compromissos desta série.'?e.message:'Não foi possível salvar. Confira sua conexão e a permissão de acesso.';
+console.error('Agenda:',e);
+}}finally{lock(false);}
 }
 if(form.elements.data_fim){const validatePeriod=()=>{const f=form.elements.data_fim;f.min=form.elements.data.value;f.setCustomValidity(f.value&&f.value<form.elements.data.value?'A data fim deve ser igual ou posterior à data início.':'');};form.elements.data.addEventListener('input',validatePeriod);form.elements.data_fim.addEventListener('input',validatePeriod);}
 form.addEventListener('submit',e=>{e.preventDefault();void save();});dialog.addEventListener('cancel',e=>{if(saving)e.preventDefault();});
-root.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!root.contains(b))return;if(b.dataset.view){view=b.dataset.view;render();return;}switch(b.dataset.ag){case 'back':loadModule('controladoria');break;case 'new':open(null);break;case 'cancel':if(!saving)dialog.close();break;case 'delete':void save(true);break;case 'refresh':void refresh();break;case 'export':exportCsv();break;case 'print':window.print();break;case 'clear-filters':clearFilters();render();break;case 'today':selected=today();render();break;case 'prev':case 'next':{const n=b.dataset.ag==='next'?1:-1,d=date(selected);selected=iso(view==='year'?new Date(d.getFullYear()+n,d.getMonth(),1,12):view==='month'?new Date(d.getFullYear(),d.getMonth()+n,1,12):shift(d,n*(view==='week'?7:1)));render();break;}}});
+root.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!root.contains(b))return;if(b.dataset.view){view=b.dataset.view;render();return;}switch(b.dataset.ag){case 'back':loadModule('controladoria');break;case 'new':open(null);break;case 'cancel':if(!saving)dialog.close();break;case 'delete':void save(true);break;case 'refresh':void refresh();break;case 'export':exportCsv();break;case 'print':window.print();break;case 'clear-filters':clearFilters();render();break;case 'today':selected=today();render();void refresh();break;case 'prev':case 'next':{const n=b.dataset.ag==='next'?1:-1,d=date(selected);selected=iso(view==='year'?new Date(d.getFullYear()+n,d.getMonth(),1,12):view==='month'?new Date(d.getFullYear(),d.getMonth()+n,1,12):shift(d,n*(view==='week'?7:1)));render();void refresh();break;}}});
 ['agSearch','agCategory','agStatus','agPriority','agUnit','agOwner'].forEach(id=>$(id).addEventListener(id==='agSearch'?'input':'change',render));
-const jumpInput=$('agJumpDate');if(jumpInput)jumpInput.addEventListener('change',()=>{if(/^\d{4}-\d{2}-\d{2}$/.test(jumpInput.value)){selected=jumpInput.value;view='month';render();}});
+const jumpInput=$('agJumpDate');if(jumpInput)jumpInput.addEventListener('change',()=>{if(/^\d{4}-\d{2}-\d{2}$/.test(jumpInput.value)){selected=jumpInput.value;view='month';render();void refresh();}});
 render();void refresh();
 // Atualiza ao abrir a agenda e a cada minuto enquanto ela estiver visível.
 const timer=setInterval(()=>{if(!active()){clearInterval(timer);return;}if(!dialog.open&&!saving&&!document.hidden)void refresh();},60000);
 };
 })();
+

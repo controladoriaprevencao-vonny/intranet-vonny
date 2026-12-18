@@ -1,15 +1,111 @@
 (function(){
 'use strict';
 window.initFornecedoresVonny=function(){
-const root=document.getElementById('vnFornecedoresRoot');if(!root||!window.usuarioTemVisaoVonny('controladoria-fornecedores'))return;
-const q=s=>root.querySelector(s), file=q('input'), preview=q('tbody'), status=q('[role=status]'), send=q('[data-importar]'), modal=q('dialog'), stage=q('[data-etapa]');let rows=[],name='',busy=false;
-const keys=['produto','descricao','fornecedor_codigo','fornecedor','grupo_codigo','grupo','ean'];
+ const root=document.getElementById('vnFornecedoresRoot');
+ if(!root||!window.usuarioTemVisaoVonny('controladoria-fornecedores'))return;
+ const q=s=>root.querySelector(s),file=q('input'),preview=q('tbody'),status=q('[role=status]'),send=q('[data-importar]'),modal=q('dialog'),stage=q('[data-etapa]'),bar=q('progress');
+ const MAX=500000,BATCH=2000,fmt=n=>Number(n).toLocaleString('pt-BR'),pause=ms=>new Promise(r=>setTimeout(r,ms));
+ let rows=[],name='',busy=false,job=null,client=null,storageKey=null;
+ const keys=['produto','descricao','fornecedor_codigo','fornecedor','grupo_codigo','grupo','ean'];
 const aliases=[['produto','material','cod mater','codigo material','codigo produto'],['descricao','texto breve de material','descricao produto'],['fornecedor codigo','codigo fornecedor','cod fornecedor','codfornecedor'],['fornecedor','nome fornecedor','razao social'],['grupo codigo','codigo grupo','grupo mercadoria codigo','grupo de mercadoria'],['grupo','descricao grupo','grupo de mercadorias','desc grupo de mercadoria','descricao grupo de mercadoria'],['ean','codigo ean','codigo de barras']];
 const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
-function progress(t){busy=true;file.disabled=true;send.disabled=true;stage.textContent=t;if(!modal.open)modal.showModal();}
-function finish(){busy=false;file.disabled=false;send.disabled=!rows.length;modal.close();}
-modal.addEventListener('cancel',e=>e.preventDefault());
-file.onchange=async()=>{if(busy)return;rows=[];preview.replaceChildren();send.disabled=true;const f=file.files[0];if(!f)return;try{progress('Lendo arquivo Excel…');if(!/\.(xlsx|xlsm)$/i.test(f.name))throw Error('Selecione um arquivo .xlsx ou .xlsm.');const X=await import('https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs');const wb=X.read(await f.arrayBuffer(),{type:'array'});const data=X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:''});let h=-1,idx=[];for(let i=0;i<Math.min(30,data.length);i++){const n=data[i].map(norm);const ix=aliases.map(a=>n.findIndex(v=>a.includes(v)));if(ix.slice(0,6).every(v=>v>=0)){h=i;idx=ix;break;}}if(h<0)throw Error('Cabeçalho não reconhecido. Confira os seis campos obrigatórios.');stage.textContent='Validando registros…';await new Promise(r=>setTimeout(r,0));const parsed=[];for(let i=h+1;i<data.length;i++){const r=data[i];if(!r.some(v=>String(v).trim()))continue;const obj=Object.fromEntries(keys.map((k,j)=>[k,String(r[idx[j]]??'').trim()]));if(keys.slice(0,6).some(k=>!obj[k]))throw Error('Campos obrigatórios ausentes na linha '+(i+1));parsed.push(obj);}if(!parsed.length)throw Error('Nenhum registro encontrado após o cabeçalho.');if(parsed.length>100000)throw Error('Arquivo contém '+parsed.length.toLocaleString('pt-BR')+' registros. O limite atual do banco é 100.000 por importação.');rows=parsed;name=f.name;for(const r of rows.slice(0,100)){const tr=document.createElement('tr');for(const k of keys){const td=document.createElement('td');td.textContent=r[k];tr.append(td);}preview.append(tr);}status.textContent=rows.length+' registros válidos. Prévia de até 100 linhas. Nenhum dado gravado.';}catch(e){rows=[];status.textContent=e.message;}finally{finish();}};
-send.onclick=async()=>{if(busy||!rows.length||!window.usuarioTemVisaoVonny('controladoria-fornecedores'))return;try{progress('Importando registros no banco de homologação…');const client=obterClienteSupabase();if(!client||!String(client.supabaseUrl).includes('ugtfkulvalxmnxfwcoxk.supabase.co'))throw Error('Ambiente de homologação não confirmado.');const {data,error}=await client.rpc('vn_fornecedores_importar_homolog',{p_arquivo:name,p_linhas:rows});if(error)throw error;status.textContent='Importação concluída: '+data.linhas+' linhas, '+data.produtos+' produtos e '+data.fornecedores+' fornecedores.';rows=[];file.value='';}catch(e){status.textContent='Importação não concluída: '+e.message;}finally{finish();}};
+
+ function progress(label,pct){busy=true;file.disabled=true;send.disabled=true;stage.textContent=label;if(pct==null)bar.removeAttribute('value');else{bar.max=100;bar.value=pct;}if(!modal.open)modal.showModal();}
+ function finish(){busy=false;file.disabled=false;send.disabled=!rows.length&&!job;send.textContent=job?'Retomar / consultar importação':'Confirmar importação';if(modal.open)modal.close();}
+ function reset(){rows=[];job=null;file.value='';preview.replaceChildren();try{if(storageKey)localStorage.removeItem(storageKey);}catch(_){}}
+ async function connect(){
+  if(!window.usuarioTemVisaoVonny('controladoria-fornecedores'))throw Error('Acesso negado.');
+  client=obterClienteSupabase();
+  if(!client||new URL(client.supabaseUrl).hostname!=='ugtfkulvalxmnxfwcoxk.supabase.co')throw Error('Ambiente de homologação não confirmado.');
+  const {data,error}=await client.auth.getSession();if(error||!data?.session?.user?.id)throw Error('Sessão expirada. Entre novamente.');
+  storageKey='vn-fornecedores-homolog-job:'+data.session.user.id;
+ }
+ async function rpc(acao,params={}){
+  let failure;
+  for(let attempt=0;attempt<3;attempt++){
+   try{const {data,error}=await client.rpc('vn_fornecedores_lote_homolog',{p_acao:acao,p_id:job,...params});
+    if(error){if(error.code&&/^P0001$|^22|^23|^42/.test(error.code))throw Object.assign(Error(error.message),{definitivo:true});throw Error(error.message||'Falha de comunicação');}
+    if(!data)throw Error('Resposta vazia do servidor');return data;
+   }catch(e){if(e.definitivo)throw e;failure=e;if(attempt<2)await pause(1000*(attempt+1));}
+  }
+  throw failure;
+ }
+ function showResult(r){
+  if(r.estado==='erro'){
+   const msg=r.erro||'Falha na consolidação.';
+   reset();throw Object.assign(Error('Consolidação rejeitada: '+msg+'. Nenhum registro deste arquivo foi consolidado.'),{definitivo:true});
+  }
+  if(r.estado!=='concluido')return false;
+  const d=r.resumo;status.textContent='Importação concluída: '+fmt(d.linhas)+' linhas, '+fmt(d.produtos)+' produtos e '+fmt(d.fornecedores)+' fornecedores.';
+  reset();return true;
+ }
+ async function monitor(r){
+  const deadline=Date.now()+15*60*1000;
+  while(!showResult(r)){
+   if(r.estado!=='fila')throw Error('Envio ainda incompleto. Retome a importação.');
+   progress('100% dos registros recebidos. Consolidando no banco de homologação… Aguarde a confirmação.',null);
+   if(Date.now()>deadline)throw Error('A consolidação ainda está em processamento. Consulte novamente.');
+   await pause(2500);r=await rpc('status');
+  }
+ }
+ modal.addEventListener('cancel',e=>e.preventDefault());
+ file.onchange=async()=>{
+  if(busy)return;
+  if(job){status.textContent='Existe uma importação em andamento. Use Retomar / consultar importação antes de selecionar outro arquivo.';file.value='';return;}
+  rows=[];preview.replaceChildren();send.disabled=true;const f=file.files[0];if(!f)return;
+  try{
+   progress('Lendo arquivo Excel…',null);await pause(50);
+   if(!/\.(xlsx|xlsm)$/i.test(f.name))throw Error('Selecione um arquivo .xlsx ou .xlsm.');
+   const X=await import('https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs');
+   const wb=X.read(await f.arrayBuffer(),{type:'array',dense:true,cellFormula:false,cellHTML:false,cellStyles:false});
+   const sheet=wb.Sheets[wb.SheetNames[0]];if(!sheet||!sheet['!ref'])throw Error('Planilha vazia.');
+   const range=X.utils.decode_range(sheet['!ref']);
+   const read=(start,end)=>X.utils.sheet_to_json(sheet,{header:1,raw:false,defval:'',blankrows:true,range:{s:{r:start,c:0},e:{r:end,c:range.e.c}}});
+   const head=read(0,Math.min(29,range.e.r));let h=-1,idx=[];
+   for(let i=0;i<head.length;i++){const n=head[i].map(norm);const ix=aliases.map(a=>n.findIndex(v=>a.includes(v)));if(ix.slice(0,6).every(v=>v>=0)){h=i;idx=ix;break;}}
+   if(h<0)throw Error('Cabeçalho não reconhecido. Confira os seis campos obrigatórios.');
+   const parsed=[];
+   for(let start=h+1;start<=range.e.r;start+=BATCH){
+    const end=Math.min(range.e.r,start+BATCH-1),data=read(start,end);
+    for(let i=0;i<data.length;i++){
+     const r=data[i];if(!r.some(v=>String(v).trim()))continue;
+     const obj=Object.fromEntries(keys.map((k,j)=>[k,String(r[idx[j]]??'').trim()]));
+     if(keys.slice(0,6).some(k=>!obj[k]))throw Error('Campos obrigatórios ausentes na linha '+(start+i+1));
+     parsed.push(obj);if(parsed.length>MAX)throw Error('Limite de 500.000 registros excedido.');
+    }
+    const pct=Math.floor(100*(end-h)/Math.max(1,range.e.r-h));progress('Validando arquivo: '+pct+'% — '+fmt(parsed.length)+' registros encontrados.',pct);await pause(0);
+   }
+   if(!parsed.length)throw Error('Nenhum registro encontrado após o cabeçalho.');
+   rows=parsed;name=f.name;
+   for(const r of rows.slice(0,100)){const tr=document.createElement('tr');for(const k of keys){const td=document.createElement('td');td.textContent=r[k];tr.append(td);}preview.append(tr);}
+   status.textContent=fmt(rows.length)+' registros válidos para envio. Prévia de até 100 linhas. Nenhum dado consolidado. Conflitos de código serão verificados no banco.';
+  }catch(e){rows=[];status.textContent=e.message||String(e);}finally{finish();}
+ };
+ send.onclick=async()=>{
+  if(busy||(!rows.length&&!job))return;
+  try{
+   progress('Conectando ao banco de homologação…',null);await connect();
+   if(!job)job=crypto.randomUUID();
+   let r=rows.length?await rpc('iniciar',{p_arquivo:name,p_total:rows.length}):await rpc('status');
+   if(showResult(r))return;
+   if(r.estado==='recebendo'){
+    if(!rows.length||r.total!==rows.length)throw Error('Arquivo original indisponível. Esta importação não foi consolidada.');
+    for(let offset=r.recebidas;offset<rows.length;){
+     const pct=Math.floor(100*offset/rows.length);
+     progress('Enviando lotes: '+pct+'% — '+fmt(offset)+' de '+fmt(rows.length)+' registros recebidos.',pct);
+     r=await rpc('lote',{p_inicio:offset,p_linhas:rows.slice(offset,offset+BATCH)});
+     if(r.recebidas<=offset||r.recebidas>rows.length)throw Error('Confirmação de lote inválida.');
+     offset=r.recebidas;
+    }
+    progress('100% dos registros recebidos. Solicitando consolidação…',100);
+    try{localStorage.setItem(storageKey,job);}catch(_){}
+    r=await rpc('finalizar');
+   }
+   await monitor(r);
+  }catch(e){status.textContent=(job?'Importação ainda não confirmada. Use Retomar / consultar importação. ':'')+(e.message||String(e));}
+  finally{finish();}
+ };
+ // Recuperar confirmação de uma consolidação mesmo após fechar ou recarregar a página.
+ (async()=>{let restoring=false;try{await connect();const pending=localStorage.getItem(storageKey);if(pending&&!busy&&!rows.length){restoring=true;job=pending;progress('Consultando importação anterior…',null);let r=await rpc('status');if(r.estado==='recebendo'&&r.recebidas===r.total)r=await rpc('finalizar');await monitor(r);}}catch(e){if(job){if(e.definitivo&&/não encontrada|expirada/.test(e.message))reset();status.textContent=e.message||String(e);}}finally{if(restoring)finish();}})();
 };
 })();

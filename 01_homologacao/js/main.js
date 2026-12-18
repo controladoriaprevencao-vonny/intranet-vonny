@@ -50,6 +50,7 @@ const titles = {
     'controladoria': 'Controladoria / Prevenção de Perdas / Inventários',
     'controladoria-agenda': 'Agenda Controladoria - Prevenção',
     'controladoria-unidades': 'Painel Geral de Unidades & Redes',
+    'controladoria-fornecedores': 'Painel Geral de Fornecedores e Produtos',
     'inventarios-vonny': 'Inventários Vonný',
     'recebimento': 'Setor de Recebimento & Lojas',
     'auditoria': 'Auditoria',
@@ -67,6 +68,7 @@ const modulePaths = {
     'controladoria': ['modules/Controladoria/controladoria.html', 'modules/controladoria.html'],
     'controladoria-agenda': ['modules/Controladoria/controladoria-agenda.html', 'modules/controladoria-agenda.html'],
     'controladoria-unidades': ['modules/Controladoria/controladoria-unidades.html', 'modules/controladoria-unidades.html'],
+    'controladoria-fornecedores': ['modules/Controladoria/controladoria-fornecedores.html'],
     'inventarios-vonny': ['modules/Inventarios/inventarios-vonny.html'],
     'recebimento': ['modules/Recebimento/recebimento.html', 'modules/recebimento.html'],
 
@@ -240,7 +242,7 @@ window.usuarioTemVisaoVonny = function(chave) {
     if(!conta||String(conta.status||'').toUpperCase()!=='ATIVO')return false;
     var v=vnExpandirVisoes(conta.visoes);
     // Piloto interno: reutiliza autorização administrativa, sem conceder nova visão ou grupo de loja.
-    if(chave==='inventarios-vonny')return v.has('administrativo')&&!conta.grupo_acesso;
+    if(chave==='inventarios-vonny'||chave==='controladoria-fornecedores')return v.has('administrativo')&&!conta.grupo_acesso;
     if(chave==='vonny-life')return true;
     if(chave==='auditoria-administracao')return v.has('auditoria-lojas')||v.has('auditoria-usuarios');
     if(vnGruposVisoes[chave])return vnGruposVisoes[chave].some(k=>v.has(k));
@@ -1637,6 +1639,7 @@ function loadModule(moduleName, event) {
         var podeAuditoria = window.usuarioTemVisaoVonny('auditoria');
 
         var cardsHtml = '';
+        if(window.usuarioTemVisaoVonny('controladoria-fornecedores'))cardsHtml += `<button type="button" onclick="loadModule('controladoria-fornecedores',event)" class="vn-audit-card"><strong>Painel Geral de Fornecedores e Produtos</strong><small>Importação Excel e pré-visualização</small></button>`;
         if(window.usuarioTemVisaoVonny('inventarios-vonny')){
             cardsHtml += `<button type="button" onclick="loadModule('inventarios-vonny',event)" style="text-align:left;background:var(--bg-card);border:1px solid var(--border-color);border-radius:12px;padding:24px;cursor:pointer;color:var(--text-main);"><div style="display:flex;align-items:center;gap:14px;margin-bottom:12px;"><span style="width:44px;height:44px;background:rgba(228,40,126,.15);border-radius:10px;display:grid;place-items:center;color:var(--primary);font-size:18px;"><i class="fa-solid fa-boxes-stacked"></i></span><h3 style="font-size:16px;margin:0;">Inventários Vonný</h3></div><p style="font-size:12px;opacity:.7;margin:0;line-height:1.5;">Piloto de contagem, validades e exportação para Prevenção de Perdas.</p></button>`;
         }
@@ -1738,6 +1741,7 @@ function loadModule(moduleName, event) {
                     }).catch(()=>{if(badge.isConnected)badge.textContent='Total indisponível';});
                 }
             }
+            if(moduleName==='controladoria-fornecedores')window.initFornecedoresVonny?.();
             if (moduleName === 'inventarios-vonny' && typeof window.initInventariosVonny === 'function') {
                 window.initInventariosVonny();
             }

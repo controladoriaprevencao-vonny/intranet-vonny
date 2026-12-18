@@ -103,7 +103,7 @@ const target=String(Math.max(date(selected).getFullYear(),date(today()).getFullY
 await expandSeries(target);
 let data=[];for(let from=0;;from+=500){const r=await client.from(TABLE).select('*').eq('serie_controlador',false).is('excluido_em',null).order('data',{ascending:true}).order('id',{ascending:true}).range(from,from+499);if(r.error)throw r.error;data.push(...r.data);if(r.data.length<500)break;}
 let syncError=null;
-try{const central=await client.rpc('vn_agenda_unidades_producaoacao');if(central.error||!Array.isArray(central.data))throw central.error||Error('Dados de unidades indisponíveis');unitCache=central.data;}catch(e){syncError=e;console.error('Sincronização de unidades:',e);}
+try{const central=await client.rpc('vn_agenda_unidades_producao');if(central.error||!Array.isArray(central.data))throw central.error||Error('Dados de unidades indisponíveis');unitCache=central.data;}catch(e){syncError=e;console.error('Sincronização de unidades:',e);}
 if(!active())return;
 rows=unitCache!==null?mergeUnitEvents(data,unitCache):data.map(r=>r.unidade_vinculada_uid?{...r,automatico:true}:r);
 loaded=true;

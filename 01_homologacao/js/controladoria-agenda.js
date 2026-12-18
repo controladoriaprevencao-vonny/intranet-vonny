@@ -1,4 +1,4 @@
-```
+
 /* Agenda nativa da Controladoria - homologação */
 (function(){
 'use strict';
@@ -203,4 +203,4 @@ render();void refresh();
 const timer=setInterval(()=>{if(!active()){clearInterval(timer);return;}if(!dialog.open&&!saving&&!document.hidden)void refresh();},60000);
 };
 })();
-```
+

@@ -4,7 +4,7 @@ window.initFornecedoresVonny=function(){
 const root=document.getElementById('vnFornecedoresRoot');if(!root||!window.usuarioTemVisaoVonny('controladoria-fornecedores'))return;
 const q=s=>root.querySelector(s), file=q('input'), preview=q('tbody'), status=q('[role=status]'), send=q('[data-importar]'), modal=q('dialog'), stage=q('[data-etapa]');let rows=[],name='',busy=false;
 const keys=['produto','descricao','fornecedor_codigo','fornecedor','grupo_codigo','grupo','ean'];
-const aliases=[['produto','material','cod mater','codigo material','codigo produto'],['descricao','texto breve de material','descricao produto'],['fornecedor codigo','codigo fornecedor','cod fornecedor'],['fornecedor','nome fornecedor','razao social'],['grupo codigo','codigo grupo','grupo mercadoria codigo'],['grupo','descricao grupo','grupo de mercadorias'],['ean','codigo ean','codigo de barras']];
+const aliases=[['produto','material','cod mater','codigo material','codigo produto'],['descricao','texto breve de material','descricao produto'],['fornecedor codigo','codigo fornecedor','cod fornecedor','codfornecedor'],['fornecedor','nome fornecedor','razao social'],['grupo codigo','codigo grupo','grupo mercadoria codigo','grupo de mercadoria'],['grupo','descricao grupo','grupo de mercadorias','desc grupo de mercadoria','descricao grupo de mercadoria'],['ean','codigo ean','codigo de barras']];
 const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 function progress(t){busy=true;file.disabled=true;send.disabled=true;stage.textContent=t;if(!modal.open)modal.showModal();}
 function finish(){busy=false;file.disabled=false;send.disabled=!rows.length;modal.close();}

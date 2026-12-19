@@ -88,9 +88,13 @@ const upcoming=$('agUpcoming');upcoming.replaceChildren();const next=matches.fil
 let refreshPending=false;
 async function expandSeries(target){
  for(let i=0;i<100;i++){
- const q=await client.from(TABLE).select('serie_inicio,serie_gerado_ate,serie_encerramento').eq('serie_controlador',true).is('excluido_em',null).or('serie_gerado_ate.is.null,serie_gerado_ate.lt.'+target).lte('serie_inicio',target).limit(1000);
+ let pending=false;
+ for(let from=0;;from+=500){
+ const q=await client.from(TABLE).select('serie_inicio,serie_gerado_ate,serie_encerramento').eq('serie_controlador',true).is('excluido_em',null).or('serie_gerado_ate.is.null,serie_gerado_ate.lt.'+target).lte('serie_inicio',target).order('id',{ascending:true}).range(from,from+499);
  if(q.error)throw q.error;
- const pending=q.data.some(r=>r.serie_inicio<=target&&(!r.serie_encerramento||r.serie_encerramento>=r.serie_inicio)&&(!r.serie_gerado_ate||r.serie_gerado_ate<(r.serie_encerramento&&r.serie_encerramento<target?r.serie_encerramento:target)));
+ pending=q.data.some(r=>r.serie_inicio<=target&&(!r.serie_encerramento||r.serie_encerramento>=r.serie_inicio)&&(!r.serie_gerado_ate||r.serie_gerado_ate<(r.serie_encerramento&&r.serie_encerramento<target?r.serie_encerramento:target)));
+ if(pending||q.data.length<500)break;
+ }
  if(!pending)return;
  const x=await client.rpc('vn_agenda_expandir_series_homolog',{p_ate:target});if(x.error)throw x.error;
  }throw Error('Geração incompleta: atualize novamente.');

@@ -49,11 +49,36 @@
 #vnInvRoot #vnInvSapGrid{min-width:0;max-width:100%}
 #vnInvRoot #vnInvSapRenderError{color:#b52c45;font-weight:600;padding:8px}
 #vnInvRoot label.vn-inv-file:focus-within{outline:2px solid var(--primary)}
+
+#vnInvRoot #vnInvDashboard{position:fixed;inset:0;margin:auto;width:min(1450px,96vw);max-width:none;max-height:94vh;overflow:auto;padding:clamp(14px,2.5vw,30px);border-radius:18px}
+#vnInvDashboard .vd-head{display:flex;justify-content:space-between;gap:15px;align-items:flex-start;border-bottom:1px solid var(--border-color);padding-bottom:16px;margin-bottom:18px}
+#vnInvDashboard .vd-head h2{font-size:clamp(21px,3vw,30px);margin-bottom:5px;color:var(--primary)}
+#vnInvDashboard .vd-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:12px;align-items:end;padding:16px;border:1px solid var(--border-color);border-radius:12px;background:var(--bg-main,var(--bg-card))}
+#vnInvDashboard .vd-filters label{font-size:12px;font-weight:600;display:grid;gap:5px}
+#vnInvDashboard .vd-filters input,#vnInvDashboard .vd-filters select{width:100%;min-width:0}
+#vnInvDashboard .vd-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,156px),1fr));gap:10px;margin:16px 0}
+#vnInvDashboard .vd-kpi{border:1px solid var(--border-color);border-radius:12px;padding:15px;min-width:0;background:var(--bg-card)}
+#vnInvDashboard .vd-kpi span{font-size:12px;opacity:.8;display:block}
+#vnInvDashboard .vd-kpi strong{font-size:clamp(20px,2vw,28px);display:block;margin-top:7px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#vnInvDashboard .vd-kpi[data-tone=loss]{border-left:4px solid #c43b53}#vnInvDashboard .vd-kpi[data-tone=gain]{border-left:4px solid #259865}
+#vnInvDashboard .vd-box{border:1px solid var(--border-color);border-radius:12px;padding:16px;margin:14px 0;min-width:0}
+#vnInvDashboard .vd-charts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:14px}
+#vnInvDashboard .vd-charts .vd-box{margin:0}
+#vnInvDashboard .vd-bar-row{margin-top:12px;display:grid;gap:5px}
+#vnInvDashboard .vd-label{display:flex;justify-content:space-between;gap:10px;font-size:12px;overflow-wrap:anywhere}
+#vnInvDashboard .vd-track{height:12px;background:var(--border-color);border-radius:7px;overflow:hidden;display:flex}
+#vnInvDashboard .vd-fill{height:100%;background:var(--primary);border-radius:4px}
+#vnInvDashboard .vd-red{background:#c43b53}#vnInvDashboard .vd-green{background:#259865}
+#vnInvDashboard td:nth-child(4){min-width:0;max-width:none;white-space:nowrap}
+#vnInvDashboard td:first-child{min-width:185px;max-width:360px;white-space:normal;overflow-wrap:anywhere}
+#vnInvDashboard .vd-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;margin-top:8px}#vnInvDashboard .vd-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+#vnInvDashboard [hidden]{display:none!important}
+@media(max-width:720px){#vnInvDashboard .vd-charts{grid-template-columns:1fr}}
 </style>
 <section id="vnInvRoot" aria-label="Inventários Vonný">
  <div class="vn-inv-panel vn-inv-hero">
   <div><span class="vn-inv-kicker"><i class="fa-solid fa-boxes-stacked"></i> CONTROLADORIA / PREVENÇÃO DE PERDAS</span><h2>Inventários Vonný</h2><p class="vn-inv-muted">Contagem de estoque por loja · tratamento de divergências · exportação para Prevenção de Perdas</p></div>
-  <span class="vn-inv-kicker">PILOTO · HOMOLOGAÇÃO</span>
+  <button id="vnInvDashboardOpen" class="vn-inv-primary" type="button"><i class="fa-solid fa-chart-column" aria-hidden="true"></i> Dashboards de inventários</button>
  </div>
  <div class="vn-inv-notice"><strong>Ambiente de testes — acesso administrativo.</strong> Use dados fictícios ou autorizados. Inventários são registrados no banco de homologação. Aguarde a confirmação de salvamento antes de fechar o navegador. Acesso de lojas permanece desativado.</div>
  <div class="vn-inv-panel">
@@ -116,6 +141,21 @@
  </div>
  <div class="vn-inv-panel"><h3>4. Apuração da Controladoria / Prevenção</h3><p class="vn-inv-muted">A divergência física é preservada. Vendas são evidências para análise; não há compensação automática.</p><div class="vn-inv-flex"><button id="vnInvConfirmSales" type="button" disabled>Confirmar conferência SAP</button><span id="vnInvSalesConfirmed" role="status"></span></div><p id="vnInvTreatmentCount" class="vn-inv-muted"></p><div id="vnInvReasons" class="vn-inv-table-wrap"></div><div class="vn-inv-flex"><button id="vnInvReasonPrev" type="button" disabled>Anterior</button><button id="vnInvReasonNext" type="button" disabled>Próxima</button></div><label for="vnInvOpinion">Parecer da Controladoria / Prevenção</label><textarea id="vnInvOpinion" rows="4" maxlength="10000" disabled placeholder="Registre a análise e os ajustes realizados."></textarea><button id="vnInvTreatmentSave" type="button" disabled>Salvar tratamento</button></div>
  <div class="vn-inv-panel"><div class="vn-inv-flex" style="justify-content:space-between"><div><h3>5. Finalizar inventário</h3><p id="vnInvFinalHint" class="vn-inv-muted" style="margin-top:6px"></p></div><button id="vnInvExport" class="vn-inv-primary" type="button" disabled><i class="fa-solid fa-file-excel"></i> Gerar Excel para Prevenção</button><button id="vnInvFinalize" class="vn-inv-primary" type="button" disabled>Finalizar inventário</button></div></div>
+<dialog id="vnInvDashboard" aria-labelledby="vnInvDashTitle">
+<div class="vd-head"><div><h2 id="vnInvDashTitle"><i class="fa-solid fa-chart-column" aria-hidden="true"></i> Dashboards de inventários</h2><p class="vn-inv-muted">Inventários finalizados · divergência física apurada com saldo SAP da recontagem, quando aplicável.</p></div><button id="vnInvDashClose" type="button"><i class="fa-solid fa-xmark" aria-hidden="true"></i> Fechar</button></div>
+<form id="vnInvDashFilters" class="vd-filters">
+<label>Escopo<select id="vnInvDashScope"><option value="all">Todos os finalizados</option><option value="current">Inventário selecionado</option></select></label>
+<label>Loja / centro<input id="vnInvDashLoja" maxlength="20" placeholder="Todas"></label>
+<label>Data inicial<input id="vnInvDashDe" type="date"></label><label>Data final<input id="vnInvDashAte" type="date"></label>
+<label>Agrupar por<select id="vnInvDashDim"><option value="loja">Loja</option><option value="produto">Produto</option><option value="fornecedor">Fornecedor</option><option value="grupo">Grupo de mercadoria</option><option value="deposito">Depósito</option><option value="situacao">Situação Prevenção</option><option value="data">Data do inventário</option><option value="inventario">Inventário</option></select></label>
+<label>Pesquisar<input id="vnInvDashBusca" type="search" maxlength="120" placeholder="Produto, fornecedor, grupo…"></label>
+<button class="vn-inv-primary" type="submit" id="vnInvDashApply"><i class="fa-solid fa-filter" aria-hidden="true"></i> Aplicar filtros</button><button type="button" id="vnInvDashReset">Limpar filtros</button></form>
+<p id="vnInvDashStatus" class="vn-inv-muted" role="status" aria-live="polite" style="margin-top:12px"></p>
+<div id="vnInvDashContent" hidden>
+<div class="vd-kpis" id="vnInvDashKpis"></div>
+<div class="vd-charts"><section class="vd-box"><h3>Primeira contagem × resultado final</h3><p class="vn-inv-muted">Divergências absolutas em unidades, sem compensar faltas e sobras.</p><div id="vnInvDashCompare"></div></section><section class="vd-box"><h3>Maiores divergências por valor</h3><div class="vd-legend"><span><i class="vd-red"></i>Faltas</span><span><i class="vd-green"></i>Sobras</span></div><div id="vnInvDashRanking"></div></section></div>
+<section class="vd-box"><div class="vn-inv-flex" style="justify-content:space-between"><h3 id="vnInvDashTableTitle">Detalhamento</h3><div class="vn-inv-flex"><button id="vnInvDashPrev" type="button">Anterior</button><span id="vnInvDashPage" class="vn-inv-muted"></span><button id="vnInvDashNext" type="button">Próxima</button></div></div><div class="vn-inv-table-wrap" style="margin-top:12px;max-height:440px"><table><thead><tr><th>Grupo</th><th>Linhas</th><th>Materiais</th><th>Sem divergência</th><th>Divergentes</th><th>Saldo SAP aplicável</th><th>Contagem final</th><th>Divergência inicial abs.</th><th>Divergência final abs.</th><th>Faltas (un.)</th><th>Sobras (un.)</th><th>Saldo líquido (un.)</th><th>Faltas (R$)</th><th>Sobras (R$)</th><th>Acuracidade</th></tr></thead><tbody id="vnInvDashBody"></tbody></table></div></section>
+<p class="vn-inv-muted" id="vnInvDashNotes"></p></div></dialog>
  <dialog id="vnInvImportProgress" aria-labelledby="vnInvImportProgressTitle"><div style="background:#8c124f;color:#fff;border-radius:5px;padding:12px;text-align:center;font-weight:bold">INVENTÁRIOS VONNÝ</div><h3 id="vnInvImportProgressTitle" style="margin-top:18px">Importação SAP</h3><p id="vnInvImportProgressStatus" role="status" aria-live="polite" style="margin-top:10px"></p><progress id="vnInvImportProgressBar" aria-label="Aguardando conclusão"></progress><button id="vnInvImportProgressClose" type="button" class="vn-inv-primary" hidden>Fechar</button></dialog>
  <dialog id="vnInvBulkDialog"><h3>Colar contagens na ordem original</h3><p class="vn-inv-muted" style="margin-top:8px">Cole uma quantidade por linha, na mesma ordem da relação impressa. Zero é uma contagem válida. Uma linha vazia representa contagem pendente.</p><label for="vnInvBulkStart" style="display:block;margin-top:12px;font-size:13px">Número da primeira linha de produto</label><input id="vnInvBulkStart" type="number" min="1" step="1" value="1"><textarea id="vnInvBulkText" aria-label="Contagens em lote" placeholder="7&#10;0&#10;12"></textarea><p id="vnInvBulkError" role="alert" style="font-size:12px"></p><div class="vn-inv-flex" style="justify-content:flex-end;margin-top:10px"><button id="vnInvBulkCancel" type="button">Cancelar</button><button id="vnInvBulkApply" class="vn-inv-primary" type="button">Aplicar contagens</button></div></dialog>
 </section>

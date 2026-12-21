@@ -1144,16 +1144,17 @@ function stateClass(r){return ({'Entrada':'vn-inv-entry','Saída':'vn-inv-loss',
 
  // Dashboard consulta exclusivamente registros finalizados e respeita RLS.
  const dash=$('vnInvDashboard'),dashForm=$('vnInvDashFilters'),dashMoney=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}),dashPct=new Intl.NumberFormat('pt-BR',{style:'percent',maximumFractionDigits:2});
- let dashPage=0,dashParams=null,dashSeq=0,dashBusy=false,dashScrollDetail=false,dashMode="adjusted";
+ let dashPage=0,dashParams=null,dashSeq=0,dashBusy=false,dashScrollDetail=false,dashMode="adjusted",dashType="completo";
  const dashNum=x=>fmt.format(Number(x||0)),dashBRL=x=>dashMoney.format(Number(x||0)),dashAccuracy=x=>Number(x.linhas)>0?dashPct.format(Number(x.exatos)/Number(x.linhas)):'—';
  const dashDimLabel=()=>{const s=$('vnInvDashDim');return s.options[s.selectedIndex]?.text||'Grupo';};
+ function setDashType(tipo){dashType=['completo','parcial','nao_informado'].includes(tipo)?tipo:'completo';for(const b of dash.querySelectorAll('[data-vd-type]')){const active=b.dataset.vdType===dashType;b.classList.toggle('vn-inv-active',active);b.setAttribute('aria-pressed',String(active));}}
  function dashDefaults(scope='all'){
   $('vnInvDashScope').value=scope;$('vnInvDashLoja').value='';$('vnInvDashDe').value='';$('vnInvDashAte').value='';$('vnInvDashYear').value='';$('vnInvDashMonth').value='';$('vnInvDashBusca').value='';$('vnInvDashDim').value='fornecedor';dashPage=0;
  }
  function openDashboard(onlyCurrent=false){
   if(!current()||!db)return;
   const option=$('vnInvDashScope').options[1];option.disabled=record?.situacao!=='finalizado';
-  setDashMode('adjusted');dashDefaults(onlyCurrent&&!option.disabled?'current':'all');if(!dash.open)dash.showModal();dash.scrollTop=0;void dashboardQuery(true);
+  setDashMode('adjusted');setDashType(onlyCurrent&&!option.disabled?(classificationInfo?.tipo||'nao_informado'):'completo');dashDefaults(onlyCurrent&&!option.disabled?'current':'all');if(!dash.open)dash.showModal();dash.scrollTop=0;void dashboardQuery(true);
  }
  function dashboardPeriod(year,month,de,ate){
   if(year&&!/^[1-9]\d{3}$/.test(year))throw Error('Informe um ano válido (quatro dígitos).');
@@ -1166,7 +1167,7 @@ function stateClass(r){return ({'Entrada':'vn-inv-entry','Saída':'vn-inv-loss',
   if(de&&ate&&de>ate)throw Error('O período informado não coincide com o ano/mês selecionado.');
   return {p_de:de||null,p_ate:ate||null};
  }
- function dashboardFilters(){return {p_dim:$('vnInvDashDim').value,p_loja:$('vnInvDashLoja').value.trim()||null,...dashboardPeriod($('vnInvDashYear').value,$('vnInvDashMonth').value,$('vnInvDashDe').value,$('vnInvDashAte').value),p_busca:$('vnInvDashBusca').value.trim()||null,p_inventario:$('vnInvDashScope').value==='current'&&record?.situacao==='finalizado'?record.id:null};}
+ function dashboardFilters(){return {p_tipo:dashType,p_dim:$('vnInvDashDim').value,p_loja:$('vnInvDashLoja').value.trim()||null,...dashboardPeriod($('vnInvDashYear').value,$('vnInvDashMonth').value,$('vnInvDashDe').value,$('vnInvDashAte').value),p_busca:$('vnInvDashBusca').value.trim()||null,p_inventario:$('vnInvDashScope').value==='current'&&record?.situacao==='finalizado'?record.id:null};}
  function dashBar(parent,label,formatted,parts,max){
   const row=el('div',null,parent,'vd-bar-row'),head=el('div',null,row,'vd-label');el('span',label,head);el('strong',formatted,head);const track=el('div',null,row,'vd-track');track.setAttribute('aria-hidden','true');
   for(const [value,css] of parts){const bar=el('div',null,track,'vd-fill '+css);bar.style.width=(max>0?Math.max(0,Math.min(100,100*Number(value)/max)):0)+'%';}
@@ -1243,13 +1244,13 @@ function stateClass(r){return ({'Entrada':'vn-inv-entry','Saída':'vn-inv-loss',
  const productDialog=$('vnInvDashProductDialog');let productContext=null,productPage=0,productSeq=0,productBusy=false;
  function openCoverageProducts(row){
   if(dashBusy||!dashParams)return;const {p_dim,...filters}=dashParams;
-  productContext={p_fornecedor:row.codigo??null,...filters};productPage=0;$('vnInvDashProductTitle').textContent='Produtos inventariados · '+row.label;
+  productContext={p_fornecedor:row.codigo??null,...filters};productPage=0;$('vnInvDashProductTitle').textContent='Produtos inventariados · '+row.label+' · '+inventoryTypeLabel(dashParams.p_tipo);
   if(!productDialog.open)productDialog.showModal();void loadCoverageProducts();
  }
  async function loadCoverageProducts(){
   if(!productDialog.open||!productContext||productBusy)return;const seq=++productSeq;productBusy=true;
   const body=$('vnInvDashProductBody');body.replaceChildren();$('vnInvDashProductStatus').textContent='Consultando produtos…';$('vnInvDashProductPage').textContent='';$('vnInvDashProductPrev').disabled=$('vnInvDashProductNext').disabled=true;
-  try{const {data,error}=await db.rpc('vn_inv_dashboard_produtos_fornecedor_homolog',{...productContext,p_pagina:productPage});if(error||!data)throw Error(error?.message||'Dados indisponíveis');
+  try{const {data,error}=await db.rpc('vn_inv_dashboard_produtos_fornecedor_tipo_homolog',{...productContext,p_pagina:productPage});if(error||!data)throw Error(error?.message||'Dados indisponíveis');
    if(!current()||seq!==productSeq||!productDialog.open)return;dashResultTable(body,data.linhas||[],x=>[x.material,x.descricao,dashDate(x.dia),dashDate(x.finalizado_data),x.centro,inventoryTypeLabel(x.tipo)]);
    const total=Number(data.total||0),pages=Math.max(1,Math.ceil(total/50));$('vnInvDashProductStatus').textContent=dashNum(total)+' registro(s) de produto por inventário, conforme os filtros aplicados.';$('vnInvDashProductPage').textContent=(productPage+1)+' / '+pages;$('vnInvDashProductPrev').disabled=productPage===0;$('vnInvDashProductNext').disabled=productPage+1>=pages;
    if(!total){const td=cell(el('tr',null,body),'Nenhum produto correspondente.');td.colSpan=6;}
@@ -1263,7 +1264,7 @@ function stateClass(r){return ({'Entrada':'vn-inv-entry','Saída':'vn-inv-loss',
  function renderCoverageDashboard(data){
   const t=data.totais,grid=$('vnInvDashCoverageKpis');grid.replaceChildren();
   for(const v of [
-   ['Fornecedores inventariados',dashNum(t.fornecedores),'','Fornecedores distintos no cadastro atual'],
+   ['Fornecedores inventariados',dashNum(t.fornecedores),'',inventoryTypeLabel(dashParams.p_tipo)+' · fornecedores distintos'],
    ['Inventários finalizados',dashNum(t.inventarios),'','Independente do resultado'],
    ['Lojas inventariadas',dashNum(t.lojas)],
    ['Materiais inventariados',dashNum(t.materiais),'',dashNum(t.registros)+' registros por material e inventário'],
@@ -1272,10 +1273,10 @@ function stateClass(r){return ({'Entrada':'vn-inv-entry','Saída':'vn-inv-loss',
   const lines=data.linhas||[],body=$('vnInvDashCoverageBody');
   body.replaceChildren();for(const x of lines){const tr=el('tr',null,body),types=[Number(x.completos)?'Completo ('+dashNum(x.completos)+')':'',Number(x.parciais)?'Parcial ('+dashNum(x.parciais)+')':'',Number(x.nao_informados)?'Não informado ('+dashNum(x.nao_informados)+')':''].filter(Boolean).join(' · ');
    const elapsed=elapsedInventory(x.ultima_finalizacao).map(n=>n==='—'?n:dashNum(n));
-   for(const v of [x.codigo??'—',x.label,dashDate(x.primeira_data),dashDate(x.ultima_data),dashDate(x.ultima_finalizacao),...elapsed,types||'Não informado',dashDate(x.ultimo_completo),dashNum(x.inventarios),dashNum(x.lojas),dashNum(x.materiais),dashNum(x.registros)])cell(tr,v);
+   for(const v of [x.codigo??'—',x.label,dashDate(x.primeira_data),dashDate(x.ultima_data),dashDate(x.ultima_finalizacao),...elapsed,types||'Não informado',dashNum(x.inventarios),dashNum(x.lojas),dashNum(x.materiais),dashNum(x.registros)])cell(tr,v);
    const b=el('button','Ver produtos',cell(tr,''));b.type='button';b.setAttribute('aria-label','Ver produtos inventariados de '+x.label);b.onclick=()=>openCoverageProducts(x);
   }
-  if(!lines.length){const td=cell(el('tr',null,body),'Nenhum fornecedor ou material sem vínculo neste recorte.');td.colSpan=15;}
+  if(!lines.length){const td=cell(el('tr',null,body),'Nenhum fornecedor ou material sem vínculo nesta abrangência e recorte.');td.colSpan=14;}
   const groups=Number(data.grupos||0),pages=Math.max(1,Math.ceil(groups/50));
   $('vnInvDashCoveragePage').textContent=(dashPage+1)+' / '+pages+' · '+dashNum(groups)+' grupo(s)';
   $('vnInvDashCoveragePrev').disabled=dashPage===0;$('vnInvDashCoverageNext').disabled=dashPage+1>=pages;
@@ -1332,25 +1333,26 @@ function stateClass(r){return ({'Entrada':'vn-inv-entry','Saída':'vn-inv-loss',
   if(!dashParams)return;
   if(dashParams.p_de&&dashParams.p_ate&&dashParams.p_de>dashParams.p_ate){$('vnInvDashStatus').textContent='A data inicial deve ser anterior ou igual à data final.';hideDashContents();disableDashPages();return;}
   const seq=++dashSeq;dashBusy=true;
-  const controls=[...dashForm.querySelectorAll('input,select,button'),...dash.querySelectorAll('[data-vd-mode]')];controls.forEach(e=>e.disabled=true);disableDashPages();
-  $('vnInvDashStatus').textContent='Consultando e consolidando os inventários finalizados…';hideDashContents();
+  const controls=[...dashForm.querySelectorAll('input,select,button'),...dash.querySelectorAll('[data-vd-mode],[data-vd-type]')];controls.forEach(e=>e.disabled=true);disableDashPages();
+  $('vnInvDashStatus').textContent='Consultando inventários: '+inventoryTypeLabel(dashParams.p_tipo)+'…';hideDashContents();
   try{
    if(!db||new URL(db.supabaseUrl).hostname!=='ugtfkulvalxmnxfwcoxk.supabase.co')throw Error('Ambiente de homologação não confirmado');
    const {p_dim,...coverageParams}=dashParams;
-   const {data,error}=await db.rpc(dashMode==='coverage'?'vn_inv_dashboard_fornecedores_homolog':dashMode==='adjusted'?'vn_inv_dashboard_ajustes_homolog':'vn_inv_dashboard_homolog',{...(dashMode==='coverage'?coverageParams:dashParams),p_pagina:dashPage});
+   const {data,error}=await db.rpc(dashMode==='coverage'?'vn_inv_dashboard_fornecedores_tipo_homolog':dashMode==='adjusted'?'vn_inv_dashboard_ajustes_tipo_homolog':'vn_inv_dashboard_tipo_homolog',{...(dashMode==='coverage'?coverageParams:dashParams),p_pagina:dashPage});
    if(error||!data?.totais)throw Error(error?.message||'Dados indisponíveis');
-   if(current()&&seq===dashSeq&&dash.open){(dashMode==='coverage'?renderCoverageDashboard:dashMode==='adjusted'?renderAdjustedDashboard:renderDashboard)(data);if(dashScrollDetail){dashScrollDetail=false;$(dashMode==='adjusted'?'vnInvDashAdjustedDetail':'vnInvDashDetail').scrollIntoView({block:'start',behavior:'smooth'});}}
+   if(current()&&seq===dashSeq&&dash.open){(dashMode==='coverage'?renderCoverageDashboard:dashMode==='adjusted'?renderAdjustedDashboard:renderDashboard)(data);$('vnInvDashStatus').textContent=inventoryTypeLabel(dashParams.p_tipo)+' · '+$('vnInvDashStatus').textContent;if(dashScrollDetail){dashScrollDetail=false;$(dashMode==='adjusted'?'vnInvDashAdjustedDetail':'vnInvDashDetail').scrollIntoView({block:'start',behavior:'smooth'});}}
   }catch(e){if(current()&&seq===dashSeq&&dash.open)$('vnInvDashStatus').textContent='Não foi possível carregar o dashboard: '+(e.message||String(e));}
   finally{if(seq===dashSeq){dashBusy=false;controls.forEach(e=>e.disabled=false);}}
  }
  $('vnInvDashboardOpen').onclick=()=>openDashboard(false);
  $('vnInvDashClose').onclick=()=>dash.close();
- dash.addEventListener('close',()=>{if(productDialog.open)productDialog.close();dashSeq++;dashBusy=false;dashScrollDetail=false;for(const e of [...dashForm.querySelectorAll('input,select,button'),...dash.querySelectorAll('[data-vd-mode]')])e.disabled=false;});
+ dash.addEventListener('close',()=>{if(productDialog.open)productDialog.close();dashSeq++;dashBusy=false;dashScrollDetail=false;for(const e of [...dashForm.querySelectorAll('input,select,button'),...dash.querySelectorAll('[data-vd-mode],[data-vd-type]')])e.disabled=false;});
  dashForm.onsubmit=e=>{e.preventDefault();void dashboardQuery(true);};
  $('vnInvDashReset').onclick=()=>{dashDefaults();void dashboardQuery(true);};
  for(const id of ['vnInvDashPrev','vnInvDashAdjustedPrev','vnInvDashCoveragePrev'])$(id).onclick=()=>{if(!dashBusy&&dashPage>0){dashPage--;void dashboardQuery();}};
  for(const id of ['vnInvDashNext','vnInvDashAdjustedNext','vnInvDashCoverageNext'])$(id).onclick=()=>{if(!dashBusy){dashPage++;void dashboardQuery();}};
  for(const b of dash.querySelectorAll('[data-vd-mode]'))b.onclick=()=>{if(dashBusy||dashMode===b.dataset.vdMode)return;setDashMode(b.dataset.vdMode);dashScrollDetail=false;void dashboardQuery(true);};
+ for(const b of dash.querySelectorAll('[data-vd-type]'))b.onclick=()=>{if(dashBusy||dashType===b.dataset.vdType)return;setDashType(b.dataset.vdType);dashScrollDetail=false;void dashboardQuery(true);};
  for(const b of dash.querySelectorAll('[data-vd-dim]'))b.onclick=()=>{if(dashBusy)return;$('vnInvDashDim').value=b.dataset.vdDim;dashScrollDetail=true;void dashboardQuery(true);};
  $('vnInvDashMonth').addEventListener('change',()=>{if($('vnInvDashMonth').value&&!$('vnInvDashYear').value)$('vnInvDashYear').value=localDateSP().slice(0,4);disableDashPages();});
  dashForm.addEventListener('input',disableDashPages);

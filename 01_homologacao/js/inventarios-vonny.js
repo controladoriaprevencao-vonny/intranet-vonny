@@ -667,6 +667,37 @@ function init(){
  }
  const el=(tag,text,parent,className)=>{const e=document.createElement(tag);if(text!==null)e.textContent=text;if(className)e.className=className;if(parent)parent.appendChild(e);return e;};
  const cell=(tr,t)=>el('td',String(t??''),tr);
+ // Cadastro central: busca somente materiais exibidos, sem alterar o inventário salvo.
+ const supplierCache=new Map(),supplierPending=new Set(),supplierQueue=new Set();let supplierTimer=null;
+ function supplierCell(tr,material){
+  const code=clean(material),td=cell(tr,supplierCache.has(code)?supplierCache.get(code):'Consultando…');
+  td.classList.add('vn-inv-supplier');td.dataset.vnSupplierMaterial=code;
+  if(!code){td.textContent='Sem fornecedor cadastrado';return td;}
+  if(!supplierCache.has(code)&&!supplierPending.has(code)){supplierQueue.add(code);if(supplierTimer===null)supplierTimer=setTimeout(flushSuppliers,0);}
+  return td;
+ }
+ function updateSupplierCells(codes,failed=false){
+  const set=new Set(codes);
+  for(const td of root.querySelectorAll('[data-vn-supplier-material]')){
+   const code=td.dataset.vnSupplierMaterial;if(set.has(code))td.textContent=failed?'Consulta indisponível':supplierCache.get(code);
+  }
+ }
+ async function flushSuppliers(){
+  supplierTimer=null;if(!current())return;
+  const codes=[...supplierQueue].filter(c=>!supplierCache.has(c)&&!supplierPending.has(c));supplierQueue.clear();
+  for(let i=0;i<codes.length;i+=200){
+   if(!current())return;const batch=codes.slice(i,i+200);batch.forEach(c=>supplierPending.add(c));
+   try{
+    if(!db||new URL(db.supabaseUrl).hostname!=='ugtfkulvalxmnxfwcoxk.supabase.co')throw Error('Ambiente de homologação não confirmado');
+    const {data,error}=await db.rpc('vn_inv_fornecedores_material_homolog',{p_materiais:batch});
+    if(error||!data)throw Error(error?.message||'Consulta indisponível');
+    for(const code of batch)supplierCache.set(code,Object.hasOwn(data,code)&&data[code]?String(data[code]):'Sem fornecedor cadastrado');
+    if(current())updateSupplierCells(batch);
+   }catch(err){console.warn('Consulta de fornecedor do material',err);if(current())updateSupplierCells(batch,true);}
+   finally{batch.forEach(c=>supplierPending.delete(c));}
+  }
+ }
+
  function renderStats(){transferButton.disabled=busy||!transferSelect.value||!transferInfo?.pode_transferir;
   syncTreatmentSelection();
   let counted=0,positive=0,missing=0,negative=0,zero=0;const stocks=effectiveStockMap(rows,treatmentMeta.analise_sap);
@@ -698,14 +729,14 @@ function init(){
   $('vnInvPage').textContent=(page+1)+' / '+pages+' • '+filtered.length.toLocaleString('pt-BR')+' registro(s)';
   $('vnInvPrev').disabled=page===0;$('vnInvNext').disabled=page>=pages-1;
   const head=$('vnInvHead');head.replaceChildren();const headings=view==='count'?['#','EAN','Cod. Mater','Texto breve de material','Util Livre','Contagem','Situação']:view==='validity'?['#','EAN','Cod. Mater','Texto breve de material','Util Livre','Contagem','Divergência','Validade']:['#',...FINAL,...(hasRecountAudit(rows)?AUDIT:[])];
-  if(corrected){headings[headings.indexOf('Util Livre')]='Saldo SAP aplicável';}headings.forEach(t=>el('th',t,head));
+  headings.splice(4,0,'Fornecedor');if(corrected){headings[headings.indexOf('Util Livre')]='Saldo SAP aplicável';}headings.forEach(t=>el('th',t,head));
   const body=$('vnInvBody');body.replaceChildren();
   if(!filtered.length){const tr=el('tr',null,body),td=cell(tr,rows.length?'Nenhum registro nesta visão.':'Importe a planilha padrão ou o saldo SAP para começar.');td.colSpan=headings.length;return;}
   const markValidity=(td,r)=>{const warning=expiryWarning(r.validity);td.className=!r.validity&&displayDiff(r)>0?'vn-inv-missing':warning==='VENCIDA'?'vn-inv-loss':warning?'vn-inv-pending':'';td.querySelector('small')?.remove();if(!r.validity&&displayDiff(r)>0&&view==='validity')el('small','COLOCAR VALIDADE',td);else if(warning)el('small',warning,td);};
   filtered.slice(page*PAGE,(page+1)*PAGE).forEach(r=>{
    const tr=el('tr',null,body);cell(tr,r.id);
-   if(view==='final'){const vals=hasRecountAudit(rows)?auditedFinalRow(r):finalRow(r);if(corrected){vals[3]=stocks.get(r.id)??'Pendente';vals[5]=displayDiff(r)??'Pendente';vals[6]=displayDiff(r)>0?(r.validity?dateBR(r.validity):'COLOCAR VALIDADE'):'';vals[7]=displayStatus(r);}vals.forEach((v,i)=>{const d=cell(tr,typeof v==='number'?fmt.format(v):v);if(i===6)markValidity(d,r);if(i===7)d.className='vn-inv-state '+displayClass(r);});return;}
-   [r.ean,r.material,r.desc,stocks.get(r.id)==null?'Pendente':fmt.format(stocks.get(r.id))].forEach(v=>cell(tr,v));
+   if(view==='final'){const vals=hasRecountAudit(rows)?auditedFinalRow(r):finalRow(r);if(corrected){vals[3]=stocks.get(r.id)??'Pendente';vals[5]=displayDiff(r)??'Pendente';vals[6]=displayDiff(r)>0?(r.validity?dateBR(r.validity):'COLOCAR VALIDADE'):'';vals[7]=displayStatus(r);}vals.forEach((v,i)=>{const d=cell(tr,typeof v==='number'?fmt.format(v):v);if(i===6)markValidity(d,r);if(i===7)d.className='vn-inv-state '+displayClass(r);if(i===2)supplierCell(tr,r.material);});return;}
+   [r.ean,r.material,r.desc].forEach(v=>cell(tr,v));supplierCell(tr,r.material);cell(tr,stocks.get(r.id)==null?'Pendente':fmt.format(stocks.get(r.id)));
    if(view==='count'){
     const td=cell(tr,'');const input=el('input',null,td);input.disabled=readonly||busy||r.firstCount!==undefined;input.type='text';input.inputMode='decimal';input.value=r.count===null?'':String(r.count).replace('.',',');input.setAttribute('aria-label','Contagem do material '+r.material+', linha '+r.id);
     const state=cell(tr,displayStatus(r));state.className='vn-inv-state '+displayClass(r);
@@ -731,10 +762,10 @@ function init(){
    const pages=Math.max(1,Math.ceil(candidates.length/PAGE));treatmentPage=Math.min(treatmentPage,pages-1);
    $('vnInvTreatmentCount').textContent=candidates.length+' produto(s) para análise — página '+(treatmentPage+1)+' de '+pages;
    $('vnInvReasonPrev').disabled=treatmentPage===0;$('vnInvReasonNext').disabled=treatmentPage+1>=pages;
-   const t=el('table',null,target),head=el('tr',null,el('thead',null,t));['Material / depósito','Saldo','1ª contagem','Recontagem','Divergência final','Vendas antes do início','Vendas durante','Justificativa'].forEach(v=>el('th',v,head));
+   const t=el('table',null,target),head=el('tr',null,el('thead',null,t));['Material / depósito','Fornecedor','Saldo','1ª contagem','Recontagem','Divergência final','Vendas antes do início','Vendas durante','Justificativa'].forEach(v=>el('th',v,head));
    const body=el('tbody',null,t);
    for(const p of candidates.slice(treatmentPage*PAGE,(treatmentPage+1)*PAGE)){const tr=el('tr',null,body),m=movements.get(keyOf(p))||{before:0,during:0};
-    [p.material+' / '+p.dep,stocks.get(p.id)??'Pendente',p.firstCount??'Pendente',p.recount??'—',physicalDiff(p,stocks.get(p.id))??'Pendente',m.before,m.during].forEach(v=>cell(tr,v));
+    cell(tr,p.material+' / '+p.dep);supplierCell(tr,p.material);[stocks.get(p.id)??'Pendente',p.firstCount??'Pendente',p.recount??'—',physicalDiff(p,stocks.get(p.id))??'Pendente',m.before,m.during].forEach(v=>cell(tr,v));
     const td=cell(tr,''),input=el('textarea',null,td);input.rows=2;input.maxLength=2000;input.disabled=readonly;input.value=treatmentMeta.justificativas_produtos?.[String(p.id)]||'';input.setAttribute('aria-label','Justificativa do material '+p.material+' linha '+p.id);
     input.onchange=()=>{if(readonly)return;treatmentMeta.justificativas_produtos={...(treatmentMeta.justificativas_produtos||{}),[String(p.id)]:input.value.trim()};renderStats();save();};
    }
@@ -794,13 +825,13 @@ function init(){
   const t=el('table',null,null),h=el('tr',null,el('thead',null,t));
   const selectHead=el('th',null,h);selectPageBox=el('input',null,selectHead);selectPageBox.type='checkbox';selectPageBox.setAttribute('aria-label','Selecionar materiais desta página');selectPageBox.title='Selecionar materiais desta página';
   selectPageBox.onchange=()=>{if(readonly||busy)return;for(const p of selectionPage){if(selectPageBox.checked)selectedMaterials.add(p.material);else selectedMaterials.delete(p.material);}syncTreatmentSelection();};
-  ['Material','Descrição','Saldo inicial','1ª contagem','Divergência inicial','Saldo SAP recontagem','Recontagem','Divergência apurada',...visibleMoves,...visibleDeps.map(d=>'Dep. '+d),'Alertas','Situação Prevenção','Justificativa / motivo'].forEach(v=>el('th',v,h));
+  ['Material','Descrição','Fornecedor','Saldo inicial','1ª contagem','Divergência inicial','Saldo SAP recontagem','Recontagem','Divergência apurada',...visibleMoves,...visibleDeps.map(d=>'Dep. '+d),'Alertas','Situação Prevenção','Justificativa / motivo'].forEach(v=>el('th',v,h));
   const body=el('tbody',null,t);
   for(const p of selectionPage){
    const tr=el('tr',null,body);
    const check=el('input',null,cell(tr,''));check.type='checkbox';check.dataset.materialSelect=p.material;check.dataset.treatmentControl='1';check.setAttribute('aria-label','Selecionar material '+p.material);
    check.onchange=()=>{if(readonly||busy)return;if(check.checked)selectedMaterials.add(p.material);else selectedMaterials.delete(p.material);syncTreatmentSelection();};
-   [p.material,p.desc,p.stock,p.first,p.initial,p.updated,p.divergent?p.recount:null,p.final].forEach(v=>cell(tr,v??'—'));
+   [p.material,p.desc].forEach(v=>cell(tr,v??'—'));supplierCell(tr,p.material);[p.stock,p.first,p.initial,p.updated,p.divergent?p.recount:null,p.final].forEach(v=>cell(tr,v??'—'));
    const showHistory=(parent,history)=>{if(history.length){const detail=el('details',null,parent);el('summary','Histórico MB51 ('+history.length+')',detail);const list=el('div',null,detail);let cursor=0;const more=el('button','Exibir próximas movimentações',detail);more.type='button';const load=()=>{for(const v of history.slice(cursor,cursor+50))el('div',[v.date,v.time,v.movement,v.dep,v.qty,'Doc. '+(v.doc||'—')].join(' · '),list);cursor+=50;more.hidden=cursor>=history.length;};detail.addEventListener('toggle',()=>{if(detail.open&&cursor===0)load();});more.onclick=load;}};
    const otherHistory=p.history.filter(v=>!visibleMoves.includes(v.movement));
    if(otherHistory.length)showHistory(tr.cells[2],otherHistory);

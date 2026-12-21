@@ -3036,7 +3036,7 @@ async function vnAbrirManualPorVisao(rota){
         const agenda=can('controladoria-agenda'),unidades=can('controladoria-unidades'),rec=can('recebimento-mercadorias'),ava=can('recebimento-avarias');
         const keep=new Set([1,2,9,13]);
         if(agenda||unidades||auditL)keep.add(3);if(rec||ava)keep.add(4);if(depI||depM||auditL||auditU)keep.add(5);
-        if(can('conhecendo-vonny'))keep.add(6);if(can('historico'))keep.add(7);if(admin){keep.add(8);keep.add(10);keep.add(11);}
+        if(can('conhecendo-vonny'))keep.add(6);if(can('historico'))keep.add(7);if(admin){keep.add(8);keep.add(10);keep.add(11);}if(can('inventarios-vonny')||can('controladoria-fornecedores'))keep.add(14);
         reader.querySelectorAll('.vn-life-chapter').forEach(sec=>{
             const n=Number(sec.id.split('-').pop());if(!keep.has(n)){sec.remove();return;}
             const li=[...sec.querySelectorAll('.vn-life-prose li')];

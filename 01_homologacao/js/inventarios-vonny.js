@@ -669,17 +669,46 @@ function init(){
   for(const item of data)select.add(new Option(item.centro+' · '+(item.situacao==='finalizado'?'Finalizado':'Em andamento')+' · '+new Date(item.atualizado_em).toLocaleString('pt-BR'),item.id));if(record?.id&&data.some(x=>x.id===record.id))select.value=record.id;
   return data;
  }
+ function syncInboxButtons(){
+  const disabled=busy||!$('vnInvReceived').value;$('vnInvClaim').disabled=disabled;$('vnInvExcludeReceived').disabled=disabled;
+ }
+ async function refreshExcludedInbox(){
+  const log=$('vnInvExcludedLog');log.textContent='Consultando exclusões…';
+  try{const {data,error}=await db.from('vn_inv_recepcao_homolog').select('id,centro,identificacao,recebido_em,excluido_em,motivo_exclusao').not('excluido_em','is',null).order('excluido_em',{ascending:false}).limit(50);
+   if(!current())return;if(error)throw error;log.replaceChildren();
+   if(!data.length){log.textContent='Nenhum envio excluído.';return;}
+   for(const v of data){const line=el('div',null,log,'vn-inv-reopen-event');el('strong',v.centro+' · Inventário: '+(v.identificacao?.date||'—')+' · Excluído em '+new Date(v.excluido_em).toLocaleString('pt-BR'),line);el('p','Motivo: '+v.motivo_exclusao,line);}
+  }catch(e){if(current())log.textContent='Não foi possível consultar as exclusões: '+e.message;}
+ }
+ const excludeDialog=$('vnInvExcludeDialog');let excludeId=null;
+ $('vnInvExcludeReceived').onclick=()=>{
+  if(busy||!$('vnInvReceived').value)return;excludeId=$('vnInvReceived').value;
+  $('vnInvExcludeTarget').textContent=$('vnInvReceived').selectedOptions[0]?.text||'';$('vnInvExcludeReason').value='';$('vnInvExcludeError').textContent='';excludeDialog.showModal();
+ };
+ $('vnInvExcludeCancel').onclick=()=>{if(!busy)excludeDialog.close();};
+ excludeDialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+ $('vnInvExcludeApply').onclick=async()=>{
+  if(busy||!excludeId)return;const reason=$('vnInvExcludeReason').value.trim(),err=$('vnInvExcludeError');if(reason.length<5||reason.length>2000){err.textContent='Informe uma justificativa de 5 a 2.000 caracteres.';return;}
+  const id=excludeId;busy=true;renderStats();$('vnInvExcludeApply').disabled=true;$('vnInvExcludeCancel').disabled=true;err.textContent='Excluindo envio…';
+  try{
+   if(!db||new URL(db.supabaseUrl).hostname!=='ugtfkulvalxmnxfwcoxk.supabase.co')throw Error('Ambiente de homologação não confirmado.');
+   const {error}=await db.rpc('vn_inv_excluir_envio_homolog',{p_id:id,p_motivo:reason});if(error)throw error;
+   excludeId=null;excludeDialog.close();$('vnInvReceived').value='';await refreshInbox();if($('vnInvExcludedHistory').open)await refreshExcludedInbox();message('Envio excluído da fila. Registro original preservado no histórico.');
+  }catch(e){if(excludeDialog.open)err.textContent=e.message||String(e);else message('Envio excluído. Atualize a fila para conferir.',true);}
+  finally{busy=false;$('vnInvExcludeApply').disabled=false;$('vnInvExcludeCancel').disabled=false;renderStats();syncInboxButtons();}
+ };
+ $('vnInvExcludedHistory').addEventListener('toggle',()=>{if($('vnInvExcludedHistory').open)void refreshExcludedInbox();});
  async function refreshInbox(){
   if(!current())return;
   const target=$('vnInvInbox'),select=$('vnInvReceived'),selected=select.value;
-  const {data,error}=await db.from('vn_inv_recepcao_homolog').select('id,centro,recebido_em,identificacao,inventario_id').is('inventario_id',null).order('recebido_em',{ascending:false}).limit(200);
+  const {data,error}=await db.from('vn_inv_recepcao_homolog').select('id,centro,recebido_em,identificacao,inventario_id').is('inventario_id',null).is('excluido_em',null).order('recebido_em',{ascending:false}).limit(200);
   if(!current())return;
-  if(error){target.textContent='Não foi possível consultar os envios: '+error.message;return;}
+  if(error){target.textContent='Não foi possível consultar os envios: '+error.message;select.replaceChildren(new Option('Selecione um inventário recebido',''));syncInboxButtons();return;}
   select.replaceChildren(new Option('Selecione um inventário recebido',''));
   for(const v of data)select.add(new Option(v.centro+' · '+(v.identificacao?.date||'')+' · Recebido '+new Date(v.recebido_em).toLocaleString('pt-BR'),v.id));
   if(data.some(v=>v.id===selected))select.value=selected;
   target.textContent=data.length?data.length+' inventário(s) aguardando tratamento.':'Nenhum inventário aguardando tratamento.';
-  $('vnInvClaim').disabled=!select.value;
+  syncInboxButtons();
  }
  async function claimInbox(){
   const id=$('vnInvReceived').value;if(!id||busy||!current())return;
@@ -687,7 +716,7 @@ function init(){
   if(!confirm('Assumir o inventário enviado pela loja? O inventário anterior permanece no histórico.'))return;
   busy=true;renderStats();$('vnInvClaim').disabled=true;
   try{const {data,error}=await db.rpc('vn_inv_assumir_homolog',{p_id:id});if(error||!data)throw Error(error?.message||'Recebimento não confirmado.');await loadRecord(data);await history();await refreshInbox();message('Inventário recebido da loja e aberto para tratamento.');}
-  catch(e){message(e.message,true);}finally{busy=false;renderStats();$('vnInvClaim').disabled=!$('vnInvReceived').value;}
+  catch(e){message(e.message,true);}finally{busy=false;renderStats();syncInboxButtons();}
  }
  async function loadRecord(id){
   await dbQueue;if(saveFailed)throw Error('Há alterações não salvas. Tente salvar novamente antes de trocar de inventário.');
@@ -757,7 +786,7 @@ function init(){
   }
  }
 
- function renderStats(){updateReopenButton();transferButton.disabled=busy||!transferSelect.value||!transferInfo?.pode_transferir;
+ function renderStats(){syncInboxButtons();updateReopenButton();transferButton.disabled=busy||!transferSelect.value||!transferInfo?.pode_transferir;
   syncTreatmentSelection();
   let counted=0,positive=0,missing=0,negative=0,zero=0;const stocks=effectiveStockMap(rows,treatmentMeta.analise_sap);
   for(const r of rows){if(r.count!==null){counted++;const d=physicalDiff(r,stocks.get(r.id));if(d==null)continue;if(d>0){positive++;if(!r.validity)missing++;}else if(d<0)negative++;else zero++;}}
@@ -1045,7 +1074,7 @@ function stateClass(r){return ({'Entrada':'vn-inv-entry','Saída':'vn-inv-loss',
  $('vnInvClear').onclick=async()=>{if(!current()||!confirm('Iniciar um novo inventário mantendo o anterior no histórico?'))return;await dbQueue;if(saveFailed){message('Salve as alterações antes de iniciar outro inventário.',true);return;}record=null;transferPanel.hidden=true;transferInfo=null;rows=[];sales=[];readonly=false;sourceLocked=false;treatmentMeta={};treatmentPage=0;setMeta();resetViews();render();saleRender();treatmentRender();saveNotice('Aguardando novo inventário');};
  $('vnInvHistory').onchange=async e=>{if(busy){e.target.value=record?.id||'';return;}if(!e.target.value)return;try{await loadRecord(e.target.value);}catch(err){message(err.message,true);}};
  $('vnInvRefreshInbox').onclick=()=>refreshInbox().catch(e=>message(e.message,true));
- $('vnInvReceived').onchange=()=>{$('vnInvClaim').disabled=!$('vnInvReceived').value;};
+ $('vnInvReceived').onchange=syncInboxButtons;
  $('vnInvClaim').onclick=claimInbox;
  const inboxTimer=setInterval(()=>{if(!current()){clearInterval(inboxTimer);return;}if(!busy)refreshInbox().catch(()=>{});},30000);
  $('vnInvSave').onclick=()=>save();

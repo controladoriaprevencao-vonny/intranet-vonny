@@ -506,7 +506,15 @@ function treatmentPending(rows,meta,sales,owner){
  if(!sapConfirmed(meta,sales,owner))pending.push('Conferência SAP pendente');
  return pending;
 }
-const api={materialDivergenceValue,divergenceValueTotals,adjustedDivergenceValueTotals,sapAdjustmentBatch,hasIntegratedRecount,movementRoutes,localDateSP,mb51Period,reportData,analysisGrid,reversalAlerts,effectiveStockMap,zeroAnalysisColumns,applyMaterialTreatment,TREATMENT_STATUS,MOV_CODES,physicalDiff,treatmentPending,parseDelimited,findHeader,mergeSheetRows,importRows,importFinalRows,selectWorkbookSheet,readWorkbook,importedDate,expiryWarning,number,diff,status,countValue,dateValue,setCount,finalRow,ready,hasRecountAudit,auditedFinalRow,AUDIT,LIMIT,SAP,FINAL,FINAL_SHEET,clockValue,identification,salesData,keyOf};
+ function sapChecklistState(record,rows,meta,pend,integrated,readonly,saveFailed){
+  const a=meta.analise_sap||{},selected=!!record,divergent=rows.some(isDivergent),mb51=Array.isArray(a.mb51),mb52=Array.isArray(a.mb52),periodOK=!!(a.from&&a.to&&a.from<=a.to&&meta.date&&meta.date>=a.from&&meta.date<=a.to&&(!divergent||a.recount?.date&&a.recount.date>=a.from&&a.recount.date<=a.to)),reportsOK=selected&&mb51&&mb52&&periodOK&&integrated;
+  const reviewPending=pend.filter(p=>['Contagem ou recontagem auditada pendente','Saldo SAP ou identificação da recontagem pendente','MB51 ou período SAP incompleto','MB52 pendente','Divergência final pendente','Sobras sem validade','Divergências sem justificativa'].includes(p));
+  const badges={mode:[!selected?'Aguardando inventário':record.situacao==='finalizado'?'Inventário finalizado':readonly?'Somente consulta':saveFailed?'Falha ao salvar':'Em andamento',!selected||saveFailed?'pending':'neutral'],mb51:[!mb51?'Não importada':!periodOK?'Período a conferir':a.mb51.length+' registros importados',selected&&mb51&&periodOK?'done':'pending'],mb52:[mb52?a.mb52.length+' registros importados':'Não importada',selected&&mb52?'done':'pending'],recount:[integrated?(divergent?'Saldo integrado':'Não necessária — sem divergências iniciais'):Array.isArray(a.fresh)?'Importado — integração pendente':'Pendente de integração',integrated?'done':'pending'],reports:[reportsOK?'Relatórios integrados':'Pendente',reportsOK?'done':'pending'],review:[reportsOK&&!reviewPending.length?'Sem pendências de dados':'Conferir materiais',reportsOK&&!reviewPending.length?'done':'pending']};
+  const pending=selected?[...new Set([...(!mb51||!periodOK?['MB51 ou período SAP incompleto']:[]),...(!mb52?['MB52 pendente']:[]),...(!integrated?['Saldo SAP ou identificação da recontagem pendente']:[]),...pend,...(saveFailed?['Alterações não salvas: tente salvar novamente.']:[])])]:['Selecione um inventário para consultar as pendências.'];
+  badges.pending=[pending.length?pending.length+' pendência(s)':'Nenhuma pendência',pending.length?'pending':'done'];
+  return {badges,pending,integrated,divergent};
+ }
+const api={sapChecklistState,materialDivergenceValue,divergenceValueTotals,adjustedDivergenceValueTotals,sapAdjustmentBatch,hasIntegratedRecount,movementRoutes,localDateSP,mb51Period,reportData,analysisGrid,reversalAlerts,effectiveStockMap,zeroAnalysisColumns,applyMaterialTreatment,TREATMENT_STATUS,MOV_CODES,physicalDiff,treatmentPending,parseDelimited,findHeader,mergeSheetRows,importRows,importFinalRows,selectWorkbookSheet,readWorkbook,importedDate,expiryWarning,number,diff,status,countValue,dateValue,setCount,finalRow,ready,hasRecountAudit,auditedFinalRow,AUDIT,LIMIT,SAP,FINAL,FINAL_SHEET,clockValue,identification,salesData,keyOf};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 if(!global.document)return;
 let library, dbQueue=Promise.resolve();
@@ -867,6 +875,17 @@ function init(){
   }
  }
 
+ function syncSapChecklist(pend,integrated){
+  const state=sapChecklistState(record,rows,treatmentMeta,pend,integrated,readonly,saveFailed);
+  for(const [key,id] of Object.entries({mode:'vnInvSapMode',mb51:'vnInvSapMb51State',mb52:'vnInvSapMb52State',recount:'vnInvSapRecountState',reports:'vnInvSapReportsState',review:'vnInvSapReviewState',pending:'vnInvSapPendingState'})){
+   const node=$(id),[label,tone]=state.badges[key];node.textContent=label;node.dataset.state=tone;
+  }
+  $('vnInvSapRecountHelp').textContent=state.integrated?(state.divergent?'Saldo e identificação da recontagem já integrados. Consulte os dados abaixo.':'Não é necessário importar saldo de recontagem: não houve divergências iniciais.'):'Quando houver divergências iniciais, confira data, horários e saldo SAP da recontagem.';
+  const list=$('vnInvSapPendingList');list.replaceChildren();if(state.pending.length){for(const p of state.pending){const li=document.createElement('li');li.textContent=p;list.append(li);}}else{const li=document.createElement('li');li.dataset.state='done';li.textContent='Nenhuma pendência identificada pelas validações do inventário. Prossiga para a conferência e os ajustes.';list.append(li);}
+  $('vnInvSapNextStage').disabled=busy||!record;
+ }
+ root.querySelectorAll('[data-sap-jump]').forEach(button=>button.onclick=()=>$(button.dataset.sapJump).scrollIntoView({behavior:'smooth',block:'start'}));
+ $('vnInvSapNextStage').onclick=()=>{if(!busy&&record)setWorkflowStep(5);};
  function renderStats(){syncInventoryDelete();updateClassificationControls();syncInboxButtons();updateReopenButton();transferButton.disabled=busy||!transferSelect.value||!transferInfo?.pode_transferir;
   syncTreatmentSelection();
   let counted=0,positive=0,missing=0,negative=0,zero=0;const stocks=effectiveStockMap(rows,treatmentMeta.analise_sap);
@@ -882,7 +901,7 @@ function init(){
   for(const id of ['SapRecountDate','SapRecountExtract','SapRecountStart','SapRecountEnd','SapFresh'])$('vnInv'+id).disabled=busy||readonly||!record||!validMeta()||integrated;
   freshInput.closest('label').style.display=integrated?'none':'';
   $('vnInvFile').disabled=busy;$('vnInvImport').disabled=busy;$('vnInvPaste').disabled=busy;
-  const pend=treatmentPending(rows,treatmentMeta,sales,owner);$('vnInvFinalHint').textContent=!record?'Selecione um inventário.':readonly?(record.situacao==='finalizado'?'Inventário finalizado e disponível para consulta.':'Inventário de outro responsável — somente consulta.'):pend.length?pend.join(' • ')+(validMeta()?'':' • Identificação incompleta'):'Conferências concluídas. Finalize para registrar no dashboard.'; $('vnInvSalesConfirmed').textContent=sapConfirmed(treatmentMeta,sales,owner)?'Conferência registrada.':'Conferência SAP não confirmada.';syncWorkflow(counted,missing,pend,integrated);
+  const pend=treatmentPending(rows,treatmentMeta,sales,owner);$('vnInvFinalHint').textContent=!record?'Selecione um inventário.':readonly?(record.situacao==='finalizado'?'Inventário finalizado e disponível para consulta.':'Inventário de outro responsável — somente consulta.'):pend.length?pend.join(' • ')+(validMeta()?'':' • Identificação incompleta'):'Conferências concluídas. Finalize para registrar no dashboard.'; $('vnInvSalesConfirmed').textContent=sapConfirmed(treatmentMeta,sales,owner)?'Conferência registrada.':'Conferência SAP não confirmada.';syncWorkflow(counted,missing,pend,integrated);syncSapChecklist(pend,integrated);
  }
  function render(){
   if(!current())return;

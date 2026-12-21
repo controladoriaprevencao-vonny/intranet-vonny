@@ -1542,7 +1542,9 @@ function buscarHtmlComFallback(caminhos, idx) {
 }
 
 let vnModuloAtual=null,vnRotaGeracao=0;
+window.vnEmailsLojasAtalho=function(tipo,loja){if(!(vnConta&&!vnConta.grupo_acesso&&String(vnConta.status).toUpperCase()==='ATIVO'&&(vnConta.perfil_acesso==='master'||(vnConta.perfil_acesso==='administrador'&&vnConta.visoes?.includes('administrativo')))&&window.usuarioTemVisaoVonny('administrativo')))return;window.vnEmailAtalhoPendente={tipo,loja};loadModule('administrativo');};
 function loadModule(moduleName, event) {
+    if(moduleName!=='administrativo')window.vnEmailAtalhoPendente=null;
     vnPararNarracaoSerafim();
     if (event) event.preventDefault();
 
@@ -1772,6 +1774,7 @@ function loadModule(moduleName, event) {
                 if (typeof window.renderizarUsuariosVonny === 'function') {
                     window.renderizarUsuariosVonny();
                 }
+                if(window.vnEmailAtalhoPendente){const atalho=window.vnEmailAtalhoPendente;window.vnEmailAtalhoPendente=null;window.vnEmailsLojasAbrir?.(atalho);}
             }
             window.registrarHistoricoVonny('ACESSO', 'Acessou o módulo: ' + (titles[moduleName] || titles[navKey] || moduleName), moduleName.toUpperCase());
         })
@@ -2770,6 +2773,7 @@ window.initControladoriaLojasVonny = async function() {
                 '<th>CEP</th>' +
                 '<th>Região</th>' +
                 '<th>Referência</th>' +
+                ((vnConta&&!vnConta.grupo_acesso&&String(vnConta.status).toUpperCase()==='ATIVO'&&(vnConta.perfil_acesso==='master'||(vnConta.perfil_acesso==='administrador'&&vnConta.visoes?.includes('administrativo')))&&window.usuarioTemVisaoVonny('administrativo'))?'<th>E-mails das lojas</th>':'') +
                 '<th>Ações</th>';
         }
 
@@ -2815,6 +2819,7 @@ window.initControladoriaLojasVonny = async function() {
                 '<td class="dim">' + escaparHtmlEmail(loja.cep || '—') + '</td>' +
                 '<td class="dim">' + escaparHtmlEmail(loja.regiao || '—') + '</td>' +
                 '<td class="dim">' + escaparHtmlEmail(loja.referencia || '—') + '</td>' +
+                ((vnConta&&!vnConta.grupo_acesso&&String(vnConta.status).toUpperCase()==='ATIVO'&&(vnConta.perfil_acesso==='master'||(vnConta.perfil_acesso==='administrador'&&vnConta.visoes?.includes('administrativo')))&&window.usuarioTemVisaoVonny('administrativo'))?'<td style="white-space:nowrap;">'+(/^B[0-9]{3}$/.test(loja.codigo||'')?'<button type="button" class="vn-btn-acao-row" onclick="vnEmailsLojasAtalho(\'RECEBIMENTO\','+escaparAtributoJs(loja.codigo)+')">Recebimento</button> <button type="button" class="vn-btn-acao-row" onclick="vnEmailsLojasAtalho(\'LIDERES\','+escaparAtributoJs(loja.codigo)+')">Líderes</button>':'—')+'</td>':'') +
                 '<td style="white-space:nowrap;">' +
                     '<button type="button" class="vn-btn-acao-row" onclick="abrirModalEditarLoja(' + uidArg + ')"><i class="fa-solid fa-pen"></i> Editar</button> ' +
                     '<button type="button" class="vn-btn-excluir-row" onclick="excluirLojaVonny(' + uidArg + ')"><i class="fa-solid fa-trash"></i> Excluir</button>' +

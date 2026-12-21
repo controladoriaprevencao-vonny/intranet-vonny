@@ -357,6 +357,21 @@ function analysisGrid(rows,analysis,meta){
 
 // A ausência de dados não é zero; uma coluna só é ocultável quando todos os
 // materiais têm dados confirmados e nenhum deles contém entradas OU saídas.
+function materialDivergenceValue(p){
+ if(!Number.isFinite(p.final))return null;
+ if(p.final===0)return 0;
+ const prices=p.ps.map(x=>x.price);
+ if(!prices.length||prices.some(v=>typeof v!=='number'||!Number.isFinite(v)||v<0)||new Set(prices).size!==1)return null;
+ const value=p.final*prices[0];return Number.isFinite(value)?value:null;
+}
+function divergenceValueTotals(items){
+ const totals={positive:0,negative:0,net:0,pending:0,unpriced:0};
+ for(const p of items){if(!Number.isFinite(p.final)){totals.pending++;continue;}
+  const v=materialDivergenceValue(p);if(v===null){totals.unpriced++;continue;}
+  if(v>0)totals.positive+=v;else if(v<0)totals.negative+=v;
+ }
+ totals.net=totals.positive+totals.negative;return totals;
+}
 function zeroAnalysisColumns(items,deps,codes=MOV_CODES){
  if(!items.length)return {movements:[],deposits:[]};
  return {
@@ -486,7 +501,7 @@ function treatmentPending(rows,meta,sales,owner){
  if(!sapConfirmed(meta,sales,owner))pending.push('Conferência SAP pendente');
  return pending;
 }
-const api={sapAdjustmentBatch,hasIntegratedRecount,movementRoutes,localDateSP,mb51Period,reportData,analysisGrid,reversalAlerts,effectiveStockMap,zeroAnalysisColumns,applyMaterialTreatment,TREATMENT_STATUS,MOV_CODES,physicalDiff,treatmentPending,parseDelimited,findHeader,mergeSheetRows,importRows,importFinalRows,selectWorkbookSheet,readWorkbook,importedDate,expiryWarning,number,diff,status,countValue,dateValue,setCount,finalRow,ready,hasRecountAudit,auditedFinalRow,AUDIT,LIMIT,SAP,FINAL,FINAL_SHEET,clockValue,identification,salesData,keyOf};
+const api={materialDivergenceValue,divergenceValueTotals,sapAdjustmentBatch,hasIntegratedRecount,movementRoutes,localDateSP,mb51Period,reportData,analysisGrid,reversalAlerts,effectiveStockMap,zeroAnalysisColumns,applyMaterialTreatment,TREATMENT_STATUS,MOV_CODES,physicalDiff,treatmentPending,parseDelimited,findHeader,mergeSheetRows,importRows,importFinalRows,selectWorkbookSheet,readWorkbook,importedDate,expiryWarning,number,diff,status,countValue,dateValue,setCount,finalRow,ready,hasRecountAudit,auditedFinalRow,AUDIT,LIMIT,SAP,FINAL,FINAL_SHEET,clockValue,identification,salesData,keyOf};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 if(!global.document)return;
 let library, dbQueue=Promise.resolve();
@@ -817,6 +832,15 @@ function init(){
   }catch(e){message(e.message,true);}finally{busy=false;renderSapGrid(false);renderStats();}
  };
  let hideZeroMoves=false,hideZeroDeps=false;
+ const divergenceBRL=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL',signDisplay:'exceptZero'});
+ function divergenceMoney(v){return divergenceBRL.format(Math.abs(v)<0.005?0:v);}
+ function renderDivergenceTotals(items){
+  const panel=$('vnInvSapValueSummary'),t=divergenceValueTotals(items);panel.hidden=false;
+  for(const [id,value] of [['vnInvSapValuePositive',t.positive],['vnInvSapValueNegative',t.negative],['vnInvSapValueNet',t.net]]){
+   const node=$(id);node.textContent=divergenceMoney(value);node.className='vn-inv-value '+(value>0?'vn-inv-entry':value<0?'vn-inv-loss':'vn-inv-equal');
+  }
+  $('vnInvSapValueNote').textContent='Inventário completo, independente da pesquisa e da paginação. Valores estimados pelo preço médio registrado; não representam necessariamente ajustes efetuados no SAP.'+(t.unpriced?' '+t.unpriced+' material(is) divergente(s) sem preço médio único válido, excluído(s) do total.':'')+(t.pending?' '+t.pending+' material(is) com apuração pendente, excluído(s) do total.':'');
+ }
  function renderSapGrid(refreshFields=true){
   const target=$('vnInvSapGrid'),warning=$('vnInvSapRenderError'),oldBox=selectPageBox,oldPage=selectionPage;
   try{
@@ -825,8 +849,9 @@ function init(){
   const initial=record?validMeta()?.date:'',today=localDateSP();
   if(refreshFields)for(const [id,value] of Object.entries({SapFrom:a.from||initial,SapTo:a.to||(initial&&initial<=today?today:''),SapRecountDate:a.recount?.date,SapRecountExtract:a.recount?.extraction,SapRecountStart:a.recount?.start,SapRecountEnd:a.recount?.end}))$('vnInv'+id).value=value||'';
   $('vnInvSapStatus').textContent='MB51: '+(a.mb51? a.mb51.length+' registros':'não importada')+' • MB52: '+(a.mb52?a.mb52.length+' registros':'não importada')+' • Saldo da recontagem: '+(hasIntegratedRecount(rows,treatmentMeta)?(rows.some(isDivergent)?a.fresh.length+' registros já integrados ao inventário':'não necessária — sem divergências iniciais'):(a.fresh?a.fresh.length+' registros':'não importado'));
-  if(!record){for(const id of ['vnInvZeroMoves','vnInvZeroDeps','vnInvSapPrev','vnInvSapNext'])$(id).disabled=true;$('vnInvSapPage').textContent='';target.replaceChildren(el('p','Selecione um inventário para analisar.'));delete target.dataset.renderedRecord;selectionPage=[];selectPageBox=null;warning.hidden=true;return;}
+  if(!record){$('vnInvSapValueSummary').hidden=true;for(const id of ['vnInvZeroMoves','vnInvZeroDeps','vnInvSapPrev','vnInvSapNext'])$(id).disabled=true;$('vnInvSapPage').textContent='';target.replaceChildren(el('p','Selecione um inventário para analisar.'));delete target.dataset.renderedRecord;selectionPage=[];selectPageBox=null;warning.hidden=true;return;}
   const {deps,items}=analysisGrid(rows,a,validMeta()),q=normalize($('vnInvSapSearch').value),filtered=items.filter(p=>!q||normalize(p.material+' '+p.desc).includes(q)),pages=Math.max(1,Math.ceil(filtered.length/PAGE));
+  renderDivergenceTotals(items);
   const zero=zeroAnalysisColumns(items,deps),visibleMoves=hideZeroMoves?MOV_CODES.filter(c=>!zero.movements.includes(c)):MOV_CODES,visibleDeps=hideZeroDeps?deps.filter(d=>!zero.deposits.includes(d)):deps;
   for(const [id,hidden,count,label] of [['vnInvZeroMoves',hideZeroMoves,zero.movements.length,'movimentações'],['vnInvZeroDeps',hideZeroDeps,zero.deposits.length,'depósitos']]){
    const button=$(id);button.textContent=(hidden?'Reexibir zeros':'Ocultar zeros')+' — '+label+' ('+count+')';button.setAttribute('aria-pressed',String(hidden));button.disabled=!hidden&&count===0;
@@ -838,7 +863,7 @@ function init(){
   const t=el('table',null,null),h=el('tr',null,el('thead',null,t));
   const selectHead=el('th',null,h);selectPageBox=el('input',null,selectHead);selectPageBox.type='checkbox';selectPageBox.setAttribute('aria-label','Selecionar materiais desta página');selectPageBox.title='Selecionar materiais desta página';
   selectPageBox.onchange=()=>{if(readonly||busy)return;for(const p of selectionPage){if(selectPageBox.checked)selectedMaterials.add(p.material);else selectedMaterials.delete(p.material);}syncTreatmentSelection();};
-  ['Material','Descrição','Fornecedor','Saldo inicial','1ª contagem','Divergência inicial','Saldo SAP recontagem','Recontagem','Divergência apurada',...visibleMoves,...visibleDeps.map(d=>'Dep. '+d),'Alertas','Situação Prevenção','Justificativa / motivo'].forEach(v=>el('th',v,h));
+  ['Material','Descrição','Fornecedor','Saldo inicial','1ª contagem','Divergência inicial','Saldo SAP recontagem','Recontagem','Divergência apurada',...visibleMoves,...visibleDeps.map(d=>'Dep. '+d),'Alertas','Divergência apurada (R$)','Situação Prevenção','Justificativa / motivo'].forEach(v=>el('th',v,h));
   const body=el('tbody',null,t);
   for(const p of selectionPage){
    const tr=el('tr',null,body);
@@ -875,6 +900,10 @@ function init(){
    for(const d of visibleDeps){const n=p.deposits[d],td=cell(tr,n??'—');if(n){td.style.background='#fff0a6';td.style.color='#533a00';}}
    const alertCell=cell(tr,[p.divergent&&!p.updated&&p.updated!==0?'Saldo da recontagem pendente':'',!p.reportValid?'Período MB51 não confirmado':!p.valid?'Janela da contagem/recontagem não coberta pelo relatório':'',...p.alerts].filter(Boolean).join(' • ')||'—');
 
+   const value=materialDivergenceValue(p),valueCell=cell(tr,value===null?(p.final==null?'Pendente':'Sem preço válido'):divergenceMoney(value));
+   valueCell.classList.add('vn-inv-value',value===null?'vn-inv-pending':value>0?'vn-inv-entry':value<0?'vn-inv-loss':'vn-inv-equal');
+   if(p.final!=null)el('small',(p.final>0?'+':'')+fmt.format(p.final)+' un.',valueCell);
+   valueCell.title='Divergência apurada líquida do material × preço médio registrado. Não é confirmação de lançamento SAP.';
    const treatment=Object.hasOwn(treatmentMeta.tratamentos_materiais||{},p.material)?treatmentMeta.tratamentos_materiais[p.material]:{};
    const select=el('select',null,cell(tr,''));select.dataset.treatmentControl='1';select.setAttribute('aria-label','Situação Prevenção do material '+p.material);
    select.add(new Option('Sem classificação',''));for(const status of TREATMENT_STATUS)select.add(new Option(status,status));select.value=treatment.situacao||'';
@@ -893,7 +922,7 @@ function init(){
    if(target.dataset.renderedRecord!==String(record?.id)){target.replaceChildren();selectPageBox=null;selectionPage=[];}
    else{selectPageBox=oldBox;selectionPage=oldPage;}
    warning.textContent='Não foi possível atualizar a tabela de análise. Os dados gravados não foram apagados. Reabra o inventário no histórico para tentar novamente.';
-   warning.hidden=false;
+   warning.hidden=false;$('vnInvSapValueSummary').hidden=true;
    $('vnInvSapPage').textContent='Exibição não atualizada.';
    for(const elem of target.querySelectorAll('input,select,textarea,button'))elem.disabled=true;
    return false;

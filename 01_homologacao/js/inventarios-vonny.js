@@ -610,7 +610,46 @@ function init(){
   }catch(e){$('vnInvClassificationStatus').textContent='Não foi possível salvar: '+e.message;}
   finally{busy=false;renderStats();}
  };
- let transferInfo=null,reopenInfo=null;
+ let transferInfo=null,reopenInfo=null,inventoryExclusionInfo=null;
+ const inventoryDeleteDialog=$('vnInvDeleteDialog');
+ function syncInventoryDelete(){
+  const button=$('vnInvDelete'),permitted=!!record&&inventoryExclusionInfo?.id===record.id&&inventoryExclusionInfo.pode_excluir;
+  button.disabled=busy||saveFailed||!permitted;
+  button.title=record&&!permitted?'Somente o responsável atual ou ADM Master pode excluir.':'Excluir o inventário selecionado, preservando a auditoria';
+ }
+ async function refreshInventoryExclusion(){
+  const id=record?.id;inventoryExclusionInfo=null;syncInventoryDelete();if(!id)return;
+  try{const {data,error}=await db.rpc('vn_inv_exclusao_info_homolog',{p_id:id});if(error)throw error;if(!current()||record?.id!==id)return;inventoryExclusionInfo={...data,id};syncInventoryDelete();}
+  catch(e){console.warn('Permissão de exclusão indisponível',e);}
+ }
+ async function refreshDeletedInventories(){
+  const log=$('vnInvDeletedLog');log.textContent='Consultando exclusões…';
+  try{const {data,error}=await db.rpc('vn_inv_exclusao_info_homolog',{p_id:null});if(error)throw error;if(!current())return;log.replaceChildren();
+   if(!data.historico?.length){log.textContent='Nenhum inventário excluído disponível para seu perfil.';return;}
+   for(const v of data.historico){const line=el('div',null,log,'vn-inv-reopen-event');el('strong',v.centro+' · '+(v.data_inventario||'—')+' · '+(v.situacao==='finalizado'?'Finalizado':'Em andamento'),line);el('p','Excluído em '+new Date(v.excluido_em).toLocaleString('pt-BR')+' por '+v.por,line);el('p','Motivo: '+v.motivo_exclusao,line);}
+  }catch(e){if(current())log.textContent='Não foi possível consultar exclusões: '+e.message;}
+ }
+ $('vnInvDeletedHistory').addEventListener('toggle',()=>{if($('vnInvDeletedHistory').open)refreshDeletedInventories();});
+ function clearCurrentInventory(){inventoryExclusionInfo=null;classificationInfo=null;reopenInfo=null;record=null;transferPanel.hidden=true;transferInfo=null;rows=[];sales=[];readonly=false;sourceLocked=false;treatmentMeta={};treatmentPage=0;setMeta();resetViews();render();saleRender();treatmentRender();saveNotice('Aguardando novo inventário'); $('vnInvHistory').value='';$('vnInvReopenLog').replaceChildren();syncInventoryDelete();}
+ $('vnInvDelete').onclick=()=>{
+  if(busy||saveFailed||!record||inventoryExclusionInfo?.id!==record.id||!inventoryExclusionInfo.pode_excluir)return;
+  $('vnInvDeleteTarget').textContent=$('vnInvHistory').selectedOptions[0]?.text||rows[0]?.center||'Inventário selecionado';
+  $('vnInvDeleteReason').value='';$('vnInvDeleteError').textContent='';inventoryDeleteDialog.showModal();
+ };
+ $('vnInvDeleteCancel').onclick=()=>{if(!busy)inventoryDeleteDialog.close();};
+ inventoryDeleteDialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+ $('vnInvDeleteApply').onclick=async()=>{
+  if(busy||!record||inventoryExclusionInfo?.id!==record.id||!inventoryExclusionInfo.pode_excluir)return;
+  const id=record.id,reason=$('vnInvDeleteReason').value.trim(),err=$('vnInvDeleteError');
+  if(reason.length<5||reason.length>2000){err.textContent='Informe uma justificativa de 5 a 2.000 caracteres.';return;}
+  busy=true;renderStats();$('vnInvDeleteApply').disabled=true;$('vnInvDeleteCancel').disabled=true;err.textContent='Excluindo inventário…';let deleted=false;
+  try{await dbQueue;if(saveFailed||record?.id!==id)throw Error('Salve as alterações e tente novamente.');
+   const {error}=await db.rpc('vn_inv_excluir_homolog',{p_id:id,p_versao:record.versao,p_motivo:reason});if(error)throw error;deleted=true;inventoryDeleteDialog.close();clearCurrentInventory();
+   await history();if($('vnInvDeletedHistory').open)await refreshDeletedInventories();message('Inventário excluído. Dados originais preservados para auditoria; dashboards atualizados na próxima consulta.');
+  }catch(e){if(deleted)message('Inventário excluído no banco. Atualize a página para consultar o histórico.',true);else err.textContent=e.message||String(e);}
+  finally{busy=false;$('vnInvDeleteApply').disabled=false;$('vnInvDeleteCancel').disabled=false;renderStats();}
+ };
+
  const reopenDialog=$('vnInvReopenDialog');
  function updateReopenButton(){
   const b=$('vnInvReopen');b.hidden=!(record?.situacao==='finalizado'&&reopenInfo?.id===record.id&&reopenInfo?.pode_reabrir);b.disabled=busy||saveFailed||b.hidden;
@@ -744,13 +783,13 @@ function init(){
  async function loadRecord(id){
   await dbQueue;if(saveFailed)throw Error('Há alterações não salvas. Tente salvar novamente antes de trocar de inventário.');
   const {data,error}=await db.from(table).select('*').eq('id',id).single();if(error)throw error;
-  record=data;rows=data.produtos;sales=data.vendas||[];treatmentMeta=data.identificacao||{};sourceLocked=hasRecountAudit(rows)&&!!treatmentMeta.date;treatmentPage=0;readonly=data.situacao==='finalizado'||data.responsavel!==owner;setMeta(treatmentMeta);resetViews();view=sourceLocked||readonly?'final':'count';render();saleRender();treatmentRender();saveNotice(readonly?'Histórico em modo somente leitura':'Inventário recuperado do banco');await Promise.all([refreshTransfer(),refreshReopen(),refreshClassification()]);
+  record=data;rows=data.produtos;sales=data.vendas||[];treatmentMeta=data.identificacao||{};sourceLocked=hasRecountAudit(rows)&&!!treatmentMeta.date;treatmentPage=0;readonly=data.situacao==='finalizado'||data.responsavel!==owner;setMeta(treatmentMeta);resetViews();view=sourceLocked||readonly?'final':'count';render();saleRender();treatmentRender();saveNotice(readonly?'Histórico em modo somente leitura':'Inventário recuperado do banco');await Promise.all([refreshTransfer(),refreshReopen(),refreshClassification(),refreshInventoryExclusion()]);
  }
  async function startRecord(data){
   await dbQueue;if(saveFailed)throw Error('Há alterações não salvas. Salve antes de iniciar outro inventário.');
   const {data:newRecord,error}=await db.from(table).insert({centro:data.rows[0].center,produtos:data.rows,identificacao:data.meta||{},vendas:[]}).select('id,versao,situacao,responsavel').single();
   if(error)throw Error('Não foi possível registrar o inventário: '+error.message);
-  record=newRecord;rows=data.rows;readonly=false;sales=[];treatmentMeta=data.meta||{};sourceLocked=hasRecountAudit(rows)&&!!treatmentMeta.date;treatmentPage=0;setMeta(treatmentMeta);await history();saleRender();treatmentRender();saveNotice('Inventário registrado no banco');await Promise.all([refreshTransfer(),refreshReopen(),refreshClassification()]);
+  record=newRecord;rows=data.rows;readonly=false;sales=[];treatmentMeta=data.meta||{};sourceLocked=hasRecountAudit(rows)&&!!treatmentMeta.date;treatmentPage=0;setMeta(treatmentMeta);await history();saleRender();treatmentRender();saveNotice('Inventário registrado no banco');await Promise.all([refreshTransfer(),refreshReopen(),refreshClassification(),refreshInventoryExclusion()]);
  }
  function saleRender(){
   const target=$('vnInvSalesResult');target.replaceChildren();if(!sales.length){target.textContent='Nenhuma venda importada.';return;}
@@ -809,7 +848,7 @@ function init(){
   }
  }
 
- function renderStats(){updateClassificationControls();syncInboxButtons();updateReopenButton();transferButton.disabled=busy||!transferSelect.value||!transferInfo?.pode_transferir;
+ function renderStats(){syncInventoryDelete();updateClassificationControls();syncInboxButtons();updateReopenButton();transferButton.disabled=busy||!transferSelect.value||!transferInfo?.pode_transferir;
   syncTreatmentSelection();
   let counted=0,positive=0,missing=0,negative=0,zero=0;const stocks=effectiveStockMap(rows,treatmentMeta.analise_sap);
   for(const r of rows){if(r.count!==null){counted++;const d=physicalDiff(r,stocks.get(r.id));if(d==null)continue;if(d>0){positive++;if(!r.validity)missing++;}else if(d<0)negative++;else zero++;}}
@@ -1094,7 +1133,7 @@ function stateClass(r){return ({'Entrada':'vn-inv-entry','Saída':'vn-inv-loss',
  root.querySelectorAll('[data-inv-view]').forEach(b=>b.onclick=()=>{if(!current())return;view=b.dataset.invView;page=0;$('vnInvStatus').value='all';render();});
  $('vnInvSearch').oninput=()=>{page=0;render();};$('vnInvStatus').onchange=()=>{page=0;render();};
  $('vnInvPrev').onclick=()=>{page--;render();};$('vnInvNext').onclick=()=>{page++;render();};
- $('vnInvClear').onclick=async()=>{if(!current()||!confirm('Iniciar um novo inventário mantendo o anterior no histórico?'))return;await dbQueue;if(saveFailed){message('Salve as alterações antes de iniciar outro inventário.',true);return;}record=null;transferPanel.hidden=true;transferInfo=null;rows=[];sales=[];readonly=false;sourceLocked=false;treatmentMeta={};treatmentPage=0;setMeta();resetViews();render();saleRender();treatmentRender();saveNotice('Aguardando novo inventário');};
+ $('vnInvClear').onclick=async()=>{if(!current()||!confirm('Iniciar um novo inventário mantendo o anterior no histórico?'))return;await dbQueue;if(saveFailed){message('Salve as alterações antes de iniciar outro inventário.',true);return;}clearCurrentInventory();};
  $('vnInvHistory').onchange=async e=>{if(busy){e.target.value=record?.id||'';return;}if(!e.target.value)return;try{await loadRecord(e.target.value);}catch(err){message(err.message,true);}};
  $('vnInvRefreshInbox').onclick=()=>refreshInbox().catch(e=>message(e.message,true));
  $('vnInvReceived').onchange=syncInboxButtons;

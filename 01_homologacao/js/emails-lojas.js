@@ -1,5 +1,32 @@
 /* Cadastro administrativo de contas Gmail — homologação. Sem armazenamento de senhas. */
 (function(g){'use strict';const table='vn_emails_lojas_homolog';const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+/* Consulta rápida, sem navegar ao cadastro ou retornar credenciais. */
+g.vnEmailsLojasConsultaRapida=async function(tipo,loja){
+ const conta=g.obterContaLogadaVonny?.();
+ const autorizado=c=>!!c&&String(c.status).toUpperCase()==='ATIVO'&&!c.grupo_acesso&&(c.perfil_acesso==='master'||(c.perfil_acesso==='administrador'&&c.visoes?.includes('administrativo')))&&g.usuarioTemVisaoVonny?.('administrativo');
+ if(!autorizado(conta)||!['RECEBIMENTO','LIDERES'].includes(tipo)||!/^B[0-9]{3}$/.test(loja))return;
+ const host=document.getElementById('app-container');if(!host||!document.getElementById('tabelaLojasVonny'))return;
+ const anterior=document.getElementById('vnEmailConsultaRapida');if(anterior){if(anterior.open)anterior.close();anterior.remove();}
+ const dlg=document.createElement('dialog');dlg.id='vnEmailConsultaRapida';dlg.setAttribute('aria-labelledby','vnEmailConsultaTitulo');dlg.style.cssText='width:min(470px,92vw);max-width:92vw;box-sizing:border-box;border:1px solid var(--border-color);border-radius:16px;padding:24px;background:var(--bg-card);color:var(--text-dark,var(--text-main));box-shadow:0 20px 60px #0005;';
+ const css=document.createElement('style');css.textContent='#vnEmailConsultaRapida::backdrop{background:#0008}';dlg.append(css);
+ const el=(tag,t,parent=dlg)=>{const n=document.createElement(tag);n.textContent=t;parent.append(n);return n;};
+ const title=el('h2',loja+' — '+(tipo==='LIDERES'?'Líderes':'Recebimento'));title.id='vnEmailConsultaTitulo';title.style.cssText='margin:0 0 18px;color:var(--primary);font-size:20px;';
+ const label=el('div','E-mail padrão');label.style.cssText='font-weight:700;margin-bottom:5px;';
+ const email=el('div','Consultando...');email.style.cssText='padding:12px;border:1px solid var(--border-color);border-radius:8px;font-size:16px;overflow-wrap:anywhere;background:var(--bg-main);';
+ const senha=el('div','Senha');senha.style.cssText='font-weight:700;margin:16px 0 5px;';
+ const cred=el('div','Não armazenada na intranet.');cred.style.cssText='padding:12px;border:1px solid var(--border-color);border-radius:8px;font-size:14px;';
+ const status=el('p','');status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.style.cssText='font-size:12px;min-height:16px;';
+ const actions=el('div','');actions.style.cssText='display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap;margin-top:10px;';
+ const close=el('button','Fechar',actions);close.type='button';close.className='vn-brand-btn';close.onclick=()=>dlg.close();
+ const copy=el('button','Copiar e-mail',actions);copy.type='button';copy.className='vn-brand-btn vn-admin-primary';copy.style.cssText='background:var(--primary);color:white;';copy.disabled=true;
+ dlg.addEventListener('close',()=>dlg.remove(),{once:true});host.append(dlg);dlg.showModal();close.focus();
+ const current=()=>dlg.isConnected&&dlg.open&&autorizado(g.obterContaLogadaVonny?.())&&g.obterContaLogadaVonny?.()?.id===conta.id;
+ try{const db=g.obterClienteSupabase?.();if(!db||new URL(db.supabaseUrl).hostname!=='ugtfkulvalxmnxfwcoxk.supabase.co')throw Error('ambiente');const {data:{user},error:authError}=await db.auth.getUser();if(authError||user?.id!==conta.id)throw Error('sessão');
+ const {data,error}=await db.from(table).select('email').eq('loja',loja).eq('tipo',tipo).maybeSingle();if(!current())return;if(error)throw error;
+ if(!data?.email){email.textContent='Não cadastrado';status.textContent='Cadastre esta conta em Administrativo → E-mails padrão das lojas.';return;}
+ email.textContent=data.email;copy.disabled=false;copy.onclick=async()=>{if(!current())return;try{await navigator.clipboard.writeText(data.email);if(current())status.textContent='E-mail copiado.';}catch{if(current())status.textContent='Selecione o e-mail acima para copiar.';}};
+ }catch{if(current()){email.textContent='Consulta indisponível';status.textContent='Não foi possível consultar a conta. Confira sua sessão e tente novamente.';}}
+};
 g.vnEmailsLojasAbrir=async function(opcoes={}){const root=document.getElementById('vnAdminCentral'),pane=document.getElementById('vnEmailPane');if(!root||!pane)return;root.dataset.area='emails-lojas';root.scrollIntoView({block:'start'});const $=id=>pane.querySelector('#'+id);const db=g.obterClienteSupabase?.();let rows=[],units=[],editing=null,removing=null,allowed=false,busy=false;const msg=t=>$('vnEmailMsg').textContent=t;const button=(label,handler)=>{const b=document.createElement('button');b.type='button';b.className='vn-brand-btn';b.textContent=label;b.onclick=handler;return b;};const unitMap=()=>new Map(units.map(x=>[x.codigo,x]));
 const unitStatus=u=>String(u?.status||'').toUpperCase();
 const tipos=['RECEBIMENTO','LIDERES','GERENCIA','ADMINISTRATIVO','OUTRO'];

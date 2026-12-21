@@ -1542,9 +1542,9 @@ function buscarHtmlComFallback(caminhos, idx) {
 }
 
 let vnModuloAtual=null,vnRotaGeracao=0;
-window.vnEmailsLojasAtalho=function(tipo,loja){if(!(vnConta&&!vnConta.grupo_acesso&&String(vnConta.status).toUpperCase()==='ATIVO'&&(vnConta.perfil_acesso==='master'||(vnConta.perfil_acesso==='administrador'&&vnConta.visoes?.includes('administrativo')))&&window.usuarioTemVisaoVonny('administrativo')))return;window.vnEmailAtalhoPendente={tipo,loja};loadModule('administrativo');};
+window.vnEmailsLojasAtalho=function(tipo,loja){if(!(vnConta&&!vnConta.grupo_acesso&&String(vnConta.status).toUpperCase()==='ATIVO'&&(vnConta.perfil_acesso==='master'||(vnConta.perfil_acesso==='administrador'&&vnConta.visoes?.includes('administrativo')))&&window.usuarioTemVisaoVonny('administrativo')))return;window.vnEmailsLojasConsultaRapida?.(tipo,loja);};
 function loadModule(moduleName, event) {
-    if(moduleName!=='administrativo')window.vnEmailAtalhoPendente=null;
+    const consultaEmail=document.getElementById('vnEmailConsultaRapida');if(consultaEmail){if(consultaEmail.open)consultaEmail.close();consultaEmail.remove();}
     vnPararNarracaoSerafim();
     if (event) event.preventDefault();
 
@@ -1774,7 +1774,6 @@ function loadModule(moduleName, event) {
                 if (typeof window.renderizarUsuariosVonny === 'function') {
                     window.renderizarUsuariosVonny();
                 }
-                if(window.vnEmailAtalhoPendente){const atalho=window.vnEmailAtalhoPendente;window.vnEmailAtalhoPendente=null;window.vnEmailsLojasAbrir?.(atalho);}
             }
             window.registrarHistoricoVonny('ACESSO', 'Acessou o módulo: ' + (titles[moduleName] || titles[navKey] || moduleName), moduleName.toUpperCase());
         })

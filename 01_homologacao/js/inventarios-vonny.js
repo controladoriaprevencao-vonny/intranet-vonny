@@ -992,40 +992,78 @@ function stateClass(r){return ({'Entrada':'vn-inv-entry','Saída':'vn-inv-loss',
 
  // Dashboard consulta exclusivamente registros finalizados e respeita RLS.
  const dash=$('vnInvDashboard'),dashForm=$('vnInvDashFilters'),dashMoney=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}),dashPct=new Intl.NumberFormat('pt-BR',{style:'percent',maximumFractionDigits:2});
- let dashPage=0,dashParams=null,dashSeq=0,dashBusy=false;
+ let dashPage=0,dashParams=null,dashSeq=0,dashBusy=false,dashScrollDetail=false;
  const dashNum=x=>fmt.format(Number(x||0)),dashBRL=x=>dashMoney.format(Number(x||0)),dashAccuracy=x=>Number(x.linhas)>0?dashPct.format(Number(x.exatos)/Number(x.linhas)):'—';
  const dashDimLabel=()=>{const s=$('vnInvDashDim');return s.options[s.selectedIndex]?.text||'Grupo';};
  function dashDefaults(scope='all'){
-  $('vnInvDashScope').value=scope;$('vnInvDashLoja').value='';$('vnInvDashDe').value='';$('vnInvDashAte').value='';$('vnInvDashBusca').value='';$('vnInvDashDim').value='loja';dashPage=0;
+  $('vnInvDashScope').value=scope;$('vnInvDashLoja').value='';$('vnInvDashDe').value='';$('vnInvDashAte').value='';$('vnInvDashBusca').value='';$('vnInvDashDim').value='fornecedor';dashPage=0;
  }
  function openDashboard(onlyCurrent=false){
   if(!current()||!db)return;
   const option=$('vnInvDashScope').options[1];option.disabled=record?.situacao!=='finalizado';
-  dashDefaults(onlyCurrent&&!option.disabled?'current':'all');if(!dash.open)dash.showModal();void dashboardQuery(true);
+  dashDefaults(onlyCurrent&&!option.disabled?'current':'all');if(!dash.open)dash.showModal();dash.scrollTop=0;void dashboardQuery(true);
  }
  function dashboardFilters(){return {p_dim:$('vnInvDashDim').value,p_loja:$('vnInvDashLoja').value.trim()||null,p_de:$('vnInvDashDe').value||null,p_ate:$('vnInvDashAte').value||null,p_busca:$('vnInvDashBusca').value.trim()||null,p_inventario:$('vnInvDashScope').value==='current'&&record?.situacao==='finalizado'?record.id:null};}
  function dashBar(parent,label,formatted,parts,max){
   const row=el('div',null,parent,'vd-bar-row'),head=el('div',null,row,'vd-label');el('span',label,head);el('strong',formatted,head);const track=el('div',null,row,'vd-track');track.setAttribute('aria-hidden','true');
   for(const [value,css] of parts){const bar=el('div',null,track,'vd-fill '+css);bar.style.width=(max>0?Math.max(0,Math.min(100,100*Number(value)/max)):0)+'%';}
  }
+
+ const dashDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v||''))?String(v).split('-').reverse().join('/'):'—';
+ function dashKpi(parent,label,value,tone='',note=''){
+  const item=el('article',null,parent,'vd-kpi');item.dataset.tone=tone;el('span',label,item);el('strong',value,item);if(note)el('span',note,item);
+ }
+ function dashValuePairs(parent,rows,kind){
+  parent.replaceChildren();const initial=kind==='gain'?'valor_sobras_iniciais':'valor_faltas_iniciais',final=kind==='gain'?'valor_sobras':'valor_faltas',css=kind==='gain'?'vd-final-gain':'vd-final-loss';
+  const visible=rows.filter(x=>Number(x[initial])>0||Number(x[final])>0),max=Math.max(0,...visible.flatMap(x=>[Number(x[initial]),Number(x[final])]));
+  if(!visible.length){el('p',kind==='gain'?'Nenhuma sobra com valor apurado neste recorte.':'Nenhuma falta com valor apurado neste recorte.',parent,'vn-inv-muted');return;}
+  for(const x of visible){const block=el('div',null,parent,'vd-bar-row');el('strong',x.label,block,'vd-label');const pair=el('div',null,block,'vd-pair');for(const [label,value,color] of [['Inicial',x[initial],'vd-initial'],['Final',x[final],css]]){const row=el('div',null,pair,'vd-pair-row');el('span',label,row);const track=el('div',null,row,'vd-track');const fill=el('div',null,track,'vd-fill '+color);fill.style.width=(max?100*Number(value)/max:0)+'%';track.setAttribute('aria-hidden','true');el('strong',dashBRL(value),row);}}
+ }
+ function dashResultTable(body,rows,values){
+  body.replaceChildren();for(const x of rows){const tr=el('tr',null,body);for(const v of values(x))cell(tr,v);}
+ }
  function renderDashboard(data){
-  const t=data.totais,lines=data.linhas||[],rank=data.ranking||[],total=Number(data.grupos||0);
-  const kpis=$('vnInvDashKpis');kpis.replaceChildren();
-  for(const [label,value,tone] of [
-   ['Inventários finalizados',dashNum(t.inventarios),''],['Lojas',dashNum(t.lojas),''],['Materiais distintos',dashNum(t.materiais),''],['Linhas inventariadas',dashNum(t.linhas),''],
-   ['Acuracidade por linha',dashAccuracy(t),''],['Linhas divergentes',dashNum(t.divergentes),''],['Faltas em unidades',dashNum(t.faltas),'loss'],['Sobras em unidades',dashNum(t.sobras),'gain'],
-   ['Faltas estimadas',dashBRL(t.valor_faltas),'loss'],['Sobras estimadas',dashBRL(t.valor_sobras),'gain'],['Resultado líquido estimado',dashBRL(Number(t.valor_sobras)-Number(t.valor_faltas)),''],['Divergência absoluta final',dashNum(t.divergencia_final_abs),'']
-  ]){const item=el('article',null,kpis,'vd-kpi');item.dataset.tone=tone;el('span',label,item);el('strong',value,item);}
+  const t=data.totais,lines=data.linhas||[],total=Number(data.grupos||0),hero=$('vnInvDashHeroKpis'),kpis=$('vnInvDashKpis');hero.replaceChildren();kpis.replaceChildren();
+  const valueLoss=Number(t.valor_faltas),valueGain=Number(t.valor_sobras);
+  for(const v of [
+   ['Inventários finalizados',dashNum(t.inventarios),'',dashNum(t.lojas)+' loja(s) inventariada(s)'],
+   ['Fornecedores inventariados',dashNum(t.fornecedores),'',dashNum(t.materiais)+' materiais distintos'],
+   ['Faltas finais estimadas',dashBRL(t.valor_faltas),'loss',dashNum(t.faltas)+' unidades em falta'],
+   ['Sobras finais estimadas',dashBRL(t.valor_sobras),'gain',dashNum(t.sobras)+' unidades de sobra'],
+   ['Acuracidade por linha',dashAccuracy(t),'',dashNum(t.exatos)+' de '+dashNum(t.linhas)+' linhas sem divergência']
+  ])dashKpi(hero,...v);
+  for(const v of [
+   ['Faltas na primeira contagem',dashBRL(t.valor_faltas_iniciais),'loss',dashNum(t.faltas_iniciais)+' un.'],
+   ['Sobras na primeira contagem',dashBRL(t.valor_sobras_iniciais),'gain',dashNum(t.sobras_iniciais)+' un.'],
+   ['Resultado líquido final',dashBRL(valueGain-valueLoss),'','Sobras menos faltas'],
+   ['Divergência absoluta final',dashNum(t.divergencia_final_abs),'','unidades · inicial '+dashNum(t.divergencia_inicial_abs)],
+   ['Linhas divergentes',dashNum(t.divergentes),'',dashNum(t.linhas)+' linhas inventariadas'],
+   ['Saldo SAP aplicável',dashNum(t.saldo),'',dashBRL(t.valor_estoque_sap)+' estimado'],
+   ['Quantidade física final',dashNum(t.contagem),'',dashBRL(t.valor_estoque_fisico)+' estimado'],
+   ['Materiais sem fornecedor',dashNum(t.materiais_sem_fornecedor),'','Sem vínculo no cadastro atual']
+  ])dashKpi(kpis,...v);
   const cmp=$('vnInvDashCompare');cmp.replaceChildren();const max=Math.max(Number(t.divergencia_inicial_abs),Number(t.divergencia_final_abs),1);
-  dashBar(cmp,'Primeira contagem',dashNum(t.divergencia_inicial_abs)+' un.',[[t.divergencia_inicial_abs,'']],max);dashBar(cmp,'Resultado final',dashNum(t.divergencia_final_abs)+' un.',[[t.divergencia_final_abs,'vd-green']],max);
-  const ranking=$('vnInvDashRanking');ranking.replaceChildren();const maxVal=Math.max(0,...rank.map(x=>Number(x.valor_faltas)+Number(x.valor_sobras)));
-  if(!maxVal)el('p','Nenhuma divergência com valor apurado neste recorte.',ranking,'vn-inv-muted');else for(const x of rank.filter(x=>Number(x.valor_faltas)+Number(x.valor_sobras)>0)){dashBar(ranking,x.label,dashBRL(Number(x.valor_faltas)+Number(x.valor_sobras)),[[x.valor_faltas,'vd-red'],[x.valor_sobras,'vd-green']],maxVal);}
-  const body=$('vnInvDashBody');body.replaceChildren();for(const x of lines){const tr=el('tr',null,body);[x.label,dashNum(x.linhas),dashNum(x.materiais),dashNum(x.exatos),dashNum(x.divergentes),dashNum(x.saldo),dashNum(x.contagem),dashNum(x.divergencia_inicial_abs),dashNum(x.divergencia_final_abs),dashNum(x.faltas),dashNum(x.sobras),dashNum(x.liquido),dashBRL(x.valor_faltas),dashBRL(x.valor_sobras),dashAccuracy(x)].forEach(v=>cell(tr,v));}
+  dashBar(cmp,'Primeira contagem',dashNum(t.divergencia_inicial_abs)+' un.',[[t.divergencia_inicial_abs,'vd-initial']],max);
+  dashBar(cmp,'Resultado final',dashNum(t.divergencia_final_abs)+' un.',[[t.divergencia_final_abs,'vd-final-gain']],max);
+  const reduction=Number(t.divergencia_inicial_abs)>0?(Number(t.divergencia_inicial_abs)-Number(t.divergencia_final_abs))/Number(t.divergencia_inicial_abs):null;
+  el('p',reduction===null?'Sem divergência inicial para comparação.':(reduction>=0?'Redução da divergência absoluta: ':'Aumento da divergência absoluta: ')+dashPct.format(Math.abs(reduction)),cmp,'vd-period');
+  dashValuePairs($('vnInvDashSupplierLoss'),data.faltas_fornecedor||[],'loss');
+  dashValuePairs($('vnInvDashSupplierGain'),data.sobras_fornecedor||[],'gain');
+  dashValuePairs($('vnInvDashStores'),data.lojas||[],'loss');
+  dashValuePairs($('vnInvDashGroups'),data.grupos_mercadoria||[],'loss');
+  dashValuePairs($('vnInvDashProducts'),data.produtos||[],'loss');
+  const treatment=$('vnInvDashTreatment');treatment.replaceChildren();const tx=data.tratamentos||[],tm=Math.max(0,...tx.map(x=>Number(x.linhas)));
+  if(!tx.length)el('p','Nenhum tratamento neste recorte.',treatment,'vn-inv-muted');else for(const x of tx)dashBar(treatment,x.label,dashNum(x.linhas)+' linha(s)',[[x.linhas,'']],tm);
+  const trend=$('vnInvDashTrend');trend.replaceChildren();const days=data.evolucao||[],daymax=Math.max(0,...days.map(x=>Number(x.valor_faltas)+Number(x.valor_sobras)));
+  if(!days.length)el('p','Nenhuma data inventariada.',trend,'vn-inv-muted');else for(const x of days)dashBar(trend,dashDate(x.label),dashBRL(Number(x.valor_faltas)+Number(x.valor_sobras)),[[x.valor_faltas,'vd-red'],[x.valor_sobras,'vd-green']],daymax);
+  dashResultTable($('vnInvDashSupplierBody'),data.fornecedores_inventariados||[],x=>[x.label,dashDate(x.primeira_data),dashDate(x.ultima_data),dashNum(x.inventarios),dashNum(x.lojas),dashNum(x.materiais),dashNum(x.linhas),dashNum(x.faltas_iniciais),dashBRL(x.valor_faltas_iniciais),dashNum(x.faltas),dashBRL(x.valor_faltas),dashBRL(x.valor_sobras),dashAccuracy(x)]);
+  dashResultTable($('vnInvDashSupplierDates'),data.fornecedor_data||[],x=>[x.label,dashNum(x.inventarios),dashNum(x.materiais),dashNum(x.faltas_iniciais),dashBRL(x.valor_faltas_iniciais),dashNum(x.faltas),dashBRL(x.valor_faltas),dashBRL(x.valor_sobras)]);
+  dashResultTable($('vnInvDashBody'),lines,x=>[x.label,dashDate(x.primeira_data),dashDate(x.ultima_data),dashNum(x.inventarios),dashNum(x.lojas),dashNum(x.linhas),dashNum(x.materiais),dashNum(x.exatos),dashNum(x.divergentes),dashNum(x.saldo_inicial),dashNum(x.primeira_contagem),dashNum(x.saldo),dashNum(x.contagem),dashNum(x.faltas_iniciais),dashBRL(x.valor_faltas_iniciais),dashNum(x.sobras_iniciais),dashBRL(x.valor_sobras_iniciais),dashNum(x.faltas),dashBRL(x.valor_faltas),dashNum(x.sobras),dashBRL(x.valor_sobras),dashNum(x.liquido),dashAccuracy(x)]);
   $('vnInvDashTableTitle').textContent='Detalhamento por '+dashDimLabel().toLowerCase();
   const pages=Math.max(1,Math.ceil(total/50));$('vnInvDashPage').textContent=(dashPage+1)+' / '+pages+' · '+dashNum(total)+' grupos';
   $('vnInvDashPrev').disabled=dashPage===0;$('vnInvDashNext').disabled=dashPage+1>=pages;
-  $('vnInvDashNotes').textContent='Valores estimados pelo preço médio do material registrado no inventário, antes de ajustes contábeis. Faltas e sobras não são compensadas entre depósitos ou inventários. Fornecedores refletem o cadastro atual; vínculos múltiplos são agrupados em conjunto para evitar duplicação. Acuracidade = linhas sem divergência / linhas inventariadas.'+(Number(t.sem_preco)>0?' '+dashNum(t.sem_preco)+' linha(s) divergente(s) sem preço, não computadas nos valores.':'')+(Number(t.pendentes)>0?' Aviso: '+dashNum(t.pendentes)+' linha(s) sem apuração final.':'');
-  $('vnInvDashStatus').textContent=Number(t.inventarios)?dashNum(t.inventarios)+' inventário(s) finalizado(s) no recorte.':'Nenhum inventário finalizado corresponde aos filtros.';
+  $('vnInvDashNotes').textContent='Faltas e sobras são divergências físicas, não perdas contábeis confirmadas. Valores estimados pelo preço médio registrado no inventário; não há compensação entre depósitos ou inventários. Fornecedores refletem o cadastro atual; vínculos múltiplos são agrupados em conjunto para evitar dupla contagem. Acuracidade = linhas sem divergência ÷ linhas inventariadas.'+(Number(t.sem_preco)>0||Number(t.sem_preco_inicial)>0?' Há linhas divergentes sem preço; seus valores não foram calculados.':'')+(Number(t.pendentes)>0?' Aviso: '+dashNum(t.pendentes)+' linha(s) sem apuração final.':'');
+  $('vnInvDashStatus').textContent=Number(t.inventarios)?dashNum(t.inventarios)+' inventário(s) finalizado(s) · período inventariado: '+dashDate(t.primeira_data)+' a '+dashDate(t.ultima_data):'Nenhum inventário finalizado corresponde aos filtros.';
   $('vnInvDashContent').hidden=!Number(t.inventarios);
  }
  async function dashboardQuery(reset=false){
@@ -1040,17 +1078,18 @@ function stateClass(r){return ({'Entrada':'vn-inv-entry','Saída':'vn-inv-loss',
    if(!db||new URL(db.supabaseUrl).hostname!=='ugtfkulvalxmnxfwcoxk.supabase.co')throw Error('Ambiente de homologação não confirmado');
    const {data,error}=await db.rpc('vn_inv_dashboard_homolog',{...dashParams,p_pagina:dashPage});
    if(error||!data?.totais)throw Error(error?.message||'Dados indisponíveis');
-   if(current()&&seq===dashSeq&&dash.open)renderDashboard(data);
+   if(current()&&seq===dashSeq&&dash.open){renderDashboard(data);if(dashScrollDetail){dashScrollDetail=false;$('vnInvDashDetail').scrollIntoView({block:'start',behavior:'smooth'});}}
   }catch(e){if(current()&&seq===dashSeq&&dash.open)$('vnInvDashStatus').textContent='Não foi possível carregar o dashboard: '+(e.message||String(e));}
   finally{if(seq===dashSeq){dashBusy=false;controls.forEach(e=>e.disabled=false);}}
  }
  $('vnInvDashboardOpen').onclick=()=>openDashboard(false);
  $('vnInvDashClose').onclick=()=>dash.close();
- dash.addEventListener('close',()=>{dashSeq++;dashBusy=false;for(const e of dashForm.querySelectorAll('input,select,button'))e.disabled=false;});
+ dash.addEventListener('close',()=>{dashSeq++;dashBusy=false;dashScrollDetail=false;for(const e of dashForm.querySelectorAll('input,select,button'))e.disabled=false;});
  dashForm.onsubmit=e=>{e.preventDefault();void dashboardQuery(true);};
  $('vnInvDashReset').onclick=()=>{dashDefaults();void dashboardQuery(true);};
  $('vnInvDashPrev').onclick=()=>{if(!dashBusy&&dashPage>0){dashPage--;void dashboardQuery();}};
  $('vnInvDashNext').onclick=()=>{if(!dashBusy){dashPage++;void dashboardQuery();}};
+ for(const b of dash.querySelectorAll('[data-vd-dim]'))b.onclick=()=>{if(dashBusy)return;$('vnInvDashDim').value=b.dataset.vdDim;dashScrollDetail=true;void dashboardQuery(true);};
  dashForm.addEventListener('input',()=>{$('vnInvDashPrev').disabled=true;$('vnInvDashNext').disabled=true;});
 
  $('vnInvFinalize').onclick=async()=>{if(readonly||busy||saveFailed||!validMeta()||treatmentPending(rows,treatmentMeta,sales,owner).length)return;if(!confirm('Finalizar definitivamente? O inventário ficará somente para consulta e entrará no dashboard de inventários finalizados.'))return;if(await save(true)){message('Inventário finalizado com sucesso.');render();openDashboard(true);try{await history();await refreshInbox();}catch(e){console.warn('Falha ao atualizar histórico',e);}}else render();};

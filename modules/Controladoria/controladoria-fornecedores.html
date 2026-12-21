@@ -1,0 +1,55 @@
+<section id="vnFornecedoresRoot" aria-label="Painel Geral de Fornecedores e Produtos">
+<style>
+#vnFornecedoresRoot{--vf-accent:var(--primary,#d81b75);color:var(--text-main);max-width:1500px;margin:0 auto;display:grid;gap:20px;min-width:0}
+#vnFornecedoresRoot *{box-sizing:border-box}
+#vnFornecedoresRoot h2,#vnFornecedoresRoot h3,#vnFornecedoresRoot p{margin:0}
+#vnFornecedoresRoot .vf-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#vnFornecedoresRoot .vf-hero{background:var(--bg-card);border:1px solid var(--border-color);border-left:5px solid var(--vf-accent);border-radius:16px;padding:clamp(18px,3vw,30px);display:flex;align-items:center;justify-content:space-between;gap:16px}
+#vnFornecedoresRoot .vf-hero h2{font-size:clamp(21px,2.5vw,30px);line-height:1.2;margin:0 0 9px}
+#vnFornecedoresRoot .vf-muted{opacity:.74;font-size:13px;line-height:1.6}
+#vnFornecedoresRoot .vf-icon{display:grid;place-items:center;width:56px;height:56px;border-radius:16px;color:var(--vf-accent);background:rgba(219,39,119,.13);flex:none;font-size:24px}
+#vnFornecedoresRoot .vf-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr))}
+#vnFornecedoresRoot .vf-card{background:var(--bg-card);border:1px solid var(--border-color);border-radius:14px;padding:20px;min-width:0}
+#vnFornecedoresRoot .vf-kpi{display:grid;gap:14px}
+#vnFornecedoresRoot .vf-kpi .vf-icon{width:40px;height:40px;border-radius:11px;font-size:18px}
+#vnFornecedoresRoot .vf-num{font-size:clamp(25px,2.6vw,34px);line-height:1.1;font-weight:800;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#vnFornecedoresRoot .vf-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+#vnFornecedoresRoot h3{font-size:17px}
+#vnFornecedoresRoot .vf-latest{display:grid;gap:16px;border-left:4px solid #32a46b}
+#vnFornecedoresRoot .vf-file{overflow-wrap:anywhere;font-size:18px;font-weight:700}
+#vnFornecedoresRoot .vf-pill{display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border-radius:30px;background:rgba(50,164,107,.15);color:var(--text-main);font-size:12px;font-weight:700}
+#vnFornecedoresRoot .vf-pill i{color:#32a46b}
+#vnFornecedoresRoot .vf-details{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:16px;padding-top:14px;border-top:1px solid var(--border-color)}
+#vnFornecedoresRoot .vf-details div{display:grid;gap:5px;overflow-wrap:anywhere}
+#vnFornecedoresRoot .vf-fields{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#vnFornecedoresRoot input,#vnFornecedoresRoot select{background:var(--bg-main,var(--bg-card));color:var(--text-main);border:1px solid var(--border-color);border-radius:8px;padding:10px;max-width:100%;font:inherit}
+#vnFornecedoresRoot input[type=file]{width:100%;padding:12px;border-style:dashed}
+#vnFornecedoresRoot input::file-selector-button{background:var(--vf-accent);color:white;border:0;border-radius:7px;padding:9px 12px;margin-right:12px;cursor:pointer}
+#vnFornecedoresRoot .vf-search-input{flex:1;min-width:min(100%,220px)}
+#vnFornecedoresRoot .vf-scroll{overflow:auto;max-height:420px;border:1px solid var(--border-color);border-radius:9px;margin-top:12px}
+#vnFornecedoresRoot .vf-scroll[hidden],#vnFornecedoresRoot [hidden]{display:none!important}
+#vnFornecedoresRoot table{border-collapse:collapse;width:100%;text-align:left;font-size:13px;min-width:660px}
+#vnFornecedoresRoot th,#vnFornecedoresRoot td{padding:11px 12px;border-bottom:1px solid var(--border-color);vertical-align:top;overflow-wrap:anywhere}
+#vnFornecedoresRoot th{position:sticky;top:0;background:var(--bg-card);z-index:1;white-space:nowrap;font-weight:700}
+#vnFornecedoresRoot tbody tr:hover{background:rgba(219,39,119,.06)}
+#vnFornecedoresRoot .vf-upload{display:grid;gap:14px}
+#vnFornecedoresRoot .vf-notice{padding:11px 13px;border-radius:8px;border:1px solid var(--border-color);font-size:13px;line-height:1.5}
+#vnFornecedoresRoot .vf-primary{background:var(--vf-accent);color:#fff;border:1px solid var(--vf-accent)}
+#vnFornecedoresRoot button:disabled{opacity:.5;cursor:not-allowed}
+#vnFornecedoresRoot dialog{position:fixed;inset:0;margin:auto;width:min(480px,92vw);max-height:90vh;background:var(--bg-card);color:var(--text-main);border:1px solid var(--border-color);border-radius:16px;padding:28px;box-shadow:0 18px 70px #0006}
+#vnFornecedoresRoot dialog::backdrop{background:#0008}
+#vnFornecedoresRoot progress{width:100%;height:16px;accent-color:var(--vf-accent);margin:14px 0}
+#vnFornecedoresRoot .vf-footer{display:flex;justify-content:flex-end}
+@media(max-width:600px){#vnFornecedoresRoot .vf-card{padding:15px}#vnFornecedoresRoot .vf-hero .vf-icon{display:none}#vnFornecedoresRoot .vf-footer button{width:100%}}
+</style>
+<div class="vf-top"><button type="button" class="vn-brand-btn" onclick="loadModule('administrativo',event)"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Voltar ao Administrativo</button><button type="button" class="vn-brand-btn" data-atualizar><i class="fa-solid fa-rotate" aria-hidden="true"></i> Atualizar dados</button></div>
+<div class="vf-hero"><div><h2>Painel Geral de Fornecedores e Produtos</h2><p class="vf-muted">Cadastro central de produtos, fornecedores, grupos de mercadorias e códigos de barras.</p></div><span class="vf-icon" aria-hidden="true"><i class="fa-solid fa-boxes-stacked"></i></span></div>
+<div class="vf-grid" aria-label="Indicadores do cadastro">
+<article class="vf-card vf-kpi"><div class="vf-top"><span class="vf-icon"><i class="fa-solid fa-box" aria-hidden="true"></i></span><span class="vf-muted">Produtos cadastrados</span></div><strong class="vf-num" data-total="produtos">—</strong></article><article class="vf-card vf-kpi"><div class="vf-top"><span class="vf-icon"><i class="fa-solid fa-truck" aria-hidden="true"></i></span><span class="vf-muted">Fornecedores</span></div><strong class="vf-num" data-total="fornecedores">—</strong></article><article class="vf-card vf-kpi"><div class="vf-top"><span class="vf-icon"><i class="fa-solid fa-layer-group" aria-hidden="true"></i></span><span class="vf-muted">Grupos de mercadorias</span></div><strong class="vf-num" data-total="grupos">—</strong></article><article class="vf-card vf-kpi"><div class="vf-top"><span class="vf-icon"><i class="fa-solid fa-barcode" aria-hidden="true"></i></span><span class="vf-muted">Vínculos de EAN</span></div><strong class="vf-num" data-total="eans">—</strong></article>
+</div>
+<section class="vf-card vf-latest"><div class="vf-top"><h3><i class="fa-solid fa-file-excel" aria-hidden="true"></i> Última importação</h3><span class="vf-pill" data-ultima-status hidden><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Consolidada</span></div><p data-painel-estado aria-live="polite" class="vf-muted">Consultando cadastro…</p><div data-ultima hidden><div class="vf-file" data-ultimo="arquivo"></div><div class="vf-details"><div><span class="vf-muted">Data e hora</span><strong data-ultimo="data">—</strong></div><div><span class="vf-muted">Importado por</span><strong data-ultimo="autor">—</strong></div><div><span class="vf-muted">Registros recebidos</span><strong data-ultimo="linhas">—</strong></div><div><span class="vf-muted">Produtos no arquivo</span><strong data-ultimo="produtos">—</strong></div><div><span class="vf-muted">Fornecedores no arquivo</span><strong data-ultimo="fornecedores">—</strong></div></div></div></section>
+<section class="vf-card"><div class="vf-heading"><div><h3>Consultar cadastro</h3><p class="vf-muted">Pesquise os dados já consolidados, sem precisar importar novamente.</p></div></div><form data-consulta class="vf-fields"><select data-tipo aria-label="Tipo de consulta"><option value="produto">Produto</option><option value="fornecedor">Fornecedor</option></select><input data-busca class="vf-search-input" type="search" placeholder="Código, descrição ou EAN" aria-label="Termo de pesquisa" minlength="2" maxlength="120" required><button class="vn-brand-btn vf-primary" type="submit"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Pesquisar</button></form><p data-consulta-estado class="vf-muted" aria-live="polite" style="margin-top:10px">Informe pelo menos 2 caracteres.</p><div class="vf-scroll" data-consulta-wrap hidden><table><thead data-consulta-head></thead><tbody data-consulta-body></tbody></table></div></section>
+<section class="vf-card vf-upload"><div><h3>Importar novo arquivo</h3><p class="vf-muted">Excel .xlsx ou .xlsm • até 500.000 registros por arquivo.</p></div><label for="vnFornArquivo" class="vf-muted">Selecione a planilha</label><input id="vnFornArquivo" data-arquivo type="file" accept=".xlsx,.xlsm"><p class="vf-muted">Campos obrigatórios: produto, descrição, código e nome do fornecedor, código e descrição do grupo. EAN opcional.</p><p role="status" data-importacao-estado aria-live="polite" class="vf-notice">Selecione um arquivo para visualizar os registros.</p><div class="vf-scroll" data-previa-wrap hidden><table><thead><tr><th>Produto</th><th>Descrição</th><th>Cód. fornecedor</th><th>Fornecedor</th><th>Cód. grupo</th><th>Grupo</th><th>EAN</th></tr></thead><tbody data-previa></tbody></table></div><div class="vf-footer"><button type="button" class="vn-brand-btn vf-primary" data-importar disabled>Confirmar importação</button></div></section>
+<section class="vf-card"><div class="vf-heading"><div><h3>Histórico de importações</h3><p class="vf-muted" data-historico-estado>Últimas 20 importações concluídas.</p></div></div><div class="vf-scroll" data-historico-wrap hidden><table><thead><tr><th>Data e hora</th><th>Arquivo</th><th>Importado por</th><th>Registros</th><th>Produtos</th><th>Fornecedores</th><th>Situação</th></tr></thead><tbody data-historico></tbody></table></div></section>
+<dialog aria-label="Progresso da importação"><h3>Processando arquivo</h3><p data-etapa aria-live="polite" style="margin-top:12px;line-height:1.5"></p><progress max="100" aria-label="Progresso da importação"></progress><p class="vf-muted">Não feche a página durante o envio. A consolidação no banco será confirmada ao final.</p></dialog>
+</section>

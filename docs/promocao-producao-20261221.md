@@ -1,0 +1,3 @@
+# Promoção de produção — 21/12/2026
+
+Promoção seletiva autorizada dos módulos de inventário e fornecedores e correção de paginação da agenda. Preservadas as configurações e a identidade Auth produtivas. Novo schema de inventários e catálogo isolado, RLS e histórico. Inventário oficial autorizado migrado com responsável correspondente e data efetiva, sem copiar contas, tokens ou dados de teste. A integração direta de planilhas das lojas é mantida desativada até provisionamento produtivo exclusivo. A validação autenticada da interface e backup integral não devem ser considerados concluídos sem evidências.

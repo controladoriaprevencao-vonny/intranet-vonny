@@ -1,0 +1,321 @@
+<style>
+#vnInvRoot{max-width:1480px;margin:0 auto;padding:10px;box-sizing:border-box;color:var(--text-main)}
+#vnInvRoot *{box-sizing:border-box}
+#vnInvRoot h2,#vnInvRoot h3,#vnInvRoot p{margin:0}
+#vnInvRoot .vn-inv-panel{background:var(--bg-card);border:1px solid var(--border-color);border-radius:14px;padding:21px;margin-bottom:16px}
+#vnInvRoot .vn-inv-hero{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;border-top:4px solid var(--primary)}
+#vnInvRoot .vn-inv-hero h2{font-size:24px;margin:6px 0;color:var(--text-main)}
+#vnInvRoot .vn-inv-kicker{font-size:11px;font-weight:800;letter-spacing:1.25px;color:var(--primary)}
+#vnInvRoot .vn-inv-muted{font-size:12px;opacity:.8;line-height:1.55}
+#vnInvRoot .vn-inv-notice{background:#fff4d4;color:#69400c;border:1px solid #e5c56f;border-radius:9px;padding:12px 14px;margin-bottom:16px;font-size:12px;line-height:1.6}
+#vnInvRoot .vn-inv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:10px;margin:14px 0}
+#vnInvRoot .vn-inv-stat{background:var(--bg-card);border:1px solid var(--border-color);border-radius:10px;padding:15px}
+#vnInvRoot .vn-inv-stat small{font-size:12px;display:block;opacity:.8}
+#vnInvRoot .vn-inv-stat strong{display:block;font-size:25px;color:var(--primary);margin-top:6px;font-variant-numeric:tabular-nums}
+#vnInvRoot .vn-inv-flex{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#vnInvRoot .vn-inv-flex>*{min-width:0}
+#vnInvRoot button,#vnInvRoot .vn-inv-file{font:inherit;font-size:13px;font-weight:600;border-radius:8px;border:1px solid var(--border-color);padding:10px 14px;background:var(--bg-card);color:var(--text-main);cursor:pointer}
+#vnInvRoot button:hover:not(:disabled),#vnInvRoot .vn-inv-file:hover{border-color:var(--primary);color:var(--primary)}
+#vnInvRoot button:disabled{opacity:.45;cursor:not-allowed}
+#vnInvRoot .vn-inv-primary,#vnInvRoot .vn-inv-active{background:var(--primary);border-color:var(--primary);color:white}
+#vnInvRoot .vn-inv-primary:hover:not(:disabled),#vnInvRoot .vn-inv-active:hover:not(:disabled){color:white;filter:brightness(1.1)}
+#vnInvRoot input,#vnInvRoot textarea,#vnInvRoot select{font:inherit;font-size:13px;border:1px solid var(--border-color);background:var(--bg-main,var(--bg-card));color:var(--text-main);border-radius:7px;padding:9px}
+#vnInvRoot textarea{width:100%;min-height:90px;resize:vertical;display:block;margin:10px 0}
+#vnInvRoot input:focus,#vnInvRoot textarea:focus,#vnInvRoot select:focus{outline:2px solid var(--primary);outline-offset:1px}
+#vnInvRoot .vn-inv-table-wrap{overflow:auto;max-height:630px;border:1px solid var(--border-color);border-radius:9px}
+#vnInvRoot table{border-collapse:separate;border-spacing:0;width:100%;font-size:12px;white-space:nowrap}
+#vnInvRoot th{position:sticky;top:0;z-index:1;background:var(--primary);color:#fff;text-align:left;padding:11px 9px}
+#vnInvRoot td{padding:8px 9px;border-bottom:1px solid var(--border-color);vertical-align:middle}
+#vnInvRoot td:nth-child(4){white-space:normal;min-width:250px;max-width:430px}
+#vnInvRoot td.vn-inv-supplier,#vnInvRoot #vnInvSapGrid td.vn-inv-supplier{white-space:normal;min-width:170px;max-width:300px;overflow-wrap:anywhere}
+#vnInvRoot td input{width:95px;min-width:95px;background:#fff7dd;color:#3e2c18;border:1px solid #e0ca94}
+#vnInvRoot td input[type=date]{width:150px}
+#vnInvRoot .vn-inv-state{font-weight:700}
+#vnInvRoot .vn-inv-entry{color:#07653a;background:#d8f5e5}
+#vnInvRoot .vn-inv-loss{color:#a51d32;background:#ffe2e5}
+#vnInvRoot .vn-inv-equal{color:#174f91;background:#e1efff}
+#vnInvRoot .vn-inv-missing{color:#674e00;background:#fff42c;font-weight:800}
+#vnInvRoot .vn-inv-missing small{display:block;font-size:10px;margin-top:3px}
+#vnInvRoot .vn-inv-loss small,#vnInvRoot .vn-inv-pending small{display:block;font-size:10px;font-weight:700;margin-top:3px}
+#vnInvRoot .vn-inv-pending{color:#9a570d;background:#fff1d8}
+#vnInvRoot progress{width:100%;height:10px;accent-color:var(--primary);margin:8px 0}
+#vnInvRoot #vnInvMsg{min-height:22px;margin-top:10px;font-size:13px;color:var(--primary);font-weight:600;overflow-wrap:anywhere}
+#vnInvRoot #vnInvMsg.vn-inv-error,#vnInvRoot #vnInvBulkError{color:#b52c45}
+#vnInvRoot dialog{background:var(--bg-card);color:var(--text-main);border:1px solid var(--border-color);border-radius:14px;max-width:560px;width:90%;padding:22px}
+#vnInvRoot dialog::backdrop{background:rgba(0,0,0,.55)}
+#vnInvRoot label.vn-inv-file{position:relative}
+#vnInvRoot label.vn-inv-file input{position:absolute;left:8px;top:8px;width:1px;height:1px;padding:0;border:0;opacity:0}
+#vnInvRoot #vnInvImportProgress{position:fixed;inset:0;margin:auto;height:fit-content;max-height:90vh;overflow:auto;box-sizing:border-box}
+#vnInvRoot #vnInvSapGrid{min-width:0;max-width:100%}
+#vnInvRoot #vnInvSapRenderError{color:#b52c45;font-weight:600;padding:8px}
+#vnInvRoot label.vn-inv-file:focus-within{outline:2px solid var(--primary)}
+
+#vnInvRoot #vnInvDashboard{position:fixed;inset:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;overflow:auto;padding:0;border:0;border-radius:0;background:var(--bg-main,var(--bg-card));color:var(--text-main)}
+#vnInvDashboard .vd-head{display:flex;justify-content:space-between;gap:15px;align-items:flex-start;border-bottom:1px solid var(--border-color);padding-bottom:16px;margin-bottom:18px}
+#vnInvDashboard .vd-head h2{font-size:clamp(21px,3vw,30px);margin-bottom:5px;color:var(--primary)}
+#vnInvDashboard .vd-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:12px;align-items:end;padding:16px;border:1px solid var(--border-color);border-radius:12px;background:var(--bg-main,var(--bg-card))}
+#vnInvDashboard #vnInvDashDimLabel[hidden]{display:none}
+#vnInvDashboard .vd-filters label{font-size:12px;font-weight:600;display:grid;gap:5px}
+#vnInvDashboard .vd-filters input,#vnInvDashboard .vd-filters select{width:100%;min-width:0}
+#vnInvDashboard .vd-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,156px),1fr));gap:10px;margin:16px 0}
+#vnInvDashboard .vd-kpi{border:1px solid var(--border-color);border-radius:12px;padding:15px;min-width:0;background:var(--bg-card)}
+#vnInvDashboard .vd-kpi span{font-size:12px;opacity:.8;display:block}
+#vnInvDashboard .vd-kpi strong{font-size:clamp(20px,2vw,28px);display:block;margin-top:7px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#vnInvDashboard .vd-kpi[data-tone=loss]{border-left:4px solid #c43b53}#vnInvDashboard .vd-kpi[data-tone=gain]{border-left:4px solid #259865}
+#vnInvDashboard .vd-box{border:1px solid var(--border-color);border-radius:12px;padding:16px;margin:14px 0;min-width:0}
+#vnInvDashboard .vd-charts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:14px}
+#vnInvDashboard .vd-charts .vd-box{margin:0}
+#vnInvDashboard .vd-bar-row{margin-top:12px;display:grid;gap:5px}
+#vnInvDashboard .vd-label{display:flex;justify-content:space-between;gap:10px;font-size:12px;overflow-wrap:anywhere}
+#vnInvDashboard .vd-track{height:12px;background:var(--border-color);border-radius:7px;overflow:hidden;display:flex}
+#vnInvDashboard .vd-fill{height:100%;background:var(--primary);border-radius:4px}
+#vnInvDashboard .vd-red{background:#c43b53}#vnInvDashboard .vd-green{background:#259865}
+#vnInvDashboard td:nth-child(4){min-width:0;max-width:none;white-space:nowrap}
+#vnInvDashboard td:first-child{min-width:185px;max-width:360px;white-space:normal;overflow-wrap:anywhere}
+#vnInvDashboard .vd-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;margin-top:8px}#vnInvDashboard .vd-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+#vnInvDashboard [hidden]{display:none!important}
+@media(max-width:720px){#vnInvDashboard .vd-charts{grid-template-columns:1fr}}
+
+#vnInvDashboard .vd-shell{padding:clamp(14px,2.1vw,34px);max-width:1920px;margin:0 auto}
+#vnInvDashboard .vd-head{position:sticky;top:0;z-index:10;background:var(--bg-card);padding:14px clamp(14px,2.1vw,34px);margin:0;box-shadow:0 3px 16px #0002;border-top:4px solid var(--primary)}
+#vnInvDashboard .vd-head h2{font-size:clamp(20px,2.4vw,30px)}
+#vnInvDashboard .vd-head-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#vnInvDashboard .vd-kpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px}
+#vnInvDashboard .vd-kpi{min-height:100px;box-shadow:0 2px 5px #0001;display:flex;flex-direction:column;justify-content:space-between}
+#vnInvDashboard .vd-kpi strong{font-size:clamp(21px,2.15vw,30px)}
+#vnInvDashboard .vd-hero-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px;margin:18px 0}
+#vnInvDashboard .vd-hero-kpis .vd-kpi{border-top:4px solid var(--primary);padding:20px;min-height:130px}
+#vnInvDashboard .vd-hero-kpis .vd-kpi[data-tone=loss]{border-top-color:#c43b53;border-left:1px solid var(--border-color)}#vnInvDashboard .vd-hero-kpis .vd-kpi[data-tone=gain]{border-top-color:#259865;border-left:1px solid var(--border-color)}
+#vnInvDashboard .vd-hero-kpis strong{font-size:clamp(26px,3vw,42px)}
+#vnInvDashboard .vd-box{background:var(--bg-card);box-shadow:0 2px 5px #0001;padding:20px;min-width:0}
+#vnInvDashboard .vd-section{margin:26px 0 10px;font-size:19px;color:var(--text-main)}
+#vnInvDashboard .vd-charts{grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));align-items:stretch}
+#vnInvDashboard .vd-title-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+#vnInvDashboard .vd-title-row h3{font-size:16px}
+#vnInvDashboard .vd-bar-row{margin-top:15px}
+#vnInvDashboard .vd-bar-row .vd-label strong{white-space:nowrap;flex:none}
+#vnInvDashboard .vd-pair{display:grid;gap:4px}
+#vnInvDashboard .vd-pair-row{display:grid;grid-template-columns:66px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:11px}
+#vnInvDashboard .vd-pair-row .vd-track{height:10px}
+#vnInvDashboard .vd-initial{background:#dd9b43}
+#vnInvDashboard .vd-final-loss{background:#c43b53}
+#vnInvDashboard .vd-final-gain{background:#259865}
+#vnInvDashboard .vd-table-scroll{overflow:auto;max-height:490px;border:1px solid var(--border-color);border-radius:10px;margin-top:12px}
+#vnInvDashboard .vd-table-scroll table{width:100%;font-size:12px}
+#vnInvDashboard td.vd-negative{color:#b92749;font-weight:700}
+#vnInvDashboard td.vd-positive{color:#16814e;font-weight:700}
+#vnInvDashboard #vnInvDashDetail,#vnInvDashboard #vnInvDashAdjustedDetail{scroll-margin-top:115px}
+#vnInvDashboard .vd-period{font-size:13px;opacity:.82;line-height:1.5;margin:8px 0}
+#vnInvDashboard .vd-note{border-left:3px solid var(--primary);padding:12px 15px;margin:16px 0;background:var(--bg-card);font-size:12px;line-height:1.6}
+#vnInvDashboard .vd-chart-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px}
+#vnInvDashboard .vd-chart-grid .vd-box{margin:0}
+#vnInvDashboard .vd-trend-scroll{max-height:330px;overflow:auto}
+#vnInvDashboard .vd-trend-scroll .vd-bar-row{margin-top:10px}
+@media(max-width:640px){#vnInvDashboard .vd-head{position:static;padding:12px}#vnInvDashboard .vd-box{padding:13px}#vnInvDashboard .vd-hero-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#vnInvDashboard .vd-hero-kpis .vd-kpi{padding:12px;min-height:100px}#vnInvDashboard .vd-head-actions button{font-size:12px}}
+#vnInvRoot [data-inv-step][hidden],#vnInvRoot #vnInvWorkflowNav[hidden]{display:none!important}
+#vnInvRoot #vnInvWorkflow{scroll-margin-top:16px}
+#vnInvRoot .vn-inv-stepper{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:9px;margin:14px 0}
+#vnInvRoot .vn-inv-stepper button{text-align:left;display:grid;gap:5px;min-height:85px;padding:12px;white-space:normal}
+#vnInvRoot .vn-inv-stepper button[aria-current=step]{background:var(--primary);color:white;border-color:var(--primary)}
+#vnInvRoot .vn-inv-stepper button small{font-weight:400;opacity:.9}
+#vnInvRoot .vn-inv-stage-state{font-size:11px;font-weight:700}
+#vnInvRoot .vn-inv-workflow-meta{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+#vnInvRoot .vn-inv-workflow-meta #vnInvSave{margin-left:auto}
+#vnInvRoot .vn-inv-workflow-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#vnInvRoot .vn-inv-config-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:14px;margin:16px 0}
+#vnInvRoot .vn-inv-config-fields label{display:grid;gap:6px;font-size:13px;font-weight:650}
+#vnInvRoot .vn-inv-config-fields input,#vnInvRoot .vn-inv-config-fields select{width:100%;min-width:0}
+#vnInvRoot .vn-inv-config-history{margin-top:12px;display:grid;gap:8px;overflow-wrap:anywhere}
+#vnInvRoot .vn-inv-sap-workspace{display:grid;gap:16px}
+#vnInvRoot .vn-sap-heading,#vnInvRoot .vn-sap-card-head,#vnInvRoot .vn-sap-report-footer,#vnInvRoot .vn-sap-table-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#vnInvRoot .vn-sap-heading p,#vnInvRoot .vn-sap-block>p{margin-top:5px}
+#vnInvRoot .vn-sap-guide{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}
+#vnInvRoot .vn-sap-guide button{display:grid;gap:6px;text-align:left;justify-items:start;white-space:normal;padding:13px}
+#vnInvRoot .vn-sap-guide small{font-weight:400;opacity:.85}
+#vnInvRoot .vn-sap-badge{display:inline-block;padding:4px 8px;border-radius:6px;font-size:11px;font-weight:700;line-height:1.4;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#vnInvRoot .vn-sap-badge[data-state=done]{background:#d8f5e5;color:#07653a}
+#vnInvRoot .vn-sap-badge[data-state=pending]{background:#fff1d8;color:#89500e}
+#vnInvRoot .vn-sap-badge[data-state=neutral]{background:var(--bg-main,var(--bg-card));color:var(--text-main);border:1px solid var(--border-color)}
+#vnInvRoot .vn-sap-block{scroll-margin-top:24px;border:1px solid var(--border-color);border-radius:12px;padding:18px;min-width:0;background:var(--bg-card)}
+#vnInvRoot .vn-sap-block h4{font-size:16px;margin:0;color:var(--primary)}
+#vnInvRoot .vn-sap-report-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}
+#vnInvRoot .vn-sap-card{display:flex;flex-direction:column;align-items:stretch;gap:10px;border:1px solid var(--border-color);border-radius:10px;padding:14px;background:var(--bg-card);min-width:0}
+#vnInvRoot .vn-sap-recount{grid-column:1/-1}
+#vnInvRoot .vn-sap-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#vnInvRoot .vn-sap-recount-fields{grid-template-columns:repeat(4,minmax(0,1fr))}
+#vnInvRoot .vn-sap-fields label,#vnInvRoot .vn-sap-toolbar label,#vnInvRoot .vn-sap-batch-fields label{display:grid;gap:5px;font-size:12px;font-weight:650;min-width:0}
+#vnInvRoot .vn-sap-fields input,#vnInvRoot .vn-sap-toolbar input,#vnInvRoot .vn-sap-batch-fields select{width:100%;min-width:0}
+#vnInvRoot .vn-sap-upload{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;border-color:var(--primary);color:var(--primary);margin-top:2px;white-space:normal}
+#vnInvRoot .vn-sap-upload:has(input:disabled){opacity:.55;cursor:not-allowed}
+#vnInvRoot .vn-sap-help{font-size:12px;margin:6px 0}
+#vnInvRoot .vn-sap-help summary{cursor:pointer;color:var(--primary);font-weight:650}
+#vnInvRoot .vn-sap-help p{margin:8px 0 0}
+#vnInvRoot .vn-sap-report-footer{border-top:1px solid var(--border-color);padding-top:12px;margin-top:14px}
+#vnInvRoot .vn-sap-report-footer>div{flex:1;min-width:min(100%,260px)}
+#vnInvRoot .vn-sap-toolbar{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:16px 0 7px}
+#vnInvRoot .vn-sap-toolbar>label{flex:1;min-width:min(100%,220px)}
+#vnInvRoot .vn-sap-treatment{border:1px solid var(--border-color);border-radius:10px;padding:14px;margin:14px 0;background:var(--bg-main,var(--bg-card))}
+#vnInvRoot .vn-sap-treatment>p{margin:6px 0 12px}
+#vnInvRoot .vn-sap-batch-fields{display:grid;grid-template-columns:minmax(160px,1fr) minmax(180px,2fr) auto;gap:10px;align-items:end}
+#vnInvRoot .vn-sap-batch-fields textarea{min-height:42px;margin:0;resize:vertical}
+#vnInvRoot .vn-sap-table-head{margin-bottom:8px}
+#vnInvRoot .vn-sap-pending-list{list-style:none;padding:0;margin:12px 0;display:grid;gap:7px}
+#vnInvRoot .vn-sap-pending-list li{border-left:3px solid #d39b35;background:var(--bg-main,var(--bg-card));padding:9px 12px;border-radius:4px;font-size:13px}
+#vnInvRoot .vn-sap-pending-list li[data-state=done]{border-color:#23845a}
+@media(max-width:980px){#vnInvRoot .vn-sap-batch-fields{grid-template-columns:repeat(2,minmax(0,1fr))}#vnInvRoot .vn-sap-batch-fields>div{grid-column:1/-1}#vnInvRoot .vn-sap-recount-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){#vnInvRoot .vn-sap-report-grid,#vnInvRoot .vn-sap-batch-fields,#vnInvRoot .vn-sap-fields,#vnInvRoot .vn-sap-recount-fields{grid-template-columns:1fr}#vnInvRoot .vn-sap-block{padding:12px}}
+</style>
+<section id="vnInvRoot" aria-label="Inventários Vonný">
+ <div class="vn-inv-panel vn-inv-hero">
+  <div><span class="vn-inv-kicker"><i class="fa-solid fa-boxes-stacked"></i> CONTROLADORIA / PREVENÇÃO DE PERDAS</span><h2>Inventários Vonný</h2><p class="vn-inv-muted">Contagem de estoque por loja · tratamento de divergências · exportação para Prevenção de Perdas</p></div>
+  <div class="vn-inv-flex"><button id="vnInvWorkflowConfig" type="button"><i class="fa-solid fa-calculator" aria-hidden="true"></i> Centros de custo SAP</button><button id="vnInvDashboardOpen" class="vn-inv-primary" type="button"><i class="fa-solid fa-chart-column" aria-hidden="true"></i> Dashboards de inventários</button></div>
+ </div>
+ <div class="vn-inv-notice"><strong>Acesso administrativo.</strong> Inventários são registrados no banco de produção. Aguarde a confirmação de salvamento antes de fechar o navegador. Envio direto pelas lojas depende da habilitação produtiva da integração.</div>
+ <section class="vn-inv-panel" id="vnInvWorkflow" aria-label="Etapas do inventário"><div class="vn-inv-workflow-meta"><span id="vnInvCenter" class="vn-inv-kicker"></span><strong id="vnInvWorkflowRecord">Nenhum inventário selecionado</strong><button id="vnInvSave" type="button" disabled>Salvar agora</button></div><p id="vnInvSaveState" role="status" class="vn-inv-muted" style="margin-top:10px">Carregando histórico…</p><nav class="vn-inv-stepper" aria-label="Navegação de etapas"><button type="button" data-inv-go="1" aria-current="step"><strong>1. Receber e importar</strong><small>Envios e histórico</small><span class="vn-inv-stage-state" data-inv-stage-state="1">Pendente</span></button><button type="button" data-inv-go="2" disabled><strong>2. Identificar</strong><small>Abrangência e datas</small><span class="vn-inv-stage-state" data-inv-stage-state="2">Pendente</span></button><button type="button" data-inv-go="3" disabled><strong>3. Contagem e recontagem</strong><small>Materiais e divergências</small><span class="vn-inv-stage-state" data-inv-stage-state="3">Pendente</span></button><button type="button" data-inv-go="4" disabled><strong>4. Análise SAP</strong><small>MB51, MB52 e tratamento</small><span class="vn-inv-stage-state" data-inv-stage-state="4">Pendente</span></button><button type="button" data-inv-go="5" disabled><strong>5. Conferir e ajustar</strong><small>Apuração e ajustes SAP</small><span class="vn-inv-stage-state" data-inv-stage-state="5">Pendente</span></button><button type="button" data-inv-go="6" disabled><strong>6. Finalizar</strong><small>Conclusão e exportação</small><span class="vn-inv-stage-state" data-inv-stage-state="6">Pendente</span></button></nav><p id="vnInvMsg" role="status" aria-live="polite"></p></section>
+ <div class="vn-inv-panel" data-inv-step="1">
+  <div class="vn-inv-flex" style="justify-content:space-between"><div><h3>Inventários recebidos das lojas</h3><p class="vn-inv-muted">Assuma um envio para tratar as divergências; o original permanece registrado.</p></div><button id="vnInvRefreshInbox" type="button">Atualizar</button></div>
+  <p id="vnInvInbox" class="vn-inv-muted" role="status">Consultando envios…</p>
+  <div class="vn-inv-flex"><select id="vnInvReceived" aria-label="Inventários recebidos" style="flex:1;min-width:220px"><option value="">Selecione um inventário recebido</option></select><button id="vnInvClaim" type="button" class="vn-inv-primary" disabled>Assumir tratamento</button><button id="vnInvExcludeReceived" type="button" class="vn-inv-exclude" disabled><i class="fa-solid fa-trash-can" aria-hidden="true"></i> Excluir envio</button></div><details id="vnInvExcludedHistory" style="margin-top:12px"><summary>Histórico de envios excluídos</summary><p class="vn-inv-muted">Últimas 50 exclusões. O envio original é preservado para auditoria.</p><div id="vnInvExcludedLog"></div></details>
+ </div>
+ <div class="vn-inv-panel" data-inv-step="1">
+  <div class="vn-inv-flex" style="justify-content:space-between"><div><h3>Importar inventário</h3><p class="vn-inv-muted" style="margin-top:6px">Selecione a planilha padrão preenchida pela loja. A aba <strong>ENVIO PARA PREVENÇÃO DE PERDAS</strong> será lida automaticamente, com contagens e validades. Para iniciar um rascunho manual, importe ou cole o relatório ZPIT SALDO ESTOQUE. Para finalizar é necessária a auditoria de primeira contagem e recontagem da planilha padrão. Até 50.000 registros de uma única loja.</p></div></div>
+  <textarea id="vnInvPaste" aria-label="Colar relatório do SAP" placeholder="Cole o relatório SAP completo ou somente a tabela com as 10 colunas. Não é necessário apagar as linhas iniciais."></textarea>
+  <div class="vn-inv-flex"><button id="vnInvImport" type="button"><i class="fa-solid fa-paste"></i> Importar texto colado</button><label class="vn-inv-file"><i class="fa-solid fa-file-excel"></i> Selecionar planilha / arquivo<input id="vnInvFile" type="file" accept=".xlsx,.csv,.tsv,.txt" aria-label="Importar planilha padrão ou arquivo SAP"></label><button id="vnInvClear" type="button" disabled>Novo inventário</button></div>
+  <div class="vn-inv-flex" style="margin-top:12px"><label for="vnInvHistory">Histórico de inventários</label><select id="vnInvHistory" style="flex:1;min-width:200px"><option value="">Carregando…</option></select><button id="vnInvDelete" type="button" class="vn-inv-exclude" disabled><i class="fa-solid fa-trash-can" aria-hidden="true"></i> Excluir inventário</button></div><details id="vnInvDeletedHistory" style="margin-top:12px"><summary>Histórico de inventários excluídos</summary><p class="vn-inv-muted">Últimas 50 exclusões disponíveis para seu perfil. Registros originais preservados para auditoria.</p><div id="vnInvDeletedLog"></div></details>
+  
+  
+ </div>
+ <div class="vn-inv-panel" data-inv-step="2" hidden><h3>Identificação do inventário</h3><div class="vn-inv-flex" style="margin:12px 0;align-items:flex-end"><label for="vnInvClassification">Abrangência do inventário<select id="vnInvClassification" style="display:block" disabled><option value="">Não informado</option><option value="completo">Completo do fornecedor</option><option value="parcial">Parcial (itens selecionados)</option></select></label><button id="vnInvClassificationSave" type="button" disabled>Salvar abrangência</button><span id="vnInvClassificationStatus" role="status" class="vn-inv-muted"></span></div><p class="vn-inv-muted" style="margin:6px 0 12px">Completo: todos os itens do(s) fornecedor(es) no escopo da loja. Parcial: apenas itens selecionados de um ou vários fornecedores. A classificação é declarada pela Controladoria e não altera a contagem.</p><p class="vn-inv-muted">Horários locais da loja, no mesmo dia. A planilha V10 preenche estes campos automaticamente.</p><div class="vn-inv-flex" style="margin-top:12px;align-items:flex-end">
+ <label>Data do inventário *<input id="vnInvDate" type="date" style="display:block" required></label>
+ <label>Horário da extração do saldo SAP (ZPIT_SALDO_ESTOQUE)*<input id="vnInvExtraction" type="time" step="1" style="display:block" required></label>
+ <label>Horário de início da contagem *<input id="vnInvStart" type="time" step="1" style="display:block" required></label>
+ <label>Horário de término da contagem *<input id="vnInvEnd" type="time" step="1" style="display:block" required></label></div></div>
+ <div class="vn-inv-grid" data-inv-step="3" hidden>
+  <div class="vn-inv-stat"><small>Produtos importados</small><strong id="vnInvTotal">0</strong></div>
+  <div class="vn-inv-stat"><small>Contagens preenchidas</small><strong id="vnInvCounted">0</strong></div>
+  <div class="vn-inv-stat"><small>Entradas / sobras</small><strong id="vnInvEntry">0</strong></div>
+  <div class="vn-inv-stat"><small>Validades pendentes</small><strong id="vnInvMissing">0</strong></div>
+  <div class="vn-inv-stat"><small>Saídas / faltas</small><strong id="vnInvLoss">0</strong></div>
+ </div>
+ <div class="vn-inv-panel" data-inv-step="3" hidden>
+  <div class="vn-inv-flex" style="justify-content:space-between;align-items:flex-start"><div><h3>Contar e tratar as divergências</h3><p class="vn-inv-muted" style="margin-top:6px">Imprima a relação, digite a contagem real e insira as validades quando houver sobra. Os cálculos são automáticos.</p></div><div class="vn-inv-flex"><button id="vnInvPrint" type="button" disabled><i class="fa-solid fa-print"></i> Imprimir relação</button><button id="vnInvBulk" type="button" disabled><i class="fa-solid fa-list-ol"></i> Colar contagens em lote</button></div></div>
+  <progress id="vnInvProgress" value="0" max="100" aria-label="Progresso da contagem"></progress><p id="vnInvProgressText" class="vn-inv-muted"></p>
+  <div class="vn-inv-flex" style="margin:16px 0 12px">
+   <button type="button" data-inv-view="count" aria-pressed="true">Contagem</button><button type="button" data-inv-view="validity" aria-pressed="false">Inserir validades</button><button type="button" data-inv-view="final" aria-pressed="false">Envio para Prevenção de Perdas</button>
+  </div>
+  <div class="vn-inv-flex" style="margin-bottom:12px"><input id="vnInvSearch" type="search" placeholder="Buscar EAN, material, descrição..." aria-label="Buscar produto" style="flex:1;min-width:180px"><select id="vnInvStatus" aria-label="Filtrar situação"><option value="all">Todas as situações</option><option>Pendente contagem</option><option>Pendente validade</option><option>Entrada</option><option>Saída</option><option>Sem divergência</option></select></div>
+  <div class="vn-inv-table-wrap"><table><thead><tr id="vnInvHead"></tr></thead><tbody id="vnInvBody"></tbody></table></div>
+  <div class="vn-inv-flex" style="justify-content:space-between;margin-top:12px"><button id="vnInvPrev" type="button" disabled>Anterior</button><span id="vnInvPage" class="vn-inv-muted"></span><button id="vnInvNext" type="button" disabled>Próxima</button></div>
+ </div>
+ <div class="vn-inv-panel" hidden style="display:none" aria-hidden="true"><h3>3. Analisar vendas do dia</h3><p class="vn-inv-muted">Importe o relatório SAP de vendas (movimento 251). O sistema cruza centro, material e depósito. Uma venda durante a contagem não comprova se ocorreu antes ou depois da contagem daquele produto.</p><div class="vn-inv-flex" style="margin-top:12px"><label class="vn-inv-file"><i class="fa-solid fa-file-excel"></i> Importar vendas SAP<input id="vnInvSalesFile" type="file" accept=".xlsx" disabled></label></div><div id="vnInvSalesResult" style="margin-top:12px"></div></div>
+ <div class="vn-inv-panel vn-inv-sap-workspace" data-inv-step="4" hidden>
+  <div class="vn-sap-heading"><div><h3>Analisar movimentações e estoques SAP por material</h3><p class="vn-inv-muted">Siga a sequência abaixo. Os relatórios são evidências para a análise; nenhum ajuste é lançado automaticamente no SAP.</p></div><span id="vnInvSapMode" class="vn-sap-badge" data-state="pending" role="status">Aguardando inventário</span></div>
+  <nav class="vn-sap-guide" aria-label="Roteiro da análise SAP">
+   <button type="button" data-sap-jump="vnInvSapReports"><strong>1. Preparar relatórios</strong><small>MB51, MB52 e recontagem</small><span class="vn-sap-badge" id="vnInvSapReportsState" data-state="pending">Pendente</span></button>
+   <button type="button" data-sap-jump="vnInvSapReview"><strong>2. Conferir materiais</strong><small>Valores, movimentações e depósitos</small><span class="vn-sap-badge" id="vnInvSapReviewState" data-state="pending">Pendente</span></button>
+   <button type="button" data-sap-jump="vnInvSapPending"><strong>3. Revisar pendências</strong><small>Justificativas e próximos passos</small><span class="vn-sap-badge" id="vnInvSapPendingState" data-state="pending">Pendente</span></button>
+  </nav>
+  <section class="vn-sap-block" id="vnInvSapReports" aria-labelledby="vnInvSapReportsTitle">
+   <h4 id="vnInvSapReportsTitle">1. Preparar os relatórios SAP</h4><p class="vn-inv-muted">Confira o período e a identificação da recontagem. Os relatórios importados e a sua situação ficam visíveis abaixo.</p>
+   <div class="vn-sap-report-grid">
+    <article class="vn-sap-card"><div class="vn-sap-card-head"><strong>MB51 — Movimentações</strong><span id="vnInvSapMb51State" class="vn-sap-badge" data-state="pending">Pendente</span></div><p class="vn-inv-muted">Informe o intervalo da data do inventário até a data de extração.</p><div class="vn-sap-fields"><label>Data inicial<input id="vnInvSapFrom" type="date"></label><label>Data final<input id="vnInvSapTo" type="date"></label></div><label class="vn-inv-file vn-sap-upload"><i class="fa-solid fa-file-excel" aria-hidden="true"></i> Importar MB51<input id="vnInvSapMb51" type="file" accept=".xlsx"></label><details class="vn-sap-help"><summary>Códigos de movimentação necessários</summary><p class="vn-inv-muted">311, 312, 251, 252, 201, 202, 122, 123, Z38, Z40, 913, 914, 861, 862, 863 e 864. Extraia todos os movimentos do período. O relatório pode conter somente os códigos efetivamente registrados.</p></details></article>
+    <article class="vn-sap-card"><div class="vn-sap-card-head"><strong>MB52 — Estoque por depósito</strong><span id="vnInvSapMb52State" class="vn-sap-badge" data-state="pending">Pendente</span></div><p class="vn-inv-muted">Importe o estoque por depósito para confrontar as quantidades e as movimentações dos materiais.</p><label class="vn-inv-file vn-sap-upload"><i class="fa-solid fa-file-excel" aria-hidden="true"></i> Importar MB52<input id="vnInvSapMb52" type="file" accept=".xlsx"></label></article>
+    <article class="vn-sap-card vn-sap-recount"><div class="vn-sap-card-head"><strong>Saldo SAP e identificação da recontagem</strong><span id="vnInvSapRecountState" class="vn-sap-badge" data-state="pending">Pendente</span></div><p id="vnInvSapRecountHelp" class="vn-inv-muted">Quando houver divergências iniciais, confirme a data, os horários e o saldo SAP da recontagem.</p><div class="vn-sap-fields vn-sap-recount-fields"><label>Data da recontagem<input id="vnInvSapRecountDate" type="date"></label><label>Hora da extração SAP<input id="vnInvSapRecountExtract" type="time" step="1"></label><label>Início da recontagem<input id="vnInvSapRecountStart" type="time" step="1"></label><label>Término da recontagem<input id="vnInvSapRecountEnd" type="time" step="1"></label></div><label class="vn-inv-file vn-sap-upload"><i class="fa-solid fa-file-excel" aria-hidden="true"></i> Importar saldo SAP da recontagem<input id="vnInvSapFresh" type="file" accept=".xlsx"></label></article>
+   </div>
+   <div class="vn-sap-report-footer"><div><p class="vn-inv-muted">O período MB51 também é gravado na importação confirmada. Alterar dados já importados pode invalidar o relatório correspondente.</p><p id="vnInvSapStatus" tabindex="-1" role="status" class="vn-inv-muted"></p></div><button id="vnInvSapPeriod" type="button" class="vn-inv-primary">Salvar período / identificação</button></div>
+  </section>
+  <section class="vn-sap-block" id="vnInvSapReview" aria-labelledby="vnInvSapReviewTitle">
+   <h4 id="vnInvSapReviewTitle">2. Conferir os materiais e registrar o tratamento</h4><p class="vn-inv-muted">Compare as divergências apuradas com o que foi efetivamente classificado como Ajustado SAP.</p>
+    <div id="vnInvSapValueSummary" hidden style="margin:12px 0"><h4 style="margin:0">Divergência financeira apurada</h4><div class="vn-inv-grid" style="margin:8px 0"><div class="vn-inv-stat"><small>Entradas / sobras</small><strong id="vnInvSapValuePositive"></strong></div><div class="vn-inv-stat"><small>Saídas / faltas</small><strong id="vnInvSapValueNegative"></strong></div><div class="vn-inv-stat"><small>Saldo líquido</small><strong id="vnInvSapValueNet"></strong></div></div><p id="vnInvSapValueNote" class="vn-inv-muted" role="status"></p><section aria-labelledby="vnInvSapAdjustedTitle" style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border-color)"><h4 id="vnInvSapAdjustedTitle" style="margin:0">Divergência financeira — Ajustado SAP</h4><div class="vn-inv-grid" style="margin:8px 0"><div class="vn-inv-stat"><small>Entradas / sobras ajustadas</small><strong id="vnInvSapAdjustedPositive"></strong></div><div class="vn-inv-stat"><small>Saídas / faltas ajustadas</small><strong id="vnInvSapAdjustedNegative"></strong></div><div class="vn-inv-stat"><small>Saldo líquido ajustado</small><strong id="vnInvSapAdjustedNet"></strong></div></div><p id="vnInvSapAdjustedNote" class="vn-inv-muted" role="status"></p></section></div>
+
+   <div class="vn-sap-toolbar">
+    <label>Buscar material<input id="vnInvSapSearch" type="search" placeholder="Código ou descrição"></label>
+    <div class="vn-inv-flex"><button id="vnInvZeroMoves" type="button" aria-pressed="false" disabled>Ocultar zeros — movimentações</button><button id="vnInvZeroDeps" type="button" aria-pressed="false" disabled>Ocultar zeros — depósitos</button></div>
+   </div><p class="vn-inv-muted">Ocultar zeros afeta apenas colunas totalmente zeradas no inventário.</p>
+   <details class="vn-sap-help"><summary>Como interpretar a tabela de movimentações</summary><p class="vn-inv-muted">Uma linha por material. As colunas mostram depósitos de saída e entrada em todo o período MB51. “Para” identifica transferências internas vinculadas por documento SAP; sem vínculo suficiente não se atribui destino. Movimentações durante a recontagem (ou primeira contagem sem divergência) são identificadas separadamente. Uma transferência interna não é compensada nem tratada como perda ou sobra. Os horários MB51 são horários de registro no SAP, não necessariamente da operação.</p></details>
+   <div class="vn-sap-treatment"><div class="vn-sap-card-head"><strong>Tratamento em lote (opcional)</strong><span id="vnInvSelected" role="status" class="vn-sap-badge" data-state="neutral">0 materiais selecionados</span></div><p class="vn-inv-muted">Marque os materiais na tabela abaixo, escolha a situação e/ou a justificativa e clique em Aplicar. A seleção permanece entre páginas. “Ajustado SAP” registra a decisão, não executa lançamento no SAP.</p>
+    <div class="vn-sap-batch-fields"><label for="vnInvBatchStatus">Situação dos selecionados<select id="vnInvBatchStatus" disabled><option value="">Manter situação atual</option><option value="__clear__">Sem classificação</option><option value="Autorizado para ajuste SAP">Autorizado para ajuste SAP</option><option>Ajustado SAP</option><option>Não ajustado</option><option>Em análise</option></select></label><label for="vnInvBatchNote">Justificativa comum (opcional)<textarea id="vnInvBatchNote" rows="2" maxlength="2000" placeholder="Em branco, mantém as justificativas existentes" disabled></textarea></label><div class="vn-inv-flex"><button id="vnInvClearSelection" type="button" disabled>Limpar seleção</button><button id="vnInvBatchApply" class="vn-inv-primary" type="button" disabled>Aplicar aos selecionados</button></div></div>
+   </div>
+   <div class="vn-sap-table-head"><div class="vn-inv-flex"><span class="vn-inv-sap-highlight vn-inv-sap-in" style="padding:3px 8px;border-radius:4px">+ Entrada</span><span class="vn-inv-sap-highlight vn-inv-sap-out" style="padding:3px 8px;border-radius:4px">− Saída</span><span class="vn-inv-muted">— Dados não confirmados</span></div><p id="vnInvSapTableHint" class="vn-inv-muted">Deslize a tabela na horizontal para ver depósitos, alertas, valores e decisões. Você também pode tratar cada material individualmente nas últimas colunas.</p></div>
+    <p id="vnInvSapRenderError" role="alert" hidden></p><p id="vnInvSapPage" class="vn-inv-muted"></p><div id="vnInvSapGrid" class="vn-inv-table-wrap" style="overflow:auto;max-height:65vh"></div><style>.vn-inv-sap-highlight{background:#fff0a6!important;color:#533a00!important}.vn-inv-move-route{min-width:72px;line-height:1.35;white-space:nowrap}.vn-inv-move-route+.vn-inv-move-route{border-top:1px solid #d8c77d;margin-top:5px;padding-top:5px}.vn-inv-move-direction{color:#533a00;font-size:11px;font-weight:400}.vn-inv-move-window{display:block;font-size:11px;font-weight:400;color:#533a00;margin-top:4px;white-space:nowrap}.vn-inv-sap-in{color:#176939!important;font-weight:700}.vn-inv-sap-out{color:#1747a6!important;font-weight:700}#vnInvSapGrid th,#vnInvSapGrid td{white-space:nowrap}#vnInvSapGrid table{--vn-freeze-check:44px;--vn-freeze-material:100px;--vn-freeze-desc:240px}#vnInvSapGrid :is(th,td):nth-child(-n+3){position:sticky;box-sizing:border-box;z-index:2;background:var(--vn-inv-surface,var(--card-bg,#fff));color:var(--text-color,#333)}#vnInvSapGrid :is(th,td):nth-child(1){left:0;width:var(--vn-freeze-check);min-width:var(--vn-freeze-check);max-width:var(--vn-freeze-check)}#vnInvSapGrid :is(th,td):nth-child(2){left:var(--vn-freeze-check);width:var(--vn-freeze-material);min-width:var(--vn-freeze-material);max-width:var(--vn-freeze-material)}#vnInvSapGrid :is(th,td):nth-child(3){left:calc(var(--vn-freeze-check) + var(--vn-freeze-material));width:var(--vn-freeze-desc);min-width:var(--vn-freeze-desc);max-width:var(--vn-freeze-desc);white-space:normal;overflow-wrap:anywhere;box-shadow:3px 0 5px -3px #0005}#vnInvSapGrid thead th:nth-child(-n+3){z-index:4;top:0;background:var(--primary);color:#fff}#vnInvRoot #vnInvSapGrid :is(th,td):first-child{text-align:center;padding:8px 4px}#vnInvRoot #vnInvSapGrid :is(th,td):first-child input[type=checkbox]{appearance:auto;-webkit-appearance:checkbox;display:inline-block;width:18px;min-width:18px;max-width:18px;height:18px;min-height:18px;padding:0;margin:0;vertical-align:middle;opacity:1;visibility:visible;accent-color:var(--primary);cursor:pointer} #vnInvSapGrid td:last-child textarea{min-width:220px}#vnInvSapGrid td:nth-last-child(4){white-space:normal;min-width:240px}#vnInvRoot .vn-inv-value{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}#vnInvRoot .vn-inv-value small{display:block;margin-top:4px;font-size:11px}#vnInvRoot .vn-inv-stat strong.vn-inv-value{font-size:clamp(18px,2vw,25px);padding:6px 9px;border-radius:6px;text-align:left;white-space:normal;overflow-wrap:anywhere}#vnInvRoot .vn-inv-value.vn-inv-entry{color:#07653a}#vnInvRoot .vn-inv-value.vn-inv-loss{color:#a51d32}#vnInvRoot .vn-inv-value.vn-inv-equal{color:#174f91}#vnInvSapGrid td:nth-last-child(2) select{min-width:145px}.vn-inv-batch-treatment label{display:block}.vn-inv-batch-treatment textarea{width:100%;min-height:54px}</style>
+
+   <div class="vn-inv-flex"><button id="vnInvSapPrev" type="button" disabled>Anterior</button><button id="vnInvSapNext" type="button" disabled>Próxima</button></div>
+  </section>
+  <section class="vn-sap-block" id="vnInvSapPending" aria-labelledby="vnInvSapPendingTitle">
+   <h4 id="vnInvSapPendingTitle">3. Revisar pendências antes de avançar</h4><p class="vn-inv-muted">Verifique as pendências do inventário completo, não apenas dos materiais exibidos na página. A etapa seguinte é Conferir e ajustar, onde ficam o parecer, a confirmação SAP e os ajustes autorizados.</p>
+   <ul id="vnInvSapPendingList" class="vn-sap-pending-list" aria-live="polite"></ul>
+   <div class="vn-inv-flex"><button type="button" data-sap-jump="vnInvSapReports">Voltar aos relatórios</button><button type="button" data-sap-jump="vnInvSapReview">Voltar aos materiais</button><button type="button" class="vn-inv-primary" id="vnInvSapNextStage">Ir para Conferir e ajustar →</button></div>
+  </section>
+ </div>
+ <div class="vn-inv-panel" data-inv-step="5" hidden><h3>Apuração da Controladoria / Prevenção</h3><p class="vn-inv-muted">A divergência física é preservada. Vendas são evidências para análise; não há compensação automática.</p><div class="vn-inv-flex"><button id="vnInvConfirmSales" type="button" disabled>Confirmar conferência SAP</button><span id="vnInvSalesConfirmed" role="status"></span></div><p id="vnInvTreatmentCount" class="vn-inv-muted"></p><div id="vnInvReasons" class="vn-inv-table-wrap"></div><div class="vn-inv-flex"><button id="vnInvReasonPrev" type="button" disabled>Anterior</button><button id="vnInvReasonNext" type="button" disabled>Próxima</button></div><label for="vnInvOpinion">Parecer da Controladoria / Prevenção</label><textarea id="vnInvOpinion" rows="4" maxlength="10000" disabled placeholder="Registre a análise e os ajustes realizados."></textarea><button id="vnInvTreatmentSave" type="button" disabled>Salvar tratamento</button></div>
+ <div class="vn-inv-panel" data-inv-step="6" hidden><div class="vn-inv-flex" style="justify-content:space-between"><div><h3>Finalizar inventário</h3><p id="vnInvFinalHint" class="vn-inv-muted" style="margin-top:6px"></p></div><button id="vnInvExport" class="vn-inv-primary" type="button" disabled><i class="fa-solid fa-file-excel"></i> Gerar Excel para Prevenção</button><div class="vn-inv-flex"><button id="vnInvReopen" type="button" hidden disabled><i class="fa-solid fa-lock-open" aria-hidden="true"></i> Reabrir inventário</button><button id="vnInvFinalize" class="vn-inv-primary" type="button" disabled>Finalizar inventário</button></div></div><details id="vnInvReopenHistory" hidden style="margin-top:16px"><summary>Histórico de reaberturas</summary><div id="vnInvReopenLog"></div></details></div>
+<section class="vn-inv-panel vn-inv-workflow-footer" id="vnInvWorkflowNav"><button type="button" id="vnInvWorkflowPrev" disabled>← Anterior</button><strong id="vnInvWorkflowStage">Etapa 1 de 6</strong><button type="button" class="vn-inv-primary" id="vnInvWorkflowNext" disabled>Próxima etapa →</button></section>
+ <dialog id="vnInvExcludeDialog" aria-labelledby="vnInvExcludeTitle"><h3 id="vnInvExcludeTitle">Excluir envio de inventário</h3><p id="vnInvExcludeTarget" style="font-weight:700;margin:10px 0"></p><p class="vn-inv-muted">O envio selecionado sairá da fila e não poderá ser assumido. O original e a justificativa serão preservados. Esta ação não exclui inventários já assumidos e não altera o SAP.</p><label for="vnInvExcludeReason">Justificativa obrigatória</label><textarea id="vnInvExcludeReason" minlength="5" maxlength="2000" placeholder="Ex.: envio duplicado ou incorreto"></textarea><p id="vnInvExcludeError" role="alert" style="color:var(--primary);margin:8px 0"></p><div class="vn-inv-flex" style="justify-content:flex-end"><button id="vnInvExcludeCancel" type="button">Cancelar</button><button id="vnInvExcludeApply" class="vn-inv-exclude" type="button">Confirmar exclusão</button></div></dialog>
+<style>#vnInvRoot button.vn-inv-exclude{color:#a51d32;background:#ffe2e5;border-color:#e6aab5}#vnInvRoot button.vn-inv-exclude:hover:not(:disabled){color:#fff;background:#a51d32;border-color:#a51d32}</style>
+<dialog id="vnInvDeleteDialog" aria-labelledby="vnInvDeleteTitle"><h3 id="vnInvDeleteTitle">Excluir inventário</h3><p id="vnInvDeleteTarget" style="font-weight:700;margin:8px 0"></p><p class="vn-inv-muted">O inventário será retirado do histórico ativo e dos dashboards. Os dados originais ficam preservados para auditoria. A exclusão não estorna lançamentos no SAP e não pode ser desfeita por esta tela.</p><label for="vnInvDeleteReason">Justificativa obrigatória</label><textarea id="vnInvDeleteReason" maxlength="2000" minlength="5" placeholder="Informe o motivo da exclusão"></textarea><p id="vnInvDeleteError" role="alert" style="color:var(--primary);margin:8px 0"></p><div class="vn-inv-flex" style="justify-content:flex-end"><button id="vnInvDeleteCancel" type="button">Cancelar</button><button id="vnInvDeleteApply" class="vn-inv-exclude" type="button">Confirmar exclusão</button></div></dialog>
+<dialog id="vnInvReopenDialog" aria-labelledby="vnInvReopenTitle"><h3 id="vnInvReopenTitle">Reabrir inventário finalizado</h3><p class="vn-inv-muted" style="margin:8px 0">O inventário voltará para Em andamento e ficará fora do dashboard até ser finalizado novamente. Os dados, os ajustes registrados e o responsável serão preservados. Será necessário confirmar novamente a conferência SAP. A reabertura não estorna lançamentos no SAP.</p><label for="vnInvReopenReason">Justificativa obrigatória</label><textarea id="vnInvReopenReason" maxlength="2000" minlength="5" placeholder="Informe o motivo da reabertura"></textarea><p id="vnInvReopenError" role="alert" style="color:var(--primary);margin:8px 0"></p><div class="vn-inv-flex" style="justify-content:flex-end"><button id="vnInvReopenCancel" type="button">Cancelar</button><button id="vnInvReopenApply" class="vn-inv-primary" type="button">Confirmar reabertura</button></div></dialog>
+<style>#vnInvRoot .vn-inv-reopen-event{border-top:1px solid var(--border-color);padding:10px 0;overflow-wrap:anywhere}#vnInvRoot .vn-inv-reopen-event p{margin:4px 0}</style>
+<dialog id="vnInvDashProductDialog" aria-labelledby="vnInvDashProductTitle" style="width:min(1100px,94vw);max-width:none;max-height:85vh;overflow:auto"><div class="vn-inv-flex" style="justify-content:space-between"><h3 id="vnInvDashProductTitle">Produtos inventariados</h3><button id="vnInvDashProductClose" type="button">Voltar</button></div><p id="vnInvDashProductStatus" class="vn-inv-muted" role="status" style="margin:12px 0"></p><div class="vn-inv-table-wrap" style="max-height:60vh"><table><thead><tr><th>Cód. produto</th><th>Descrição</th><th>Data do inventário</th><th>Finalizado em</th><th>Loja</th><th>Abrangência</th></tr></thead><tbody id="vnInvDashProductBody"></tbody></table></div><div class="vn-inv-flex" style="margin-top:14px;justify-content:flex-end"><button id="vnInvDashProductPrev" type="button" disabled>Anterior</button><span id="vnInvDashProductPage" class="vn-inv-muted"></span><button id="vnInvDashProductNext" type="button" disabled>Próxima</button></div></dialog>
+<dialog id="vnInvDashboard" aria-labelledby="vnInvDashTitle">
+<div class="vd-head"><div><h2 id="vnInvDashTitle"><i class="fa-solid fa-chart-line" aria-hidden="true"></i> Painel gerencial de inventários</h2><p class="vn-inv-muted">Controladoria / Prevenção · ajustes SAP registrados nos inventários finalizados</p></div><div class="vd-head-actions"><button id="vnInvDashClose" type="button"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Voltar aos inventários</button></div></div>
+<div class="vd-shell">
+<div class="vn-inv-flex" style="margin-bottom:14px" aria-label="Visão do painel"><button type="button" class="vn-inv-active" data-vd-mode="adjusted" aria-pressed="true"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Ajustes realizados</button><button type="button" data-vd-mode="technical" aria-pressed="false"><i class="fa-solid fa-magnifying-glass-chart" aria-hidden="true"></i> Análise detalhada (inicial × final)</button><button type="button" data-vd-mode="coverage" aria-pressed="false"><i class="fa-solid fa-list-check" aria-hidden="true"></i> Fornecedores inventariados</button></div>
+<div class="vn-inv-flex" style="margin-bottom:12px;align-items:center" aria-label="Abrangência dos inventários"><strong style="margin-right:6px">Abrangência:</strong><button type="button" class="vn-inv-active" data-vd-type="completo" aria-pressed="true"><i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i> Fornecedor completo</button><button type="button" data-vd-type="parcial" aria-pressed="false"><i class="fa-solid fa-list" aria-hidden="true"></i> Inventários parciais</button><button type="button" data-vd-type="nao_informado" aria-pressed="false">Sem classificação</button></div>
+<form id="vnInvDashFilters" class="vd-filters">
+<label>Escopo<select id="vnInvDashScope"><option value="all">Todos os finalizados</option><option value="current">Inventário selecionado</option></select></label>
+<label>Loja / centro<input id="vnInvDashLoja" maxlength="20" placeholder="Todas"></label>
+<label>Ano<input id="vnInvDashYear" type="number" min="1000" max="9999" step="1" placeholder="Todos os anos"></label>
+<label>Mês<select id="vnInvDashMonth"><option value="">Todos os meses</option><option value="1">Janeiro</option><option value="2">Fevereiro</option><option value="3">Março</option><option value="4">Abril</option><option value="5">Maio</option><option value="6">Junho</option><option value="7">Julho</option><option value="8">Agosto</option><option value="9">Setembro</option><option value="10">Outubro</option><option value="11">Novembro</option><option value="12">Dezembro</option></select></label>
+<label>Data inicial<input id="vnInvDashDe" type="date"></label><label>Data final<input id="vnInvDashAte" type="date"></label>
+<label id="vnInvDashDimLabel">Agrupar por<select id="vnInvDashDim"><option value="loja">Loja</option><option value="produto">Produto</option><option value="fornecedor">Fornecedor</option><option value="fornecedor_data">Fornecedor por data / loja</option><option value="grupo">Grupo de mercadoria</option><option value="deposito">Depósito</option><option value="situacao">Situação Prevenção</option><option value="data">Data do inventário</option><option value="inventario">Inventário</option></select></label>
+<label>Pesquisar<input id="vnInvDashBusca" type="search" maxlength="120" placeholder="Produto, fornecedor, grupo…"></label>
+<button class="vn-inv-primary" type="submit" id="vnInvDashApply"><i class="fa-solid fa-filter" aria-hidden="true"></i> Aplicar filtros</button><button type="button" id="vnInvDashReset">Limpar filtros</button></form>
+<p class="vn-inv-muted" style="margin-top:8px">Ano e mês usam a data do inventário. Se também informar datas específicas, será usado o período em comum. Selecionar um mês sem ano preenche o ano atual.</p>
+<p id="vnInvDashStatus" class="vd-period" role="status" aria-live="polite"></p>
+<div id="vnInvDashCoverage" hidden>
+<div class="vd-hero-kpis" id="vnInvDashCoverageKpis"></div>
+<section class="vd-box"><div class="vd-title-row"><div><h3>Fornecedores inventariados</h3><p class="vn-inv-muted">Fornecedores vinculados aos materiais dos inventários finalizados da abrangência selecionada, inclusive sem divergência e sem ajuste. Ordem alfabética. Vínculos múltiplos aparecem em cada fornecedor; os totais gerais não duplicam materiais. O cadastro atual identifica os fornecedores. Tempo decorrido desde a última finalização efetiva do fornecedor no recorte: dias totais, meses completos e anos completos. As datas do inventário continuam indicando a contagem; filtros usam a data do inventário. A contagem parcial não atualiza a última finalização de inventário completo; registros sem classificação ficam separados.</p></div><div class="vn-inv-flex"><button id="vnInvDashCoveragePrev" type="button">Anterior</button><span id="vnInvDashCoveragePage" class="vn-inv-muted"></span><button id="vnInvDashCoverageNext" type="button">Próxima</button></div></div>
+<div class="vd-table-scroll"><table><thead><tr><th>Cód. fornecedor</th><th>Fornecedor</th><th>Primeiro inventário</th><th>Último inventário</th><th>Última finalização</th><th>Dias desde finalização</th><th>Meses completos</th><th>Anos completos</th><th>Tipo de inventário</th><th>Inventários</th><th>Lojas</th><th>Materiais distintos</th><th>Registros de material por inventário</th><th>Produtos</th></tr></thead><tbody id="vnInvDashCoverageBody"></tbody></table></div></section></div>
+<div id="vnInvDashAdjustedContent" hidden>
+<div class="vd-hero-kpis" id="vnInvDashAdjustedHero"></div>
+<div class="vd-kpis" id="vnInvDashAdjustedKpis"></div>
+<p class="vd-note" id="vnInvDashAdjustedNote"></p>
+<h3 class="vd-section">Ajustes por fornecedor</h3>
+<section class="vd-box"><div class="vd-title-row"><div><h3>Fornecedores com ajustes registrados</h3><p class="vn-inv-muted">Até 12 fornecedores ou conjuntos de fornecedores, por quantidade de materiais ajustados.</p></div><button type="button" data-vd-dim="fornecedor">Ver todos</button></div><div class="vd-table-scroll"><table><thead><tr><th>Fornecedor</th><th>Primeiro inventário</th><th>Último inventário</th><th>Inventários</th><th>Lojas</th><th>Materiais</th><th>Saídas (un.)</th><th>Saídas (R$)</th><th>Entradas (un.)</th><th>Entradas (R$)</th><th>Resultado líquido (R$)</th></tr></thead><tbody id="vnInvDashAdjustedSuppliers"></tbody></table></div></section>
+<div class="vd-charts"><section class="vd-box"><div class="vd-title-row"><h3>Saídas / perdas por fornecedor</h3><button type="button" data-vd-dim="fornecedor">Detalhar</button></div><div id="vnInvDashAdjustedLoss"></div></section><section class="vd-box"><div class="vd-title-row"><h3>Entradas / sobras por fornecedor</h3><button type="button" data-vd-dim="fornecedor">Detalhar</button></div><div id="vnInvDashAdjustedGain"></div></section></div>
+<section class="vd-box"><div class="vd-title-row"><div><h3>Histórico de ajustes por fornecedor</h3><p class="vn-inv-muted">Data do inventário, loja e fornecedor. Até 20 recortes recentes.</p></div><button type="button" data-vd-dim="fornecedor_data">Histórico completo</button></div><div class="vd-table-scroll"><table><thead><tr><th>Data / loja / fornecedor</th><th>Materiais ajustados</th><th>Saídas (un.)</th><th>Saídas (R$)</th><th>Entradas (un.)</th><th>Entradas (R$)</th><th>Resultado líquido (R$)</th></tr></thead><tbody id="vnInvDashAdjustedDates"></tbody></table></div></section>
+<h3 class="vd-section">Desempenho dos ajustes</h3>
+<div class="vd-chart-grid">
+<section class="vd-box"><div class="vd-title-row"><h3>Por loja</h3><button type="button" data-vd-dim="loja">Ver lojas</button></div><div class="vd-legend"><span><i class="vd-red"></i>Saídas</span><span><i class="vd-green"></i>Entradas</span></div><div id="vnInvDashAdjustedStores"></div></section>
+<section class="vd-box"><div class="vd-title-row"><h3>Por grupo de mercadoria</h3><button type="button" data-vd-dim="grupo">Ver grupos</button></div><div class="vd-legend"><span><i class="vd-red"></i>Saídas</span><span><i class="vd-green"></i>Entradas</span></div><div id="vnInvDashAdjustedGroups"></div></section>
+<section class="vd-box"><div class="vd-title-row"><h3>Por produto</h3><button type="button" data-vd-dim="produto">Ver produtos</button></div><div class="vd-legend"><span><i class="vd-red"></i>Saídas</span><span><i class="vd-green"></i>Entradas</span></div><div id="vnInvDashAdjustedProducts"></div></section>
+<section class="vd-box"><h3>Evolução por data do inventário</h3><div class="vd-legend"><span><i class="vd-red"></i>Saídas</span><span><i class="vd-green"></i>Entradas</span></div><div id="vnInvDashAdjustedTrend" class="vd-trend-scroll"></div></section></div>
+<section class="vd-box" id="vnInvDashAdjustedDetail"><div class="vd-title-row"><div><h3 id="vnInvDashAdjustedTitle">Detalhamento de ajustes</h3><p class="vn-inv-muted">Somente materiais com ajuste SAP registrado e quantidade de ajuste diferente de zero.</p></div><div class="vn-inv-flex"><button id="vnInvDashAdjustedPrev" type="button">Anterior</button><span id="vnInvDashAdjustedPage" class="vn-inv-muted"></span><button id="vnInvDashAdjustedNext" type="button">Próxima</button></div></div>
+<div class="vd-table-scroll"><table><thead><tr><th>Grupo</th><th>Primeira data</th><th>Última data</th><th>Inventários</th><th>Lojas</th><th>Materiais ajustados</th><th>Registros de ajuste</th><th>Saídas (un.)</th><th>Saídas (R$)</th><th>Entradas (un.)</th><th>Entradas (R$)</th><th>Saldo líquido (un.)</th><th>Resultado líquido (R$)</th></tr></thead><tbody id="vnInvDashAdjustedBody"></tbody></table></div></section>
+</div>
+<div id="vnInvDashContent" hidden><h3 class="vd-section">Análise técnica · todos os materiais inventariados</h3>
+<div class="vd-hero-kpis" id="vnInvDashHeroKpis"></div>
+<div class="vd-kpis" id="vnInvDashKpis"></div>
+<p class="vd-note" id="vnInvDashNotes"></p>
+<h3 class="vd-section">Fornecedores inventariados</h3>
+<section class="vd-box"><div class="vd-title-row"><div><h3>Cobertura e resultado por fornecedor</h3><p class="vn-inv-muted">Até 12 fornecedores ou conjuntos de fornecedores, por volume de linhas. Valores de faltas antes e após a recontagem.</p></div><button type="button" data-vd-dim="fornecedor">Ver todos os fornecedores</button></div>
+<div class="vd-table-scroll"><table><thead><tr><th>Fornecedor</th><th>Primeiro inventário</th><th>Último inventário</th><th>Inventários</th><th>Lojas</th><th>Materiais</th><th>Linhas</th><th>Faltas iniciais (un.)</th><th>Faltas iniciais (R$)</th><th>Faltas finais (un.)</th><th>Faltas finais (R$)</th><th>Sobras finais (R$)</th><th>Acuracidade</th></tr></thead><tbody id="vnInvDashSupplierBody"></tbody></table></div></section>
+<div class="vd-charts">
+<section class="vd-box"><div class="vd-title-row"><h3>Faltas por fornecedor</h3><button type="button" data-vd-dim="fornecedor">Detalhar</button></div><p class="vn-inv-muted">Primeira contagem e resultado final · R$ estimado</p><div id="vnInvDashSupplierLoss"></div></section>
+<section class="vd-box"><div class="vd-title-row"><h3>Sobras por fornecedor</h3><button type="button" data-vd-dim="fornecedor">Detalhar</button></div><p class="vn-inv-muted">Primeira contagem e resultado final · R$ estimado</p><div id="vnInvDashSupplierGain"></div></section></div>
+<section class="vd-box"><div class="vd-title-row"><div><h3>Histórico por fornecedor, data e loja</h3><p class="vn-inv-muted">Últimos 20 recortes de data / loja / fornecedor, com as respectivas faltas e sobras.</p></div><button type="button" data-vd-dim="fornecedor_data">Consultar histórico completo</button></div><div class="vd-table-scroll"><table><thead><tr><th>Data / loja / fornecedor</th><th>Inventários</th><th>Materiais</th><th>Faltas iniciais (un.)</th><th>Faltas iniciais (R$)</th><th>Faltas finais (un.)</th><th>Faltas finais (R$)</th><th>Sobras finais (R$)</th></tr></thead><tbody id="vnInvDashSupplierDates"></tbody></table></div></section>
+<h3 class="vd-section">Desempenho e evolução</h3>
+<div class="vd-charts"><section class="vd-box"><h3>Primeira contagem × resultado final</h3><p class="vn-inv-muted">Divergência absoluta em unidades (faltas + sobras).</p><div id="vnInvDashCompare"></div></section><section class="vd-box"><h3>Evolução por data do inventário</h3><p class="vn-inv-muted">Até 30 datas mais recentes · faltas e sobras finais em R$.</p><div class="vd-legend"><span><i class="vd-red"></i>Faltas</span><span><i class="vd-green"></i>Sobras</span></div><div id="vnInvDashTrend" class="vd-trend-scroll"></div></section></div>
+<div class="vd-chart-grid" style="margin-top:14px">
+<section class="vd-box"><div class="vd-title-row"><h3>Faltas por loja</h3><button type="button" data-vd-dim="loja">Ver lojas</button></div><div id="vnInvDashStores"></div></section>
+<section class="vd-box"><div class="vd-title-row"><h3>Faltas por grupo de mercadoria</h3><button type="button" data-vd-dim="grupo">Ver grupos</button></div><div id="vnInvDashGroups"></div></section>
+<section class="vd-box"><div class="vd-title-row"><h3>Produtos com maiores faltas</h3><button type="button" data-vd-dim="produto">Ver produtos</button></div><div id="vnInvDashProducts"></div></section>
+<section class="vd-box"><div class="vd-title-row"><h3>Situações do tratamento</h3><button type="button" data-vd-dim="situacao">Ver tratamento</button></div><p class="vn-inv-muted">Linhas por classificação da Prevenção.</p><div id="vnInvDashTreatment"></div></section></div>
+<h3 class="vd-section">Análise detalhada</h3>
+<section class="vd-box" id="vnInvDashDetail"><div class="vd-title-row"><div><h3 id="vnInvDashTableTitle">Detalhamento</h3><p class="vn-inv-muted">Use o agrupamento e os filtros para consultar todos os resultados.</p></div><div class="vn-inv-flex"><button id="vnInvDashPrev" type="button">Anterior</button><span id="vnInvDashPage" class="vn-inv-muted"></span><button id="vnInvDashNext" type="button">Próxima</button></div></div>
+<div class="vd-table-scroll"><table><thead><tr><th>Grupo</th><th>Primeiro inventário</th><th>Último inventário</th><th>Inventários</th><th>Lojas</th><th>Linhas</th><th>Materiais</th><th>Sem divergência</th><th>Divergentes</th><th>Saldo SAP inicial</th><th>Primeira contagem</th><th>Saldo SAP aplicável</th><th>Contagem final</th><th>Faltas iniciais (un.)</th><th>Faltas iniciais (R$)</th><th>Sobras iniciais (un.)</th><th>Sobras iniciais (R$)</th><th>Faltas finais (un.)</th><th>Faltas finais (R$)</th><th>Sobras finais (un.)</th><th>Sobras finais (R$)</th><th>Saldo líquido (un.)</th><th>Acuracidade</th></tr></thead><tbody id="vnInvDashBody"></tbody></table></div></section>
+</div></div></dialog>
+ <dialog id="vnInvImportProgress" aria-labelledby="vnInvImportProgressTitle"><div style="background:#8c124f;color:#fff;border-radius:5px;padding:12px;text-align:center;font-weight:bold">INVENTÁRIOS VONNÝ</div><h3 id="vnInvImportProgressTitle" style="margin-top:18px">Importação SAP</h3><p id="vnInvImportProgressStatus" role="status" aria-live="polite" style="margin-top:10px"></p><progress id="vnInvImportProgressBar" aria-label="Aguardando conclusão"></progress><button id="vnInvImportProgressClose" type="button" class="vn-inv-primary" hidden>Fechar</button></dialog>
+ <dialog id="vnInvBulkDialog"><h3>Colar contagens na ordem original</h3><p class="vn-inv-muted" style="margin-top:8px">Cole uma quantidade por linha, na mesma ordem da relação impressa. Zero é uma contagem válida. Uma linha vazia representa contagem pendente.</p><label for="vnInvBulkStart" style="display:block;margin-top:12px;font-size:13px">Número da primeira linha de produto</label><input id="vnInvBulkStart" type="number" min="1" step="1" value="1"><textarea id="vnInvBulkText" aria-label="Contagens em lote" placeholder="7&#10;0&#10;12"></textarea><p id="vnInvBulkError" role="alert" style="font-size:12px"></p><div class="vn-inv-flex" style="justify-content:flex-end;margin-top:10px"><button id="vnInvBulkCancel" type="button">Cancelar</button><button id="vnInvBulkApply" class="vn-inv-primary" type="button">Aplicar contagens</button></div></dialog>
+</section>
+

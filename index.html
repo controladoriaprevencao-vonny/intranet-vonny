@@ -278,6 +278,9 @@ html[data-theme="dark"] #vnConfigDialog .vn-config-checklist li.vn-config-ok{col
                         <i class="fa-solid fa-shield-halved"></i> Controladoria
                     </a>
                 </li>
+                <li style="display:none">
+                    <a class="nav-item" id="nav-inventarios-vonny" onclick="loadModule('inventarios-vonny',event)"><i class="fa-solid fa-boxes-stacked"></i> Inventários Vonný</a>
+                </li>
                 <li>
                     <a class="nav-item" id="nav-recebimento" onclick="loadModule('recebimento', event)">
                         <i class="fa-solid fa-boxes-packing"></i> Recebimento
@@ -335,7 +338,9 @@ html[data-theme="dark"] #vnConfigDialog .vn-config-checklist li.vn-config-ok{col
     <script src="js/env.js?v=20261202-producao"></script>
     <!-- Login exclusivo pelo Supabase Auth; script legado não deve alterar a produção. -->
     <script src="js/auditoria-deposito.js?v=20261202-prod-v11"></script>
-    <script src="js/controladoria-agenda.js?v=20261218-prod-agenda-v15"></script>
-    <script src="js/main.js?v=20261211-prod-config-v4"></script>
+    <script src="js/controladoria-agenda.js?v=20261221-prod-agenda-v16"></script>
+    <script src="js/inventarios-vonny.js?v=20261221-prod-v1"></script>
+    <script src="js/fornecedores-vonny.js?v=20261221-prod-v1"></script>
+    <script src="js/main.js?v=20261221-prod-inventarios-v1"></script>
 </body>
 </html>

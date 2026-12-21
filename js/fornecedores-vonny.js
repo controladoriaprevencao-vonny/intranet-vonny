@@ -5,13 +5,13 @@ window.initFornecedoresVonny=function(){
  if(!root||!window.usuarioTemVisaoVonny('controladoria-fornecedores'))return;
  const q=s=>root.querySelector(s),file=q('[data-arquivo]'),preview=q('[data-previa]'),status=q('[data-importacao-estado]'),send=q('[data-importar]'),modal=q('dialog'),stage=q('[data-etapa]'),bar=q('progress');
  const MAX=500000,BATCH=2000,fmt=n=>Number(n).toLocaleString('pt-BR'),pause=ms=>new Promise(r=>setTimeout(r,ms));
- let rows=[],name='',busy=false,job=null,client=null,storageKey=null;
+ let rows=[],name='',busy=false,job=null,client=null,storageKey=null,importEnabled=false;file.disabled=true;
  const keys=['produto','descricao','fornecedor_codigo','fornecedor','grupo_codigo','grupo','ean'];
 const aliases=[['produto','material','cod mater','codigo material','codigo produto'],['descricao','texto breve de material','descricao produto'],['fornecedor codigo','codigo fornecedor','cod fornecedor','codfornecedor'],['fornecedor','nome fornecedor','razao social'],['grupo codigo','codigo grupo','grupo mercadoria codigo','grupo de mercadoria'],['grupo','descricao grupo','grupo de mercadorias','desc grupo de mercadoria','descricao grupo de mercadoria'],['ean','codigo ean','codigo de barras']];
 const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 
  function progress(label,pct){busy=true;file.disabled=true;send.disabled=true;stage.textContent=label;if(pct==null)bar.removeAttribute('value');else{bar.max=100;bar.value=pct;}if(!modal.open)modal.showModal();}
- function finish(){busy=false;file.disabled=false;send.disabled=!rows.length&&!job;send.textContent=job?'Retomar / consultar importação':'Confirmar importação';if(modal.open)modal.close();}
+ function finish(){busy=false;file.disabled=!importEnabled;send.disabled=(!importEnabled&&!job)||(!rows.length&&!job);send.textContent=job?'Retomar / consultar importação':'Confirmar importação';if(modal.open)modal.close();}
  function reset(){rows=[];job=null;file.value='';preview.replaceChildren();q('[data-previa-wrap]').hidden=true;try{if(storageKey)localStorage.removeItem(storageKey);}catch(_){}}
  async function connect(){
   if(!window.usuarioTemVisaoVonny('controladoria-fornecedores'))throw Error('Acesso negado.');
@@ -31,6 +31,7 @@ const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLo
   try{
    await connect();const {data,error}=await client.rpc('vn_fornecedores_painel_producao');if(error||!data)throw Error(error?.message||'Resposta indisponível');
    if(!root.isConnected)return;
+   importEnabled=data.importacao_disponivel===true;file.disabled=busy||!importEnabled;send.disabled=busy||(!importEnabled&&!job)||(!rows.length&&!job);q('[data-import-gate]').hidden=importEnabled;
    for(const el of root.querySelectorAll('[data-total]'))el.textContent=labelCount(data.totais?.[el.dataset.total]);
    const hist=Array.isArray(data.historico)?data.historico:[];const body=q('[data-historico]');body.replaceChildren();
    q('[data-historico-estado]').textContent=hist.length?'Exibindo '+fmt(hist.length)+' de '+fmt(data.totais.importacoes)+' importações concluídas (mais recentes).':'Nenhuma importação concluída.';
@@ -39,7 +40,7 @@ const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLo
    const latest=hist[0];q('[data-ultima]').hidden=!latest;q('[data-ultima-status]').hidden=!latest;
    if(latest){const v={arquivo:latest.arquivo,data:dateLabel(latest.criado_em),autor:latest.autor,linhas:labelCount(latest.linhas),produtos:labelCount(latest.resumo?.produtos),fornecedores:labelCount(latest.resumo?.fornecedores)};for(const [k,val] of Object.entries(v))q('[data-ultimo="'+k+'"]').textContent=val;msg.textContent='Arquivo importado e consolidado no banco de produção.';}
    else msg.textContent='Nenhum arquivo importado até o momento.';
-  }catch(e){msg.textContent='Não foi possível atualizar os dados: '+(e.message||String(e));}
+  }catch(e){importEnabled=false;file.disabled=true;send.disabled=!job;q('[data-import-gate]').hidden=false;msg.textContent='Não foi possível atualizar os dados: '+(e.message||String(e));}
   finally{refreshing=false;button.disabled=false;}
  }
  q('[data-atualizar]').onclick=()=>void refreshPanel();
@@ -90,7 +91,7 @@ const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLo
  }
  modal.addEventListener('cancel',e=>e.preventDefault());
  file.onchange=async()=>{
-  if(busy)return;
+  if(busy||!importEnabled)return;
   if(job){status.textContent='Existe uma importação em andamento. Use Retomar / consultar importação antes de selecionar outro arquivo.';file.value='';return;}
   rows=[];preview.replaceChildren();q('[data-previa-wrap]').hidden=true;send.disabled=true;const f=file.files[0];if(!f)return;
   try{
@@ -122,7 +123,7 @@ const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLo
   }catch(e){rows=[];status.textContent=e.message||String(e);}finally{finish();}
  };
  send.onclick=async()=>{
-  if(busy||(!rows.length&&!job))return;
+  if(busy||(!importEnabled&&!job)||(!rows.length&&!job))return;
   try{
    progress('Conectando ao banco de produção…',null);await connect();
    if(!job)job=crypto.randomUUID();

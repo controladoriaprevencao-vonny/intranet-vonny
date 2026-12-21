@@ -1762,3 +1762,658 @@ CREATE TRIGGER vn_hist_inv_config_sap AFTER INSERT ON public.vn_inv_config_sap_a
 CREATE TRIGGER vn_hist_fornecedores_importacao AFTER INSERT ON public.vn_fornecedores_importacoes_producao FOR EACH ROW EXECUTE FUNCTION vn_privado.vn_hist_evento_operacional_producao();
 
 NOTIFY pgrst, 'reload schema';
+
+-- Autorização específica dos novos módulos, sem alterar o helper geral.
+create function vn_privado.vn_modulos_admin_producao() returns boolean language sql stable security definer set search_path='' as $f$ select exists(select 1 from public.intranet_perfis p join auth.users u on u.id=p.id where p.id=auth.uid() and p.status='ATIVO' and p.grupo_acesso is null and (p.perfil_acesso='master' or (p.perfil_acesso='administrador' and 'administrativo'=any(p.visoes))) and coalesce(u.raw_app_meta_data->>'vn_troca_obrigatoria','false')<>'true') $f$; revoke all on function vn_privado.vn_modulos_admin_producao() from public,anon,authenticated,service_role; grant execute on function vn_privado.vn_modulos_admin_producao() to authenticated;
+CREATE OR REPLACE FUNCTION public.vn_inv_dashboard_ajustes_producao(p_dim text DEFAULT 'loja'::text, p_loja text DEFAULT NULL::text, p_de date DEFAULT NULL::date, p_ate date DEFAULT NULL::date, p_busca text DEFAULT NULL::text, p_pagina integer DEFAULT 0, p_inventario uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO ''
+ SET statement_timeout TO '60s'
+AS $function$
+declare r jsonb; b text:=lower(btrim(coalesce(p_busca,'')));
+begin
+ if auth.uid() is null or not vn_privado.vn_modulos_admin_producao() or not exists(select 1 from public.intranet_perfis p where p.id=auth.uid() and p.grupo_acesso is null) then raise exception 'Acesso negado'; end if;
+ if p_dim not in ('loja','produto','fornecedor','grupo','deposito','situacao','data','inventario','fornecedor_data') or p_pagina is null or p_pagina not between 0 and 100000 or length(b)>120 or (p_de is not null and p_ate is not null and p_de>p_ate) then raise exception 'Filtros inválidos';end if;
+ with inv as materialized (
+  select id,centro,produtos,identificacao,finalizado_em from public.vn_inventarios_producao
+  where excluido_em is null and situacao='finalizado' and (p_inventario is null or id=p_inventario) and (nullif(btrim(p_loja),'') is null or centro=upper(btrim(p_loja)))
+   and (p_de is null or identificacao->>'date'>=p_de::text) and (p_ate is null or identificacao->>'date'<=p_ate::text)
+ ), raw_fact as materialized (
+  select i.id,i.centro,i.identificacao->>'date' as dia,i.finalizado_em, regexp_replace(btrim(x.prod->>'material'),'^0+(?=[0-9])','') as material,x.prod->>'desc' as descricao,x.prod->>'dep' as deposito,
+   coalesce(nullif(btrim(x.prod->>'groupName'),''),nullif(btrim(x.prod->>'group'),''),'Sem grupo') as grupo,
+   coalesce(nullif(i.identificacao->'tratamentos_materiais'->regexp_replace(btrim(x.prod->>'material'),'^0+(?=[0-9])','')->>'situacao',''),'Sem classificação') as tratamento,
+   x.saldo,x.contagem,x.inicial,x.final,(x.prod->>'price')::numeric as preco,(x.prod->>'stock')::numeric as saldo_inicial,(x.prod->>'firstCount')::numeric as primeira_contagem
+  from inv i cross join lateral vn_privado.vn_inv_saldos_apuracao_producao(i.produtos,i.identificacao->'analise_sap') x
+ ), fact as materialized (
+  select id,centro,dia,finalizado_em,material,string_agg(distinct descricao,'; ' order by descricao) as descricao,string_agg(distinct deposito,'; ' order by deposito) as deposito,
+  string_agg(distinct grupo,'; ' order by grupo) as grupo,tratamento,sum(saldo) as saldo,sum(contagem) as contagem,
+  sum(inicial) as inicial,round(sum(final),9) as final,
+  case when count(preco)=count(*) and count(distinct preco)=1 then min(preco) else null end as preco,
+  sum(saldo_inicial) as saldo_inicial,sum(primeira_contagem) as primeira_contagem
+  from raw_fact where tratamento='Ajustado SAP' group by id,centro,dia,finalizado_em,material,tratamento
+  having count(final)=count(*) and round(sum(final),9)<>0
+ ), suppliers as materialized (
+  select l.produto_codigo,string_agg(distinct f.nome,'; ' order by f.nome) as nome
+  from (select distinct material from fact) m join public.vn_produto_fornecedores_producao l on l.produto_codigo=m.material join public.vn_fornecedores_producao f on f.codigo=l.fornecedor_codigo group by l.produto_codigo
+ ), filtered as materialized (
+  select f.*,coalesce(s.nome,'Sem fornecedor cadastrado') as fornecedor
+  from fact f left join suppliers s on s.produto_codigo=f.material
+  where b='' or strpos(lower(concat_ws(' ',f.material,f.descricao,f.centro,f.grupo,f.deposito,f.tratamento,s.nome)),b)>0
+ ), grouped_all as materialized (
+ select d.dim,d.label,count(*) as linhas,count(distinct material) as materiais,count(*) filter(where final=0) as exatos,count(*) filter(where final<>0) as divergentes,count(*) filter(where final is null) as pendentes,
+  count(distinct id) as inventarios,count(distinct centro) as lojas,min(dia) as primeira_data,max(dia) as ultima_data,max(finalizado_em) as ultima_finalizacao,
+  coalesce(sum(saldo),0) as saldo,coalesce(sum(contagem),0) as contagem,coalesce(sum(saldo_inicial),0) as saldo_inicial,coalesce(sum(primeira_contagem),0) as primeira_contagem,coalesce(sum(abs(inicial)),0) as divergencia_inicial_abs,coalesce(sum(abs(final)),0) as divergencia_final_abs,
+  coalesce(sum(greatest(-inicial,0)),0) as faltas_iniciais,coalesce(sum(greatest(inicial,0)),0) as sobras_iniciais,
+  coalesce(sum(greatest(-inicial,0)*preco),0) as valor_faltas_iniciais,coalesce(sum(greatest(inicial,0)*preco),0) as valor_sobras_iniciais,
+  coalesce(sum(greatest(-final,0)),0) as faltas,coalesce(sum(greatest(final,0)),0) as sobras,coalesce(sum(final),0) as liquido,
+  coalesce(sum(greatest(-final,0)*preco),0) as valor_faltas,coalesce(sum(greatest(final,0)*preco),0) as valor_sobras,
+  coalesce(sum(saldo*preco),0) as valor_estoque_sap,coalesce(sum(contagem*preco),0) as valor_estoque_fisico,
+  count(*) filter(where final<>0 and preco is null) as sem_preco,count(*) filter(where inicial<>0 and preco is null) as sem_preco_inicial
+ from filtered cross join lateral (values
+ ('loja',centro),('produto',concat_ws(' · ',material,descricao)),('fornecedor',fornecedor),('grupo',grupo),('deposito',deposito),('situacao',tratamento),
+ ('data',dia),('inventario',concat_ws(' · ',centro,dia,id::text)),('fornecedor_data',concat_ws(' · ',dia,centro,fornecedor))
+ ) d(dim,label) group by d.dim,d.label
+ ), grouped as (select * from grouped_all where dim=p_dim),
+ ordered as (select *,row_number() over(order by valor_faltas+valor_sobras desc,divergencia_final_abs desc,label) as pos from grouped),
+ ranked as (select *,
+ row_number() over(partition by dim order by valor_faltas desc,faltas desc,valor_faltas_iniciais desc,linhas desc,label) as pos_loss,
+ row_number() over(partition by dim order by valor_sobras desc,sobras desc,valor_sobras_iniciais desc,linhas desc,label) as pos_gain,
+ row_number() over(partition by dim order by linhas desc,label) as pos_volume,
+ row_number() over(partition by dim order by label desc) as pos_recent
+ from grouped_all),
+ totals as (
+ select count(*) as linhas,count(distinct material) as materiais,count(*) filter(where final=0) as exatos,count(*) filter(where final<>0) as divergentes,count(*) filter(where final is null) as pendentes,
+  count(distinct id) as inventarios,count(distinct centro) as lojas,min(dia) as primeira_data,max(dia) as ultima_data,max(finalizado_em) as ultima_finalizacao,
+  coalesce(sum(saldo),0) as saldo,coalesce(sum(contagem),0) as contagem,coalesce(sum(saldo_inicial),0) as saldo_inicial,coalesce(sum(primeira_contagem),0) as primeira_contagem,coalesce(sum(abs(inicial)),0) as divergencia_inicial_abs,coalesce(sum(abs(final)),0) as divergencia_final_abs,
+  coalesce(sum(greatest(-inicial,0)),0) as faltas_iniciais,coalesce(sum(greatest(inicial,0)),0) as sobras_iniciais,
+  coalesce(sum(greatest(-inicial,0)*preco),0) as valor_faltas_iniciais,coalesce(sum(greatest(inicial,0)*preco),0) as valor_sobras_iniciais,
+  coalesce(sum(greatest(-final,0)),0) as faltas,coalesce(sum(greatest(final,0)),0) as sobras,coalesce(sum(final),0) as liquido,
+  coalesce(sum(greatest(-final,0)*preco),0) as valor_faltas,coalesce(sum(greatest(final,0)*preco),0) as valor_sobras,
+  coalesce(sum(saldo*preco),0) as valor_estoque_sap,coalesce(sum(contagem*preco),0) as valor_estoque_fisico,
+  count(*) filter(where final<>0 and preco is null) as sem_preco,count(*) filter(where inicial<>0 and preco is null) as sem_preco_inicial,
+ (select count(distinct l.fornecedor_codigo) from (select distinct material from filtered) m join public.vn_produto_fornecedores_producao l on l.produto_codigo=m.material) as fornecedores,
+ count(distinct material) filter(where fornecedor='Sem fornecedor cadastrado') as materiais_sem_fornecedor
+ from filtered)
+ select jsonb_build_object(
+ 'totais',(select to_jsonb(t) from totals t),'grupos',(select count(*) from grouped),
+ 'linhas',coalesce((select jsonb_agg(to_jsonb(o) order by pos) from ordered o where pos>p_pagina::bigint*50 and pos<=p_pagina::bigint*50+50),'[]'::jsonb),
+ 'ranking',coalesce((select jsonb_agg(to_jsonb(o) order by pos) from ordered o where pos<=10),'[]'::jsonb),
+ 'fornecedores_inventariados',coalesce((select jsonb_agg(to_jsonb(o) order by pos_volume) from ranked o where dim='fornecedor' and pos_volume<=12),'[]'::jsonb),
+ 'faltas_fornecedor',coalesce((select jsonb_agg(to_jsonb(o) order by pos_loss) from ranked o where dim='fornecedor' and pos_loss<=10),'[]'::jsonb),
+ 'sobras_fornecedor',coalesce((select jsonb_agg(to_jsonb(o) order by pos_gain) from ranked o where dim='fornecedor' and pos_gain<=10),'[]'::jsonb),
+ 'lojas',coalesce((select jsonb_agg(to_jsonb(o) order by pos_loss) from ranked o where dim='loja' and pos_loss<=10),'[]'::jsonb),
+ 'grupos_mercadoria',coalesce((select jsonb_agg(to_jsonb(o) order by pos_loss) from ranked o where dim='grupo' and pos_loss<=10),'[]'::jsonb),
+ 'produtos',coalesce((select jsonb_agg(to_jsonb(o) order by pos_loss) from ranked o where dim='produto' and pos_loss<=10),'[]'::jsonb),
+ 'tratamentos',coalesce((select jsonb_agg(to_jsonb(o) order by pos_volume) from ranked o where dim='situacao' and pos_volume<=10),'[]'::jsonb),
+ 'evolucao',coalesce((select jsonb_agg(to_jsonb(o) order by label) from ranked o where dim='data' and pos_recent<=30),'[]'::jsonb),
+ 'fornecedor_data',coalesce((select jsonb_agg(to_jsonb(o) order by label desc) from ranked o where dim='fornecedor_data' and pos_recent<=20),'[]'::jsonb)
+ ) into r;
+ return r;
+end $function$;
+CREATE OR REPLACE FUNCTION public.vn_inv_dashboard_ajustes_tipo_producao(p_tipo text, p_dim text DEFAULT 'loja'::text, p_loja text DEFAULT NULL::text, p_de date DEFAULT NULL::date, p_ate date DEFAULT NULL::date, p_busca text DEFAULT NULL::text, p_pagina integer DEFAULT 0, p_inventario uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO ''
+ SET statement_timeout TO '60s'
+AS $function$
+declare r jsonb; b text:=lower(btrim(coalesce(p_busca,'')));
+begin
+ if p_tipo is null or p_tipo not in ('completo','parcial','nao_informado') then raise exception 'Selecione uma abrangência válida';end if;
+ if auth.uid() is null or not vn_privado.vn_modulos_admin_producao() or not exists(select 1 from public.intranet_perfis p where p.id=auth.uid() and p.grupo_acesso is null) then raise exception 'Acesso negado'; end if;
+ if p_dim not in ('loja','produto','fornecedor','grupo','deposito','situacao','data','inventario','fornecedor_data') or p_pagina is null or p_pagina not between 0 and 100000 or length(b)>120 or (p_de is not null and p_ate is not null and p_de>p_ate) then raise exception 'Filtros inválidos';end if;
+ with inv as materialized (
+  select id,centro,produtos,identificacao,finalizado_em from public.vn_inventarios_producao
+  where coalesce((select t.tipo from vn_privado.vn_inv_classificacoes_producao t where t.inventario_id=vn_inventarios_producao.id order by t.id desc limit 1),'nao_informado')=p_tipo and excluido_em is null and situacao='finalizado' and (p_inventario is null or id=p_inventario) and (nullif(btrim(p_loja),'') is null or centro=upper(btrim(p_loja)))
+   and (p_de is null or identificacao->>'date'>=p_de::text) and (p_ate is null or identificacao->>'date'<=p_ate::text)
+ ), raw_fact as materialized (
+  select i.id,i.centro,i.identificacao->>'date' as dia,i.finalizado_em, regexp_replace(btrim(x.prod->>'material'),'^0+(?=[0-9])','') as material,x.prod->>'desc' as descricao,x.prod->>'dep' as deposito,
+   coalesce(nullif(btrim(x.prod->>'groupName'),''),nullif(btrim(x.prod->>'group'),''),'Sem grupo') as grupo,
+   coalesce(nullif(i.identificacao->'tratamentos_materiais'->regexp_replace(btrim(x.prod->>'material'),'^0+(?=[0-9])','')->>'situacao',''),'Sem classificação') as tratamento,
+   x.saldo,x.contagem,x.inicial,x.final,(x.prod->>'price')::numeric as preco,(x.prod->>'stock')::numeric as saldo_inicial,(x.prod->>'firstCount')::numeric as primeira_contagem
+  from inv i cross join lateral vn_privado.vn_inv_saldos_apuracao_producao(i.produtos,i.identificacao->'analise_sap') x
+ ), fact as materialized (
+  select id,centro,dia,finalizado_em,material,string_agg(distinct descricao,'; ' order by descricao) as descricao,string_agg(distinct deposito,'; ' order by deposito) as deposito,
+  string_agg(distinct grupo,'; ' order by grupo) as grupo,tratamento,sum(saldo) as saldo,sum(contagem) as contagem,
+  sum(inicial) as inicial,round(sum(final),9) as final,
+  case when count(preco)=count(*) and count(distinct preco)=1 then min(preco) else null end as preco,
+  sum(saldo_inicial) as saldo_inicial,sum(primeira_contagem) as primeira_contagem
+  from raw_fact where tratamento='Ajustado SAP' group by id,centro,dia,finalizado_em,material,tratamento
+  having count(final)=count(*) and round(sum(final),9)<>0
+ ), suppliers as materialized (
+  select l.produto_codigo,string_agg(distinct f.nome,'; ' order by f.nome) as nome
+  from (select distinct material from fact) m join public.vn_produto_fornecedores_producao l on l.produto_codigo=m.material join public.vn_fornecedores_producao f on f.codigo=l.fornecedor_codigo group by l.produto_codigo
+ ), filtered as materialized (
+  select f.*,coalesce(s.nome,'Sem fornecedor cadastrado') as fornecedor
+  from fact f left join suppliers s on s.produto_codigo=f.material
+  where b='' or strpos(lower(concat_ws(' ',f.material,f.descricao,f.centro,f.grupo,f.deposito,f.tratamento,s.nome)),b)>0
+ ), grouped_all as materialized (
+ select d.dim,d.label,count(*) as linhas,count(distinct material) as materiais,count(*) filter(where final=0) as exatos,count(*) filter(where final<>0) as divergentes,count(*) filter(where final is null) as pendentes,
+  count(distinct id) as inventarios,count(distinct centro) as lojas,min(dia) as primeira_data,max(dia) as ultima_data,max(finalizado_em) as ultima_finalizacao,
+  coalesce(sum(saldo),0) as saldo,coalesce(sum(contagem),0) as contagem,coalesce(sum(saldo_inicial),0) as saldo_inicial,coalesce(sum(primeira_contagem),0) as primeira_contagem,coalesce(sum(abs(inicial)),0) as divergencia_inicial_abs,coalesce(sum(abs(final)),0) as divergencia_final_abs,
+  coalesce(sum(greatest(-inicial,0)),0) as faltas_iniciais,coalesce(sum(greatest(inicial,0)),0) as sobras_iniciais,
+  coalesce(sum(greatest(-inicial,0)*preco),0) as valor_faltas_iniciais,coalesce(sum(greatest(inicial,0)*preco),0) as valor_sobras_iniciais,
+  coalesce(sum(greatest(-final,0)),0) as faltas,coalesce(sum(greatest(final,0)),0) as sobras,coalesce(sum(final),0) as liquido,
+  coalesce(sum(greatest(-final,0)*preco),0) as valor_faltas,coalesce(sum(greatest(final,0)*preco),0) as valor_sobras,
+  coalesce(sum(saldo*preco),0) as valor_estoque_sap,coalesce(sum(contagem*preco),0) as valor_estoque_fisico,
+  count(*) filter(where final<>0 and preco is null) as sem_preco,count(*) filter(where inicial<>0 and preco is null) as sem_preco_inicial
+ from filtered cross join lateral (values
+ ('loja',centro),('produto',concat_ws(' · ',material,descricao)),('fornecedor',fornecedor),('grupo',grupo),('deposito',deposito),('situacao',tratamento),
+ ('data',dia),('inventario',concat_ws(' · ',centro,dia,id::text)),('fornecedor_data',concat_ws(' · ',dia,centro,fornecedor))
+ ) d(dim,label) group by d.dim,d.label
+ ), grouped as (select * from grouped_all where dim=p_dim),
+ ordered as (select *,row_number() over(order by valor_faltas+valor_sobras desc,divergencia_final_abs desc,label) as pos from grouped),
+ ranked as (select *,
+ row_number() over(partition by dim order by valor_faltas desc,faltas desc,valor_faltas_iniciais desc,linhas desc,label) as pos_loss,
+ row_number() over(partition by dim order by valor_sobras desc,sobras desc,valor_sobras_iniciais desc,linhas desc,label) as pos_gain,
+ row_number() over(partition by dim order by linhas desc,label) as pos_volume,
+ row_number() over(partition by dim order by label desc) as pos_recent
+ from grouped_all),
+ totals as (
+ select count(*) as linhas,count(distinct material) as materiais,count(*) filter(where final=0) as exatos,count(*) filter(where final<>0) as divergentes,count(*) filter(where final is null) as pendentes,
+  count(distinct id) as inventarios,count(distinct centro) as lojas,min(dia) as primeira_data,max(dia) as ultima_data,max(finalizado_em) as ultima_finalizacao,
+  coalesce(sum(saldo),0) as saldo,coalesce(sum(contagem),0) as contagem,coalesce(sum(saldo_inicial),0) as saldo_inicial,coalesce(sum(primeira_contagem),0) as primeira_contagem,coalesce(sum(abs(inicial)),0) as divergencia_inicial_abs,coalesce(sum(abs(final)),0) as divergencia_final_abs,
+  coalesce(sum(greatest(-inicial,0)),0) as faltas_iniciais,coalesce(sum(greatest(inicial,0)),0) as sobras_iniciais,
+  coalesce(sum(greatest(-inicial,0)*preco),0) as valor_faltas_iniciais,coalesce(sum(greatest(inicial,0)*preco),0) as valor_sobras_iniciais,
+  coalesce(sum(greatest(-final,0)),0) as faltas,coalesce(sum(greatest(final,0)),0) as sobras,coalesce(sum(final),0) as liquido,
+  coalesce(sum(greatest(-final,0)*preco),0) as valor_faltas,coalesce(sum(greatest(final,0)*preco),0) as valor_sobras,
+  coalesce(sum(saldo*preco),0) as valor_estoque_sap,coalesce(sum(contagem*preco),0) as valor_estoque_fisico,
+  count(*) filter(where final<>0 and preco is null) as sem_preco,count(*) filter(where inicial<>0 and preco is null) as sem_preco_inicial,
+ (select count(distinct l.fornecedor_codigo) from (select distinct material from filtered) m join public.vn_produto_fornecedores_producao l on l.produto_codigo=m.material) as fornecedores,
+ count(distinct material) filter(where fornecedor='Sem fornecedor cadastrado') as materiais_sem_fornecedor
+ from filtered)
+ select jsonb_build_object(
+ 'totais',(select to_jsonb(t) from totals t),'grupos',(select count(*) from grouped),
+ 'linhas',coalesce((select jsonb_agg(to_jsonb(o) order by pos) from ordered o where pos>p_pagina::bigint*50 and pos<=p_pagina::bigint*50+50),'[]'::jsonb),
+ 'ranking',coalesce((select jsonb_agg(to_jsonb(o) order by pos) from ordered o where pos<=10),'[]'::jsonb),
+ 'fornecedores_inventariados',coalesce((select jsonb_agg(to_jsonb(o) order by pos_volume) from ranked o where dim='fornecedor' and pos_volume<=12),'[]'::jsonb),
+ 'faltas_fornecedor',coalesce((select jsonb_agg(to_jsonb(o) order by pos_loss) from ranked o where dim='fornecedor' and pos_loss<=10),'[]'::jsonb),
+ 'sobras_fornecedor',coalesce((select jsonb_agg(to_jsonb(o) order by pos_gain) from ranked o where dim='fornecedor' and pos_gain<=10),'[]'::jsonb),
+ 'lojas',coalesce((select jsonb_agg(to_jsonb(o) order by pos_loss) from ranked o where dim='loja' and pos_loss<=10),'[]'::jsonb),
+ 'grupos_mercadoria',coalesce((select jsonb_agg(to_jsonb(o) order by pos_loss) from ranked o where dim='grupo' and pos_loss<=10),'[]'::jsonb),
+ 'produtos',coalesce((select jsonb_agg(to_jsonb(o) order by pos_loss) from ranked o where dim='produto' and pos_loss<=10),'[]'::jsonb),
+ 'tratamentos',coalesce((select jsonb_agg(to_jsonb(o) order by pos_volume) from ranked o where dim='situacao' and pos_volume<=10),'[]'::jsonb),
+ 'evolucao',coalesce((select jsonb_agg(to_jsonb(o) order by label) from ranked o where dim='data' and pos_recent<=30),'[]'::jsonb),
+ 'fornecedor_data',coalesce((select jsonb_agg(to_jsonb(o) order by label desc) from ranked o where dim='fornecedor_data' and pos_recent<=20),'[]'::jsonb)
+ ) into r;
+ return r;
+end $function$;
+CREATE OR REPLACE FUNCTION public.vn_inv_dashboard_fornecedores_producao(p_loja text DEFAULT NULL::text, p_de date DEFAULT NULL::date, p_ate date DEFAULT NULL::date, p_busca text DEFAULT NULL::text, p_pagina integer DEFAULT 0, p_inventario uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO ''
+ SET statement_timeout TO '60s'
+AS $function$
+declare r jsonb; b text:=lower(btrim(coalesce(p_busca,'')));
+begin
+ if auth.uid() is null or not vn_privado.vn_modulos_admin_producao() or not exists(select 1 from public.intranet_perfis p where p.id=auth.uid() and p.grupo_acesso is null) then raise exception 'Acesso negado';end if;
+ if p_pagina is null or p_pagina not between 0 and 100000 or length(b)>120 or (p_de is not null and p_ate is not null and p_de>p_ate) then raise exception 'Filtros inválidos';end if;
+ with inv as materialized (
+ select i.id,i.centro,i.produtos,i.identificacao->>'date' as dia,coalesce(c.data_efetiva,(i.finalizado_em at time zone 'America/Sao_Paulo')::date) as finalizado_data,coalesce(e.tipo,'nao_informado') as tipo from public.vn_inventarios_producao i left join vn_privado.vn_inv_finalizacao_efetiva_producao c on c.inventario_id=i.id and c.finalizado_tecnico_em=i.finalizado_em left join lateral (select t.tipo from vn_privado.vn_inv_classificacoes_producao t where t.inventario_id=i.id order by t.id desc limit 1) e on true where excluido_em is null and situacao='finalizado' and (p_inventario is null or id=p_inventario) and (nullif(btrim(p_loja),'') is null or centro=upper(btrim(p_loja))) and (p_de is null or identificacao->>'date'>=p_de::text) and (p_ate is null or identificacao->>'date'<=p_ate::text)
+ ), fatos as materialized (
+ select i.id,i.centro,i.dia,i.finalizado_data,i.tipo,regexp_replace(btrim(p->>'material'),'^0+(?=[0-9])','') as material,p->>'desc' as descricao,p->>'groupName' as grupo,p->>'group' as codgrupo,p->>'dep' as deposito
+ from inv i cross join lateral jsonb_array_elements(i.produtos) p
+ ), vinculos as materialized (
+ select distinct l.produto_codigo,f.codigo,f.nome from (select distinct material from fatos) m join public.vn_produto_fornecedores_producao l on l.produto_codigo=m.material join public.vn_fornecedores_producao f on f.codigo=l.fornecedor_codigo
+ ), filtrados as materialized (
+ select distinct f.id,f.centro,f.dia,f.finalizado_data,f.tipo,f.material,l.codigo,l.nome
+ from fatos f left join vinculos l on l.produto_codigo=f.material
+ where b='' or strpos(lower(concat_ws(' ',f.material,f.descricao,f.centro,f.grupo,f.codgrupo,f.deposito,l.codigo,coalesce(l.nome,'Sem fornecedor cadastrado'))),b)>0
+ ), agrupados as (
+ select codigo,coalesce(nome,'Sem fornecedor cadastrado') as label,count(distinct id) as inventarios,count(distinct centro) as lojas,count(distinct material) as materiais,count(*) as registros,min(dia) as primeira_data,max(dia) as ultima_data,max(finalizado_data) as ultima_finalizacao,count(distinct id) filter(where tipo='completo') as completos,count(distinct id) filter(where tipo='parcial') as parciais,count(distinct id) filter(where tipo='nao_informado') as nao_informados,max(dia) filter(where tipo='completo') as ultimo_completo from filtrados group by codigo,nome
+ ), ordenados as (
+ select *,row_number() over(order by codigo is null,lower(label),codigo) as pos from agrupados
+ ), totais as (
+ select count(distinct codigo) as fornecedores,count(distinct id) as inventarios,count(distinct centro) as lojas,count(distinct material) as materiais,count(distinct (id,material)) as registros,count(distinct material) filter(where codigo is null) as materiais_sem_fornecedor,min(dia) as primeira_data,max(dia) as ultima_data from filtrados
+ )
+ select jsonb_build_object('totais',(select to_jsonb(t) from totais t),'grupos',(select count(*) from agrupados),'linhas',coalesce((select jsonb_agg(to_jsonb(o) order by pos) from ordenados o where pos>p_pagina::bigint*50 and pos<=p_pagina::bigint*50+50),'[]'::jsonb)) into r;
+ return r;
+end;$function$;
+CREATE OR REPLACE FUNCTION public.vn_inv_dashboard_fornecedores_tipo_producao(p_tipo text, p_loja text DEFAULT NULL::text, p_de date DEFAULT NULL::date, p_ate date DEFAULT NULL::date, p_busca text DEFAULT NULL::text, p_pagina integer DEFAULT 0, p_inventario uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO ''
+ SET statement_timeout TO '60s'
+AS $function$
+declare r jsonb; b text:=lower(btrim(coalesce(p_busca,'')));
+begin
+ if p_tipo is null or p_tipo not in ('completo','parcial','nao_informado') then raise exception 'Selecione uma abrangência válida';end if;
+ if auth.uid() is null or not vn_privado.vn_modulos_admin_producao() or not exists(select 1 from public.intranet_perfis p where p.id=auth.uid() and p.grupo_acesso is null) then raise exception 'Acesso negado';end if;
+ if p_pagina is null or p_pagina not between 0 and 100000 or length(b)>120 or (p_de is not null and p_ate is not null and p_de>p_ate) then raise exception 'Filtros inválidos';end if;
+ with inv as materialized (
+ select i.id,i.centro,i.produtos,i.identificacao->>'date' as dia,coalesce(c.data_efetiva,(i.finalizado_em at time zone 'America/Sao_Paulo')::date) as finalizado_data,coalesce(e.tipo,'nao_informado') as tipo from public.vn_inventarios_producao i left join vn_privado.vn_inv_finalizacao_efetiva_producao c on c.inventario_id=i.id and c.finalizado_tecnico_em=i.finalizado_em left join lateral (select t.tipo from vn_privado.vn_inv_classificacoes_producao t where t.inventario_id=i.id order by t.id desc limit 1) e on true where coalesce(e.tipo,'nao_informado')=p_tipo and excluido_em is null and situacao='finalizado' and (p_inventario is null or id=p_inventario) and (nullif(btrim(p_loja),'') is null or centro=upper(btrim(p_loja))) and (p_de is null or identificacao->>'date'>=p_de::text) and (p_ate is null or identificacao->>'date'<=p_ate::text)
+ ), fatos as materialized (
+ select i.id,i.centro,i.dia,i.finalizado_data,i.tipo,regexp_replace(btrim(p->>'material'),'^0+(?=[0-9])','') as material,p->>'desc' as descricao,p->>'groupName' as grupo,p->>'group' as codgrupo,p->>'dep' as deposito
+ from inv i cross join lateral jsonb_array_elements(i.produtos) p
+ ), vinculos as materialized (
+ select distinct l.produto_codigo,f.codigo,f.nome from (select distinct material from fatos) m join public.vn_produto_fornecedores_producao l on l.produto_codigo=m.material join public.vn_fornecedores_producao f on f.codigo=l.fornecedor_codigo
+ ), filtrados as materialized (
+ select distinct f.id,f.centro,f.dia,f.finalizado_data,f.tipo,f.material,l.codigo,l.nome
+ from fatos f left join vinculos l on l.produto_codigo=f.material
+ where b='' or strpos(lower(concat_ws(' ',f.material,f.descricao,f.centro,f.grupo,f.codgrupo,f.deposito,l.codigo,coalesce(l.nome,'Sem fornecedor cadastrado'))),b)>0
+ ), agrupados as (
+ select codigo,coalesce(nome,'Sem fornecedor cadastrado') as label,count(distinct id) as inventarios,count(distinct centro) as lojas,count(distinct material) as materiais,count(*) as registros,min(dia) as primeira_data,max(dia) as ultima_data,max(finalizado_data) as ultima_finalizacao,count(distinct id) filter(where tipo='completo') as completos,count(distinct id) filter(where tipo='parcial') as parciais,count(distinct id) filter(where tipo='nao_informado') as nao_informados,max(dia) filter(where tipo='completo') as ultimo_completo from filtrados group by codigo,nome
+ ), ordenados as (
+ select *,row_number() over(order by codigo is null,lower(label),codigo) as pos from agrupados
+ ), totais as (
+ select count(distinct codigo) as fornecedores,count(distinct id) as inventarios,count(distinct centro) as lojas,count(distinct material) as materiais,count(distinct (id,material)) as registros,count(distinct material) filter(where codigo is null) as materiais_sem_fornecedor,min(dia) as primeira_data,max(dia) as ultima_data from filtrados
+ )
+ select jsonb_build_object('totais',(select to_jsonb(t) from totais t),'grupos',(select count(*) from agrupados),'linhas',coalesce((select jsonb_agg(to_jsonb(o) order by pos) from ordenados o where pos>p_pagina::bigint*50 and pos<=p_pagina::bigint*50+50),'[]'::jsonb)) into r;
+ return r;
+end;$function$;
+CREATE OR REPLACE FUNCTION public.vn_inv_dashboard_producao(p_dim text DEFAULT 'loja'::text, p_loja text DEFAULT NULL::text, p_de date DEFAULT NULL::date, p_ate date DEFAULT NULL::date, p_busca text DEFAULT NULL::text, p_pagina integer DEFAULT 0, p_inventario uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO ''
+ SET statement_timeout TO '60s'
+AS $function$
+declare r jsonb; b text:=lower(btrim(coalesce(p_busca,'')));
+begin
+ if auth.uid() is null or not vn_privado.vn_modulos_admin_producao() or not exists(select 1 from public.intranet_perfis p where p.id=auth.uid() and p.grupo_acesso is null) then raise exception 'Acesso negado'; end if;
+ if p_dim not in ('loja','produto','fornecedor','grupo','deposito','situacao','data','inventario','fornecedor_data') or p_pagina is null or p_pagina not between 0 and 100000 or length(b)>120 or (p_de is not null and p_ate is not null and p_de>p_ate) then raise exception 'Filtros inválidos';end if;
+ with inv as materialized (
+  select id,centro,produtos,identificacao,finalizado_em from public.vn_inventarios_producao
+  where excluido_em is null and situacao='finalizado' and (p_inventario is null or id=p_inventario) and (nullif(btrim(p_loja),'') is null or centro=upper(btrim(p_loja)))
+   and (p_de is null or identificacao->>'date'>=p_de::text) and (p_ate is null or identificacao->>'date'<=p_ate::text)
+ ), fact as materialized (
+  select i.id,i.centro,i.identificacao->>'date' as dia,i.finalizado_em, x.prod->>'material' as material,x.prod->>'desc' as descricao,x.prod->>'dep' as deposito,
+   coalesce(nullif(btrim(x.prod->>'groupName'),''),nullif(btrim(x.prod->>'group'),''),'Sem grupo') as grupo,
+   coalesce(nullif(i.identificacao->'tratamentos_materiais'->regexp_replace(btrim(x.prod->>'material'),'^0+(?=[0-9])','')->>'situacao',''),'Sem classificação') as tratamento,
+   x.saldo,x.contagem,x.inicial,x.final,(x.prod->>'price')::numeric as preco,(x.prod->>'stock')::numeric as saldo_inicial,(x.prod->>'firstCount')::numeric as primeira_contagem
+  from inv i cross join lateral vn_privado.vn_inv_saldos_apuracao_producao(i.produtos,i.identificacao->'analise_sap') x
+ ), suppliers as materialized (
+  select l.produto_codigo,string_agg(distinct f.nome,'; ' order by f.nome) as nome
+  from (select distinct material from fact) m join public.vn_produto_fornecedores_producao l on l.produto_codigo=m.material join public.vn_fornecedores_producao f on f.codigo=l.fornecedor_codigo group by l.produto_codigo
+ ), filtered as materialized (
+  select f.*,coalesce(s.nome,'Sem fornecedor cadastrado') as fornecedor
+  from fact f left join suppliers s on s.produto_codigo=f.material
+  where b='' or strpos(lower(concat_ws(' ',f.material,f.descricao,f.centro,f.grupo,f.deposito,f.tratamento,s.nome)),b)>0
+ ), grouped_all as materialized (
+ select d.dim,d.label,count(*) as linhas,count(distinct material) as materiais,count(*) filter(where final=0) as exatos,count(*) filter(where final<>0) as divergentes,count(*) filter(where final is null) as pendentes,
+  count(distinct id) as inventarios,count(distinct centro) as lojas,min(dia) as primeira_data,max(dia) as ultima_data,max(finalizado_em) as ultima_finalizacao,
+  coalesce(sum(saldo),0) as saldo,coalesce(sum(contagem),0) as contagem,coalesce(sum(saldo_inicial),0) as saldo_inicial,coalesce(sum(primeira_contagem),0) as primeira_contagem,coalesce(sum(abs(inicial)),0) as divergencia_inicial_abs,coalesce(sum(abs(final)),0) as divergencia_final_abs,
+  coalesce(sum(greatest(-inicial,0)),0) as faltas_iniciais,coalesce(sum(greatest(inicial,0)),0) as sobras_iniciais,
+  coalesce(sum(greatest(-inicial,0)*preco),0) as valor_faltas_iniciais,coalesce(sum(greatest(inicial,0)*preco),0) as valor_sobras_iniciais,
+  coalesce(sum(greatest(-final,0)),0) as faltas,coalesce(sum(greatest(final,0)),0) as sobras,coalesce(sum(final),0) as liquido,
+  coalesce(sum(greatest(-final,0)*preco),0) as valor_faltas,coalesce(sum(greatest(final,0)*preco),0) as valor_sobras,
+  coalesce(sum(saldo*preco),0) as valor_estoque_sap,coalesce(sum(contagem*preco),0) as valor_estoque_fisico,
+  count(*) filter(where final<>0 and preco is null) as sem_preco,count(*) filter(where inicial<>0 and preco is null) as sem_preco_inicial
+ from filtered cross join lateral (values
+ ('loja',centro),('produto',concat_ws(' · ',material,descricao)),('fornecedor',fornecedor),('grupo',grupo),('deposito',deposito),('situacao',tratamento),
+ ('data',dia),('inventario',concat_ws(' · ',centro,dia,id::text)),('fornecedor_data',concat_ws(' · ',dia,centro,fornecedor))
+ ) d(dim,label) group by d.dim,d.label
+ ), grouped as (select * from grouped_all where dim=p_dim),
+ ordered as (select *,row_number() over(order by valor_faltas+valor_sobras desc,divergencia_final_abs desc,label) as pos from grouped),
+ ranked as (select *,
+ row_number() over(partition by dim order by valor_faltas desc,faltas desc,valor_faltas_iniciais desc,linhas desc,label) as pos_loss,
+ row_number() over(partition by dim order by valor_sobras desc,sobras desc,valor_sobras_iniciais desc,linhas desc,label) as pos_gain,
+ row_number() over(partition by dim order by linhas desc,label) as pos_volume,
+ row_number() over(partition by dim order by label desc) as pos_recent
+ from grouped_all),
+ totals as (
+ select count(*) as linhas,count(distinct material) as materiais,count(*) filter(where final=0) as exatos,count(*) filter(where final<>0) as divergentes,count(*) filter(where final is null) as pendentes,
+  count(distinct id) as inventarios,count(distinct centro) as lojas,min(dia) as primeira_data,max(dia) as ultima_data,max(finalizado_em) as ultima_finalizacao,
+  coalesce(sum(saldo),0) as saldo,coalesce(sum(contagem),0) as contagem,coalesce(sum(saldo_inicial),0) as saldo_inicial,coalesce(sum(primeira_contagem),0) as primeira_contagem,coalesce(sum(abs(inicial)),0) as divergencia_inicial_abs,coalesce(sum(abs(final)),0) as divergencia_final_abs,
+  coalesce(sum(greatest(-inicial,0)),0) as faltas_iniciais,coalesce(sum(greatest(inicial,0)),0) as sobras_iniciais,
+  coalesce(sum(greatest(-inicial,0)*preco),0) as valor_faltas_iniciais,coalesce(sum(greatest(inicial,0)*preco),0) as valor_sobras_iniciais,
+  coalesce(sum(greatest(-final,0)),0) as faltas,coalesce(sum(greatest(final,0)),0) as sobras,coalesce(sum(final),0) as liquido,
+  coalesce(sum(greatest(-final,0)*preco),0) as valor_faltas,coalesce(sum(greatest(final,0)*preco),0) as valor_sobras,
+  coalesce(sum(saldo*preco),0) as valor_estoque_sap,coalesce(sum(contagem*preco),0) as valor_estoque_fisico,
+  count(*) filter(where final<>0 and preco is null) as sem_preco,count(*) filter(where inicial<>0 and preco is null) as sem_preco_inicial,
+ (select count(distinct l.fornecedor_codigo) from (select distinct material from filtered) m join public.vn_produto_fornecedores_producao l on l.produto_codigo=m.material) as fornecedores,
+ count(distinct material) filter(where fornecedor='Sem fornecedor cadastrado') as materiais_sem_fornecedor
+ from filtered)
+ select jsonb_build_object(
+ 'totais',(select to_jsonb(t) from totals t),'grupos',(select count(*) from grouped),
+ 'linhas',coalesce((select jsonb_agg(to_jsonb(o) order by pos) from ordered o where pos>p_pagina::bigint*50 and pos<=p_pagina::bigint*50+50),'[]'::jsonb),
+ 'ranking',coalesce((select jsonb_agg(to_jsonb(o) order by pos) from ordered o where pos<=10),'[]'::jsonb),
+ 'fornecedores_inventariados',coalesce((select jsonb_agg(to_jsonb(o) order by pos_volume) from ranked o where dim='fornecedor' and pos_volume<=12),'[]'::jsonb),
+ 'faltas_fornecedor',coalesce((select jsonb_agg(to_jsonb(o) order by pos_loss) from ranked o where dim='fornecedor' and pos_loss<=10),'[]'::jsonb),
+ 'sobras_fornecedor',coalesce((select jsonb_agg(to_jsonb(o) order by pos_gain) from ranked o where dim='fornecedor' and pos_gain<=10),'[]'::jsonb),
+ 'lojas',coalesce((select jsonb_agg(to_jsonb(o) order by pos_loss) from ranked o where dim='loja' and pos_loss<=10),'[]'::jsonb),
+ 'grupos_mercadoria',coalesce((select jsonb_agg(to_jsonb(o) order by pos_loss) from ranked o where dim='grupo' and pos_loss<=10),'[]'::jsonb),
+ 'produtos',coalesce((select jsonb_agg(to_jsonb(o) order by pos_loss) from ranked o where dim='produto' and pos_loss<=10),'[]'::jsonb),
+ 'tratamentos',coalesce((select jsonb_agg(to_jsonb(o) order by pos_volume) from ranked o where dim='situacao' and pos_volume<=10),'[]'::jsonb),
+ 'evolucao',coalesce((select jsonb_agg(to_jsonb(o) order by label) from ranked o where dim='data' and pos_recent<=30),'[]'::jsonb),
+ 'fornecedor_data',coalesce((select jsonb_agg(to_jsonb(o) order by label desc) from ranked o where dim='fornecedor_data' and pos_recent<=20),'[]'::jsonb)
+ ) into r;
+ return r;
+end $function$;
+CREATE OR REPLACE FUNCTION public.vn_inv_dashboard_produtos_fornecedor_producao(p_fornecedor text, p_loja text DEFAULT NULL::text, p_de date DEFAULT NULL::date, p_ate date DEFAULT NULL::date, p_busca text DEFAULT NULL::text, p_pagina integer DEFAULT 0, p_inventario uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO ''
+ SET statement_timeout TO '60s'
+AS $function$
+declare r jsonb; b text:=lower(btrim(coalesce(p_busca,'')));
+begin
+ if auth.uid() is null or not vn_privado.vn_modulos_admin_producao() or not exists(select 1 from public.intranet_perfis p where p.id=auth.uid() and p.grupo_acesso is null) then raise exception 'Acesso negado';end if;
+ if p_pagina is null or p_pagina not between 0 and 100000 or length(b)>120 or (p_de is not null and p_ate is not null and p_de>p_ate) then raise exception 'Filtros inválidos';end if;
+ with inv as materialized (
+ select i.id,i.centro,i.produtos,i.identificacao->>'date' as dia,coalesce(c.data_efetiva,(i.finalizado_em at time zone 'America/Sao_Paulo')::date) as finalizado_data,coalesce(e.tipo,'nao_informado') as tipo from public.vn_inventarios_producao i left join vn_privado.vn_inv_finalizacao_efetiva_producao c on c.inventario_id=i.id and c.finalizado_tecnico_em=i.finalizado_em left join lateral (select t.tipo from vn_privado.vn_inv_classificacoes_producao t where t.inventario_id=i.id order by t.id desc limit 1)e on true
+ where excluido_em is null and situacao='finalizado' and (p_inventario is null or id=p_inventario) and (nullif(btrim(p_loja),'') is null or centro=upper(btrim(p_loja))) and (p_de is null or identificacao->>'date'>=p_de::text) and (p_ate is null or identificacao->>'date'<=p_ate::text)
+ ), fatos as materialized (
+ select i.id,i.centro,i.dia,i.finalizado_data,i.tipo,regexp_replace(btrim(p->>'material'),'^0+(?=[0-9])','') as material,p->>'desc' as descricao,p->>'groupName' as grupo,p->>'group' as codgrupo,p->>'dep' as deposito from inv i cross join lateral jsonb_array_elements(i.produtos) p
+ ), vinculos as materialized (
+ select distinct l.produto_codigo,f.codigo,f.nome from (select distinct material from fatos) m join public.vn_produto_fornecedores_producao l on l.produto_codigo=m.material join public.vn_fornecedores_producao f on f.codigo=l.fornecedor_codigo
+ ), registros as (
+ select f.id,f.centro,f.dia,f.finalizado_data,f.tipo,f.material,string_agg(distinct f.descricao,'; ' order by f.descricao) as descricao
+ from fatos f left join vinculos l on l.produto_codigo=f.material where l.codigo is not distinct from p_fornecedor and (b='' or strpos(lower(concat_ws(' ',f.material,f.descricao,f.centro,f.grupo,f.codgrupo,f.deposito,l.codigo,coalesce(l.nome,'Sem fornecedor cadastrado'))),b)>0)
+ group by f.id,f.centro,f.dia,f.finalizado_data,f.tipo,f.material
+ ), ordenados as (select *,row_number() over(order by dia desc,centro,material,id) as pos from registros)
+ select jsonb_build_object('total',(select count(*) from registros),'linhas',coalesce((select jsonb_agg(to_jsonb(o) order by pos) from ordenados o where pos>p_pagina::bigint*50 and pos<=p_pagina::bigint*50+50),'[]'::jsonb)) into r;
+ return r;
+end;$function$;
+CREATE OR REPLACE FUNCTION public.vn_inv_dashboard_produtos_fornecedor_tipo_producao(p_tipo text, p_fornecedor text, p_loja text DEFAULT NULL::text, p_de date DEFAULT NULL::date, p_ate date DEFAULT NULL::date, p_busca text DEFAULT NULL::text, p_pagina integer DEFAULT 0, p_inventario uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO ''
+ SET statement_timeout TO '60s'
+AS $function$
+declare r jsonb; b text:=lower(btrim(coalesce(p_busca,'')));
+begin
+ if p_tipo is null or p_tipo not in ('completo','parcial','nao_informado') then raise exception 'Selecione uma abrangência válida';end if;
+ if auth.uid() is null or not vn_privado.vn_modulos_admin_producao() or not exists(select 1 from public.intranet_perfis p where p.id=auth.uid() and p.grupo_acesso is null) then raise exception 'Acesso negado';end if;
+ if p_pagina is null or p_pagina not between 0 and 100000 or length(b)>120 or (p_de is not null and p_ate is not null and p_de>p_ate) then raise exception 'Filtros inválidos';end if;
+ with inv as materialized (
+ select i.id,i.centro,i.produtos,i.identificacao->>'date' as dia,coalesce(c.data_efetiva,(i.finalizado_em at time zone 'America/Sao_Paulo')::date) as finalizado_data,coalesce(e.tipo,'nao_informado') as tipo from public.vn_inventarios_producao i left join vn_privado.vn_inv_finalizacao_efetiva_producao c on c.inventario_id=i.id and c.finalizado_tecnico_em=i.finalizado_em left join lateral (select t.tipo from vn_privado.vn_inv_classificacoes_producao t where t.inventario_id=i.id order by t.id desc limit 1)e on true
+ where coalesce(e.tipo,'nao_informado')=p_tipo and excluido_em is null and situacao='finalizado' and (p_inventario is null or id=p_inventario) and (nullif(btrim(p_loja),'') is null or centro=upper(btrim(p_loja))) and (p_de is null or identificacao->>'date'>=p_de::text) and (p_ate is null or identificacao->>'date'<=p_ate::text)
+ ), fatos as materialized (
+ select i.id,i.centro,i.dia,i.finalizado_data,i.tipo,regexp_replace(btrim(p->>'material'),'^0+(?=[0-9])','') as material,p->>'desc' as descricao,p->>'groupName' as grupo,p->>'group' as codgrupo,p->>'dep' as deposito from inv i cross join lateral jsonb_array_elements(i.produtos) p
+ ), vinculos as materialized (
+ select distinct l.produto_codigo,f.codigo,f.nome from (select distinct material from fatos) m join public.vn_produto_fornecedores_producao l on l.produto_codigo=m.material join public.vn_fornecedores_producao f on f.codigo=l.fornecedor_codigo
+ ), registros as (
+ select f.id,f.centro,f.dia,f.finalizado_data,f.tipo,f.material,string_agg(distinct f.descricao,'; ' order by f.descricao) as descricao
+ from fatos f left join vinculos l on l.produto_codigo=f.material where l.codigo is not distinct from p_fornecedor and (b='' or strpos(lower(concat_ws(' ',f.material,f.descricao,f.centro,f.grupo,f.codgrupo,f.deposito,l.codigo,coalesce(l.nome,'Sem fornecedor cadastrado'))),b)>0)
+ group by f.id,f.centro,f.dia,f.finalizado_data,f.tipo,f.material
+ ), ordenados as (select *,row_number() over(order by dia desc,centro,material,id) as pos from registros)
+ select jsonb_build_object('total',(select count(*) from registros),'linhas',coalesce((select jsonb_agg(to_jsonb(o) order by pos) from ordenados o where pos>p_pagina::bigint*50 and pos<=p_pagina::bigint*50+50),'[]'::jsonb)) into r;
+ return r;
+end;$function$;
+CREATE OR REPLACE FUNCTION public.vn_inv_dashboard_tipo_producao(p_tipo text, p_dim text DEFAULT 'loja'::text, p_loja text DEFAULT NULL::text, p_de date DEFAULT NULL::date, p_ate date DEFAULT NULL::date, p_busca text DEFAULT NULL::text, p_pagina integer DEFAULT 0, p_inventario uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO ''
+ SET statement_timeout TO '60s'
+AS $function$
+declare r jsonb; b text:=lower(btrim(coalesce(p_busca,'')));
+begin
+ if p_tipo is null or p_tipo not in ('completo','parcial','nao_informado') then raise exception 'Selecione uma abrangência válida';end if;
+ if auth.uid() is null or not vn_privado.vn_modulos_admin_producao() or not exists(select 1 from public.intranet_perfis p where p.id=auth.uid() and p.grupo_acesso is null) then raise exception 'Acesso negado'; end if;
+ if p_dim not in ('loja','produto','fornecedor','grupo','deposito','situacao','data','inventario','fornecedor_data') or p_pagina is null or p_pagina not between 0 and 100000 or length(b)>120 or (p_de is not null and p_ate is not null and p_de>p_ate) then raise exception 'Filtros inválidos';end if;
+ with inv as materialized (
+  select id,centro,produtos,identificacao,finalizado_em from public.vn_inventarios_producao
+  where coalesce((select t.tipo from vn_privado.vn_inv_classificacoes_producao t where t.inventario_id=vn_inventarios_producao.id order by t.id desc limit 1),'nao_informado')=p_tipo and excluido_em is null and situacao='finalizado' and (p_inventario is null or id=p_inventario) and (nullif(btrim(p_loja),'') is null or centro=upper(btrim(p_loja)))
+   and (p_de is null or identificacao->>'date'>=p_de::text) and (p_ate is null or identificacao->>'date'<=p_ate::text)
+ ), fact as materialized (
+  select i.id,i.centro,i.identificacao->>'date' as dia,i.finalizado_em, x.prod->>'material' as material,x.prod->>'desc' as descricao,x.prod->>'dep' as deposito,
+   coalesce(nullif(btrim(x.prod->>'groupName'),''),nullif(btrim(x.prod->>'group'),''),'Sem grupo') as grupo,
+   coalesce(nullif(i.identificacao->'tratamentos_materiais'->regexp_replace(btrim(x.prod->>'material'),'^0+(?=[0-9])','')->>'situacao',''),'Sem classificação') as tratamento,
+   x.saldo,x.contagem,x.inicial,x.final,(x.prod->>'price')::numeric as preco,(x.prod->>'stock')::numeric as saldo_inicial,(x.prod->>'firstCount')::numeric as primeira_contagem
+  from inv i cross join lateral vn_privado.vn_inv_saldos_apuracao_producao(i.produtos,i.identificacao->'analise_sap') x
+ ), suppliers as materialized (
+  select l.produto_codigo,string_agg(distinct f.nome,'; ' order by f.nome) as nome
+  from (select distinct material from fact) m join public.vn_produto_fornecedores_producao l on l.produto_codigo=m.material join public.vn_fornecedores_producao f on f.codigo=l.fornecedor_codigo group by l.produto_codigo
+ ), filtered as materialized (
+  select f.*,coalesce(s.nome,'Sem fornecedor cadastrado') as fornecedor
+  from fact f left join suppliers s on s.produto_codigo=f.material
+  where b='' or strpos(lower(concat_ws(' ',f.material,f.descricao,f.centro,f.grupo,f.deposito,f.tratamento,s.nome)),b)>0
+ ), grouped_all as materialized (
+ select d.dim,d.label,count(*) as linhas,count(distinct material) as materiais,count(*) filter(where final=0) as exatos,count(*) filter(where final<>0) as divergentes,count(*) filter(where final is null) as pendentes,
+  count(distinct id) as inventarios,count(distinct centro) as lojas,min(dia) as primeira_data,max(dia) as ultima_data,max(finalizado_em) as ultima_finalizacao,
+  coalesce(sum(saldo),0) as saldo,coalesce(sum(contagem),0) as contagem,coalesce(sum(saldo_inicial),0) as saldo_inicial,coalesce(sum(primeira_contagem),0) as primeira_contagem,coalesce(sum(abs(inicial)),0) as divergencia_inicial_abs,coalesce(sum(abs(final)),0) as divergencia_final_abs,
+  coalesce(sum(greatest(-inicial,0)),0) as faltas_iniciais,coalesce(sum(greatest(inicial,0)),0) as sobras_iniciais,
+  coalesce(sum(greatest(-inicial,0)*preco),0) as valor_faltas_iniciais,coalesce(sum(greatest(inicial,0)*preco),0) as valor_sobras_iniciais,
+  coalesce(sum(greatest(-final,0)),0) as faltas,coalesce(sum(greatest(final,0)),0) as sobras,coalesce(sum(final),0) as liquido,
+  coalesce(sum(greatest(-final,0)*preco),0) as valor_faltas,coalesce(sum(greatest(final,0)*preco),0) as valor_sobras,
+  coalesce(sum(saldo*preco),0) as valor_estoque_sap,coalesce(sum(contagem*preco),0) as valor_estoque_fisico,
+  count(*) filter(where final<>0 and preco is null) as sem_preco,count(*) filter(where inicial<>0 and preco is null) as sem_preco_inicial
+ from filtered cross join lateral (values
+ ('loja',centro),('produto',concat_ws(' · ',material,descricao)),('fornecedor',fornecedor),('grupo',grupo),('deposito',deposito),('situacao',tratamento),
+ ('data',dia),('inventario',concat_ws(' · ',centro,dia,id::text)),('fornecedor_data',concat_ws(' · ',dia,centro,fornecedor))
+ ) d(dim,label) group by d.dim,d.label
+ ), grouped as (select * from grouped_all where dim=p_dim),
+ ordered as (select *,row_number() over(order by valor_faltas+valor_sobras desc,divergencia_final_abs desc,label) as pos from grouped),
+ ranked as (select *,
+ row_number() over(partition by dim order by valor_faltas desc,faltas desc,valor_faltas_iniciais desc,linhas desc,label) as pos_loss,
+ row_number() over(partition by dim order by valor_sobras desc,sobras desc,valor_sobras_iniciais desc,linhas desc,label) as pos_gain,
+ row_number() over(partition by dim order by linhas desc,label) as pos_volume,
+ row_number() over(partition by dim order by label desc) as pos_recent
+ from grouped_all),
+ totals as (
+ select count(*) as linhas,count(distinct material) as materiais,count(*) filter(where final=0) as exatos,count(*) filter(where final<>0) as divergentes,count(*) filter(where final is null) as pendentes,
+  count(distinct id) as inventarios,count(distinct centro) as lojas,min(dia) as primeira_data,max(dia) as ultima_data,max(finalizado_em) as ultima_finalizacao,
+  coalesce(sum(saldo),0) as saldo,coalesce(sum(contagem),0) as contagem,coalesce(sum(saldo_inicial),0) as saldo_inicial,coalesce(sum(primeira_contagem),0) as primeira_contagem,coalesce(sum(abs(inicial)),0) as divergencia_inicial_abs,coalesce(sum(abs(final)),0) as divergencia_final_abs,
+  coalesce(sum(greatest(-inicial,0)),0) as faltas_iniciais,coalesce(sum(greatest(inicial,0)),0) as sobras_iniciais,
+  coalesce(sum(greatest(-inicial,0)*preco),0) as valor_faltas_iniciais,coalesce(sum(greatest(inicial,0)*preco),0) as valor_sobras_iniciais,
+  coalesce(sum(greatest(-final,0)),0) as faltas,coalesce(sum(greatest(final,0)),0) as sobras,coalesce(sum(final),0) as liquido,
+  coalesce(sum(greatest(-final,0)*preco),0) as valor_faltas,coalesce(sum(greatest(final,0)*preco),0) as valor_sobras,
+  coalesce(sum(saldo*preco),0) as valor_estoque_sap,coalesce(sum(contagem*preco),0) as valor_estoque_fisico,
+  count(*) filter(where final<>0 and preco is null) as sem_preco,count(*) filter(where inicial<>0 and preco is null) as sem_preco_inicial,
+ (select count(distinct l.fornecedor_codigo) from (select distinct material from filtered) m join public.vn_produto_fornecedores_producao l on l.produto_codigo=m.material) as fornecedores,
+ count(distinct material) filter(where fornecedor='Sem fornecedor cadastrado') as materiais_sem_fornecedor
+ from filtered)
+ select jsonb_build_object(
+ 'totais',(select to_jsonb(t) from totals t),'grupos',(select count(*) from grouped),
+ 'linhas',coalesce((select jsonb_agg(to_jsonb(o) order by pos) from ordered o where pos>p_pagina::bigint*50 and pos<=p_pagina::bigint*50+50),'[]'::jsonb),
+ 'ranking',coalesce((select jsonb_agg(to_jsonb(o) order by pos) from ordered o where pos<=10),'[]'::jsonb),
+ 'fornecedores_inventariados',coalesce((select jsonb_agg(to_jsonb(o) order by pos_volume) from ranked o where dim='fornecedor' and pos_volume<=12),'[]'::jsonb),
+ 'faltas_fornecedor',coalesce((select jsonb_agg(to_jsonb(o) order by pos_loss) from ranked o where dim='fornecedor' and pos_loss<=10),'[]'::jsonb),
+ 'sobras_fornecedor',coalesce((select jsonb_agg(to_jsonb(o) order by pos_gain) from ranked o where dim='fornecedor' and pos_gain<=10),'[]'::jsonb),
+ 'lojas',coalesce((select jsonb_agg(to_jsonb(o) order by pos_loss) from ranked o where dim='loja' and pos_loss<=10),'[]'::jsonb),
+ 'grupos_mercadoria',coalesce((select jsonb_agg(to_jsonb(o) order by pos_loss) from ranked o where dim='grupo' and pos_loss<=10),'[]'::jsonb),
+ 'produtos',coalesce((select jsonb_agg(to_jsonb(o) order by pos_loss) from ranked o where dim='produto' and pos_loss<=10),'[]'::jsonb),
+ 'tratamentos',coalesce((select jsonb_agg(to_jsonb(o) order by pos_volume) from ranked o where dim='situacao' and pos_volume<=10),'[]'::jsonb),
+ 'evolucao',coalesce((select jsonb_agg(to_jsonb(o) order by label) from ranked o where dim='data' and pos_recent<=30),'[]'::jsonb),
+ 'fornecedor_data',coalesce((select jsonb_agg(to_jsonb(o) order by label desc) from ranked o where dim='fornecedor_data' and pos_recent<=20),'[]'::jsonb)
+ ) into r;
+ return r;
+end $function$;
+CREATE OR REPLACE FUNCTION public.vn_inv_fornecedores_material_producao(p_materiais text[])
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO ''
+AS $function$
+declare r jsonb;
+begin
+ if auth.uid() is null or not vn_privado.vn_modulos_admin_producao() then raise exception 'Acesso negado'; end if;
+ if p_materiais is null or cardinality(p_materiais)>200 or exists(select 1 from unnest(p_materiais) as x(codigo) where length(codigo)>120) then raise exception 'Consulta limitada a 200 materiais'; end if;
+ select coalesce(jsonb_object_agg(x.codigo,x.nomes),'{}'::jsonb) into r from (
+  select l.produto_codigo as codigo,string_agg(distinct f.nome,'; ' order by f.nome) as nomes
+  from (select distinct btrim(m.codigo) as codigo from unnest(p_materiais) m(codigo) where nullif(btrim(m.codigo),'') is not null) m
+  join public.vn_produto_fornecedores_producao l on l.produto_codigo=m.codigo
+  join public.vn_fornecedores_producao f on f.codigo=l.fornecedor_codigo
+  group by l.produto_codigo
+ ) x;
+ return r;
+end $function$;
+CREATE OR REPLACE FUNCTION vn_privado.vn_fornecedores_consulta_producao(p_tipo text, p_busca text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare r jsonb; b text:=btrim(coalesce(p_busca,''));
+begin
+ if auth.uid() is null or not vn_privado.vn_modulos_admin_producao() or not exists(select 1 from public.intranet_perfis where id=auth.uid() and grupo_acesso is null) then raise exception 'Acesso negado'; end if;
+ if length(b)<2 or length(b)>120 then raise exception 'Informe de 2 a 120 caracteres'; end if;
+ if p_tipo='fornecedor' then
+  select coalesce(jsonb_agg(to_jsonb(x) order by x.codigo),'[]'::jsonb) into r from (
+   select f.codigo,f.nome from public.vn_fornecedores_producao f where strpos(lower(f.codigo),lower(b))>0 or strpos(lower(f.nome),lower(b))>0 order by f.codigo limit 50
+  ) x;
+ elsif p_tipo='produto' then
+  select coalesce(jsonb_agg(to_jsonb(x) order by x.codigo),'[]'::jsonb) into r from (
+   select p.codigo,p.descricao,g.descricao as grupo,
+   (select string_agg(z.ean,', ' order by z.ean) from (select e.ean from public.vn_produto_eans_producao e where e.produto_codigo=p.codigo order by e.ean limit 10) z) as ean,
+   (select string_agg(z.nome,'; ' order by z.nome) from (select f.nome from public.vn_produto_fornecedores_producao l join public.vn_fornecedores_producao f on f.codigo=l.fornecedor_codigo where l.produto_codigo=p.codigo order by f.nome limit 10) z) as fornecedores
+   from (select p.* from public.vn_produtos_producao p where strpos(lower(p.codigo),lower(b))>0 or strpos(lower(p.descricao),lower(b))>0 or exists(select 1 from public.vn_produto_eans_producao e where e.produto_codigo=p.codigo and e.ean=b) order by p.codigo limit 50) p
+   left join public.vn_grupos_mercadoria_producao g on g.codigo=p.grupo_codigo
+  ) x;
+ else raise exception 'Tipo de consulta inválido'; end if;
+ return r;
+end $function$;
+CREATE OR REPLACE FUNCTION vn_privado.vn_fornecedores_importar_producao(p_arquivo text, p_linhas jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare n integer; resumo jsonb; iid uuid;
+begin
+if auth.uid() is null or not vn_privado.vn_modulos_admin_producao() then raise exception 'Acesso negado'; end if;
+if p_arquivo is null or btrim(p_arquivo)='' or jsonb_typeof(p_linhas) is distinct from 'array' then raise exception 'Arquivo inválido'; end if;
+n:=jsonb_array_length(p_linhas);
+if n=0 or n>100000 then raise exception 'Quantidade de linhas inválida'; end if;
+perform pg_advisory_xact_lock(72461821);
+if exists(select 1 from jsonb_to_recordset(p_linhas) as x(produto text,descricao text,fornecedor_codigo text,fornecedor text,grupo_codigo text,grupo text,ean text) where nullif(btrim(produto),'') is null or nullif(btrim(descricao),'') is null or nullif(btrim(fornecedor_codigo),'') is null or nullif(btrim(fornecedor),'') is null or nullif(btrim(grupo_codigo),'') is null or nullif(btrim(grupo),'') is null) then raise exception 'Campos obrigatórios ausentes'; end if;
+if exists(select 1 from jsonb_to_recordset(p_linhas) as x(produto text,descricao text,fornecedor_codigo text,fornecedor text,grupo_codigo text,grupo text) group by btrim(produto) having count(distinct (btrim(descricao),btrim(grupo_codigo)))>1) or exists(select 1 from jsonb_to_recordset(p_linhas) as x(fornecedor_codigo text,fornecedor text) group by btrim(fornecedor_codigo) having count(distinct btrim(fornecedor))>1) or exists(select 1 from jsonb_to_recordset(p_linhas) as x(grupo_codigo text,grupo text) group by btrim(grupo_codigo) having count(distinct btrim(grupo))>1) then raise exception 'Descrições ou grupos conflitantes para o mesmo código'; end if;
+insert into public.vn_grupos_mercadoria_producao(codigo,descricao) select distinct btrim(grupo_codigo),btrim(grupo) from jsonb_to_recordset(p_linhas) as x(grupo_codigo text,grupo text) on conflict(codigo) do update set descricao=excluded.descricao;
+insert into public.vn_fornecedores_producao(codigo,nome) select distinct btrim(fornecedor_codigo),btrim(fornecedor) from jsonb_to_recordset(p_linhas) as x(fornecedor_codigo text,fornecedor text) on conflict(codigo) do update set nome=excluded.nome,atualizado_em=now();
+insert into public.vn_produtos_producao(codigo,descricao,grupo_codigo) select distinct btrim(produto),btrim(descricao),btrim(grupo_codigo) from jsonb_to_recordset(p_linhas) as x(produto text,descricao text,grupo_codigo text) on conflict(codigo) do update set descricao=excluded.descricao,grupo_codigo=excluded.grupo_codigo;
+insert into public.vn_produto_eans_producao(produto_codigo,ean) select distinct btrim(produto),btrim(ean) from jsonb_to_recordset(p_linhas) as x(produto text,ean text) where nullif(btrim(ean),'') is not null on conflict do nothing;
+insert into public.vn_produto_fornecedores_producao(produto_codigo,fornecedor_codigo) select distinct btrim(produto),btrim(fornecedor_codigo) from jsonb_to_recordset(p_linhas) as x(produto text,fornecedor_codigo text) on conflict do nothing;
+select jsonb_build_object('linhas',n,'produtos',count(distinct btrim(produto)),'fornecedores',count(distinct btrim(fornecedor_codigo))) into resumo from jsonb_to_recordset(p_linhas) as x(produto text,fornecedor_codigo text);
+insert into public.vn_fornecedores_importacoes_producao(arquivo,autor,linhas,resumo) values(p_arquivo,auth.uid(),n,resumo) returning id into iid;
+return resumo||jsonb_build_object('id',iid);
+end $function$;
+CREATE OR REPLACE FUNCTION vn_privado.vn_fornecedores_lote_producao(p_acao text, p_id uuid, p_arquivo text, p_total integer, p_inicio integer, p_linhas jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare j vn_privado.vn_fornecedores_jobs_producao%rowtype; n integer; h text;
+begin
+ if auth.uid() is null or not vn_privado.vn_modulos_admin_producao() then raise exception 'Acesso negado'; end if;
+ if p_id is null then raise exception 'Identificador inválido'; end if;
+ if p_acao='iniciar' then
+  if p_arquivo is null or btrim(p_arquivo)='' or length(p_arquivo)>512 or p_total is null or p_total not between 1 and 500000 then raise exception 'Arquivo ou quantidade inválida (limite 500.000)'; end if;
+  insert into vn_privado.vn_fornecedores_jobs_producao(id,autor,arquivo,total) values(p_id,auth.uid(),p_arquivo,p_total) on conflict(id) do nothing;
+ end if;
+ if p_acao='status' then
+  select * into j from vn_privado.vn_fornecedores_jobs_producao where id=p_id and autor=auth.uid();
+ else
+  select * into j from vn_privado.vn_fornecedores_jobs_producao where id=p_id and autor=auth.uid() for update;
+ end if;
+ if not found then raise exception 'Importação não encontrada ou expirada'; end if;
+ if p_acao='iniciar' then
+  if j.arquivo<>p_arquivo or j.total<>p_total then raise exception 'Identificador já utilizado'; end if;
+ elsif p_acao='lote' then
+  if jsonb_typeof(p_linhas) is distinct from 'array' or p_inicio is null or p_inicio<0 then raise exception 'Lote inválido'; end if;
+  n:=jsonb_array_length(p_linhas); h:=md5(p_linhas::text);
+  if n not between 1 and 2000 then raise exception 'Lote deve ter de 1 a 2.000 linhas'; end if;
+  if exists(select 1 from vn_privado.vn_fornecedores_lotes_producao where job=p_id and inicio=p_inicio and hash=h) then
+   null;
+  elsif j.estado<>'recebendo' or p_inicio<>j.recebidas or p_inicio+n>j.total then raise exception 'Lote fora de sequência ou importação encerrada';
+  else
+   if exists(select 1 from jsonb_to_recordset(p_linhas) as x(produto text,descricao text,fornecedor_codigo text,fornecedor text,grupo_codigo text,grupo text,ean text)
+    where nullif(btrim(produto),'') is null or nullif(btrim(descricao),'') is null or nullif(btrim(fornecedor_codigo),'') is null or nullif(btrim(fornecedor),'') is null or nullif(btrim(grupo_codigo),'') is null or nullif(btrim(grupo),'') is null) then raise exception 'Campos obrigatórios ausentes no lote'; end if;
+   insert into vn_privado.vn_fornecedores_stage_producao(job,produto,descricao,fornecedor_codigo,fornecedor,grupo_codigo,grupo,ean)
+    select p_id,btrim(produto),btrim(descricao),btrim(fornecedor_codigo),btrim(fornecedor),btrim(grupo_codigo),btrim(grupo),nullif(btrim(ean),'')
+    from jsonb_to_recordset(p_linhas) as x(produto text,descricao text,fornecedor_codigo text,fornecedor text,grupo_codigo text,grupo text,ean text);
+   insert into vn_privado.vn_fornecedores_lotes_producao values(p_id,p_inicio,h);
+   update vn_privado.vn_fornecedores_jobs_producao set recebidas=recebidas+n,atualizado=now() where id=p_id returning * into j;
+  end if;
+ elsif p_acao='finalizar' then
+  if j.estado='recebendo' then
+   if j.recebidas<>j.total then raise exception 'Importação incompleta'; end if;
+   update vn_privado.vn_fornecedores_jobs_producao set estado='fila',atualizado=now() where id=p_id returning * into j;
+  end if;
+ elsif p_acao<>'status' then raise exception 'Ação inválida'; end if;
+ return jsonb_build_object('id',j.id,'estado',j.estado,'recebidas',j.recebidas,'total',j.total,'resumo',j.resumo,'erro',j.erro);
+end $function$;
+CREATE OR REPLACE FUNCTION vn_privado.vn_fornecedores_painel_producao()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare t jsonb; h jsonb;
+begin
+ if auth.uid() is null or not vn_privado.vn_modulos_admin_producao() or not exists(select 1 from public.intranet_perfis where id=auth.uid() and grupo_acesso is null) then raise exception 'Acesso negado'; end if;
+ select jsonb_build_object('produtos',(select count(*) from public.vn_produtos_producao),'fornecedores',(select count(*) from public.vn_fornecedores_producao),'grupos',(select count(*) from public.vn_grupos_mercadoria_producao),'eans',(select count(*) from public.vn_produto_eans_producao),'importacoes',(select count(*) from public.vn_fornecedores_importacoes_producao)) into t;
+ select coalesce(jsonb_agg(to_jsonb(x) order by x.criado_em desc,x.id desc),'[]'::jsonb) into h from (
+  select i.id,i.arquivo,i.criado_em,i.linhas,i.resumo,case when p.perfil_acesso='master' and i.autor<>auth.uid() then 'Administração' else coalesce(p.nome,'Usuário indisponível') end as autor
+  from public.vn_fornecedores_importacoes_producao i left join public.intranet_perfis p on p.id=i.autor order by i.criado_em desc,i.id desc limit 20
+ ) x;
+ return jsonb_build_object('totais',t,'historico',h);
+end $function$;
+alter policy "vn_consulta_admin" on public.vn_fornecedores_producao using ((select vn_privado.vn_modulos_admin_producao()));
+alter policy "vn_consulta_admin" on public.vn_grupos_mercadoria_producao using ((select vn_privado.vn_modulos_admin_producao()));
+alter policy "vn_consulta_admin" on public.vn_produtos_producao using ((select vn_privado.vn_modulos_admin_producao()));
+alter policy "vn_consulta_admin" on public.vn_produto_eans_producao using ((select vn_privado.vn_modulos_admin_producao()));
+alter policy "vn_consulta_admin" on public.vn_produto_fornecedores_producao using ((select vn_privado.vn_modulos_admin_producao()));
+
+-- Bloqueia novos uploads se o trabalhador produtivo estiver inativo.
+CREATE OR REPLACE FUNCTION vn_privado.vn_fornecedores_painel_producao()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare t jsonb; h jsonb;
+begin
+ if auth.uid() is null or not vn_privado.vn_modulos_admin_producao() or not exists(select 1 from public.intranet_perfis where id=auth.uid() and grupo_acesso is null) then raise exception 'Acesso negado'; end if;
+ select jsonb_build_object('produtos',(select count(*) from public.vn_produtos_producao),'fornecedores',(select count(*) from public.vn_fornecedores_producao),'grupos',(select count(*) from public.vn_grupos_mercadoria_producao),'eans',(select count(*) from public.vn_produto_eans_producao),'importacoes',(select count(*) from public.vn_fornecedores_importacoes_producao)) into t;
+ select coalesce(jsonb_agg(to_jsonb(x) order by x.criado_em desc,x.id desc),'[]'::jsonb) into h from (
+  select i.id,i.arquivo,i.criado_em,i.linhas,i.resumo,case when p.perfil_acesso='master' and i.autor<>auth.uid() then 'Administração' else coalesce(p.nome,'Usuário indisponível') end as autor
+  from public.vn_fornecedores_importacoes_producao i left join public.intranet_perfis p on p.id=i.autor order by i.criado_em desc,i.id desc limit 20
+ ) x;
+ return jsonb_build_object('totais',t,'historico',h,'importacao_disponivel',exists(select 1 from cron.job where jobname='vn_fornecedores_consolidar_producao' and active and command='select vn_privado.vn_fornecedores_processar_producao()'));
+end $function$;
+CREATE OR REPLACE FUNCTION vn_privado.vn_fornecedores_lote_producao(p_acao text, p_id uuid, p_arquivo text, p_total integer, p_inicio integer, p_linhas jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare j vn_privado.vn_fornecedores_jobs_producao%rowtype; n integer; h text;
+begin
+ if auth.uid() is null or not vn_privado.vn_modulos_admin_producao() then raise exception 'Acesso negado'; end if;
+ if p_acao in ('iniciar','finalizar') and not exists(select 1 from cron.job where jobname='vn_fornecedores_consolidar_producao' and active and command='select vn_privado.vn_fornecedores_processar_producao()') then raise exception 'Novas importações aguardam habilitação do consolidador de produção.'; end if;
+ if p_id is null then raise exception 'Identificador inválido'; end if;
+ if p_acao='iniciar' then
+  if p_arquivo is null or btrim(p_arquivo)='' or length(p_arquivo)>512 or p_total is null or p_total not between 1 and 500000 then raise exception 'Arquivo ou quantidade inválida (limite 500.000)'; end if;
+  insert into vn_privado.vn_fornecedores_jobs_producao(id,autor,arquivo,total) values(p_id,auth.uid(),p_arquivo,p_total) on conflict(id) do nothing;
+ end if;
+ if p_acao='status' then
+  select * into j from vn_privado.vn_fornecedores_jobs_producao where id=p_id and autor=auth.uid();
+ else
+  select * into j from vn_privado.vn_fornecedores_jobs_producao where id=p_id and autor=auth.uid() for update;
+ end if;
+ if not found then raise exception 'Importação não encontrada ou expirada'; end if;
+ if p_acao='iniciar' then
+  if j.arquivo<>p_arquivo or j.total<>p_total then raise exception 'Identificador já utilizado'; end if;
+ elsif p_acao='lote' then
+  if jsonb_typeof(p_linhas) is distinct from 'array' or p_inicio is null or p_inicio<0 then raise exception 'Lote inválido'; end if;
+  n:=jsonb_array_length(p_linhas); h:=md5(p_linhas::text);
+  if n not between 1 and 2000 then raise exception 'Lote deve ter de 1 a 2.000 linhas'; end if;
+  if exists(select 1 from vn_privado.vn_fornecedores_lotes_producao where job=p_id and inicio=p_inicio and hash=h) then
+   null;
+  elsif j.estado<>'recebendo' or p_inicio<>j.recebidas or p_inicio+n>j.total then raise exception 'Lote fora de sequência ou importação encerrada';
+  else
+   if exists(select 1 from jsonb_to_recordset(p_linhas) as x(produto text,descricao text,fornecedor_codigo text,fornecedor text,grupo_codigo text,grupo text,ean text)
+    where nullif(btrim(produto),'') is null or nullif(btrim(descricao),'') is null or nullif(btrim(fornecedor_codigo),'') is null or nullif(btrim(fornecedor),'') is null or nullif(btrim(grupo_codigo),'') is null or nullif(btrim(grupo),'') is null) then raise exception 'Campos obrigatórios ausentes no lote'; end if;
+   insert into vn_privado.vn_fornecedores_stage_producao(job,produto,descricao,fornecedor_codigo,fornecedor,grupo_codigo,grupo,ean)
+    select p_id,btrim(produto),btrim(descricao),btrim(fornecedor_codigo),btrim(fornecedor),btrim(grupo_codigo),btrim(grupo),nullif(btrim(ean),'')
+    from jsonb_to_recordset(p_linhas) as x(produto text,descricao text,fornecedor_codigo text,fornecedor text,grupo_codigo text,grupo text,ean text);
+   insert into vn_privado.vn_fornecedores_lotes_producao values(p_id,p_inicio,h);
+   update vn_privado.vn_fornecedores_jobs_producao set recebidas=recebidas+n,atualizado=now() where id=p_id returning * into j;
+  end if;
+ elsif p_acao='finalizar' then
+  if j.estado='recebendo' then
+   if j.recebidas<>j.total then raise exception 'Importação incompleta'; end if;
+   update vn_privado.vn_fornecedores_jobs_producao set estado='fila',atualizado=now() where id=p_id returning * into j;
+  end if;
+ elsif p_acao<>'status' then raise exception 'Ação inválida'; end if;
+ return jsonb_build_object('id',j.id,'estado',j.estado,'recebidas',j.recebidas,'total',j.total,'resumo',j.resumo,'erro',j.erro);
+end $function$;

@@ -54,6 +54,7 @@
 #vnInvDashboard .vd-head{display:flex;justify-content:space-between;gap:15px;align-items:flex-start;border-bottom:1px solid var(--border-color);padding-bottom:16px;margin-bottom:18px}
 #vnInvDashboard .vd-head h2{font-size:clamp(21px,3vw,30px);margin-bottom:5px;color:var(--primary)}
 #vnInvDashboard .vd-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:12px;align-items:end;padding:16px;border:1px solid var(--border-color);border-radius:12px;background:var(--bg-main,var(--bg-card))}
+#vnInvDashboard #vnInvDashDimLabel[hidden]{display:none}
 #vnInvDashboard .vd-filters label{font-size:12px;font-weight:600;display:grid;gap:5px}
 #vnInvDashboard .vd-filters input,#vnInvDashboard .vd-filters select{width:100%;min-width:0}
 #vnInvDashboard .vd-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,156px),1fr));gap:10px;margin:16px 0}
@@ -184,15 +185,22 @@
 <dialog id="vnInvDashboard" aria-labelledby="vnInvDashTitle">
 <div class="vd-head"><div><h2 id="vnInvDashTitle"><i class="fa-solid fa-chart-line" aria-hidden="true"></i> Painel gerencial de inventários</h2><p class="vn-inv-muted">Controladoria / Prevenção · ajustes SAP registrados nos inventários finalizados</p></div><div class="vd-head-actions"><button id="vnInvDashClose" type="button"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Voltar aos inventários</button></div></div>
 <div class="vd-shell">
-<div class="vn-inv-flex" style="margin-bottom:14px" aria-label="Visão do painel"><button type="button" class="vn-inv-active" data-vd-mode="adjusted" aria-pressed="true"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Ajustes realizados</button><button type="button" data-vd-mode="technical" aria-pressed="false"><i class="fa-solid fa-magnifying-glass-chart" aria-hidden="true"></i> Análise detalhada (inicial × final)</button></div>
+<div class="vn-inv-flex" style="margin-bottom:14px" aria-label="Visão do painel"><button type="button" class="vn-inv-active" data-vd-mode="adjusted" aria-pressed="true"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Ajustes realizados</button><button type="button" data-vd-mode="technical" aria-pressed="false"><i class="fa-solid fa-magnifying-glass-chart" aria-hidden="true"></i> Análise detalhada (inicial × final)</button><button type="button" data-vd-mode="coverage" aria-pressed="false"><i class="fa-solid fa-list-check" aria-hidden="true"></i> Fornecedores inventariados</button></div>
 <form id="vnInvDashFilters" class="vd-filters">
 <label>Escopo<select id="vnInvDashScope"><option value="all">Todos os finalizados</option><option value="current">Inventário selecionado</option></select></label>
 <label>Loja / centro<input id="vnInvDashLoja" maxlength="20" placeholder="Todas"></label>
+<label>Ano<input id="vnInvDashYear" type="number" min="1000" max="9999" step="1" placeholder="Todos os anos"></label>
+<label>Mês<select id="vnInvDashMonth"><option value="">Todos os meses</option><option value="1">Janeiro</option><option value="2">Fevereiro</option><option value="3">Março</option><option value="4">Abril</option><option value="5">Maio</option><option value="6">Junho</option><option value="7">Julho</option><option value="8">Agosto</option><option value="9">Setembro</option><option value="10">Outubro</option><option value="11">Novembro</option><option value="12">Dezembro</option></select></label>
 <label>Data inicial<input id="vnInvDashDe" type="date"></label><label>Data final<input id="vnInvDashAte" type="date"></label>
-<label>Agrupar por<select id="vnInvDashDim"><option value="loja">Loja</option><option value="produto">Produto</option><option value="fornecedor">Fornecedor</option><option value="fornecedor_data">Fornecedor por data / loja</option><option value="grupo">Grupo de mercadoria</option><option value="deposito">Depósito</option><option value="situacao">Situação Prevenção</option><option value="data">Data do inventário</option><option value="inventario">Inventário</option></select></label>
+<label id="vnInvDashDimLabel">Agrupar por<select id="vnInvDashDim"><option value="loja">Loja</option><option value="produto">Produto</option><option value="fornecedor">Fornecedor</option><option value="fornecedor_data">Fornecedor por data / loja</option><option value="grupo">Grupo de mercadoria</option><option value="deposito">Depósito</option><option value="situacao">Situação Prevenção</option><option value="data">Data do inventário</option><option value="inventario">Inventário</option></select></label>
 <label>Pesquisar<input id="vnInvDashBusca" type="search" maxlength="120" placeholder="Produto, fornecedor, grupo…"></label>
 <button class="vn-inv-primary" type="submit" id="vnInvDashApply"><i class="fa-solid fa-filter" aria-hidden="true"></i> Aplicar filtros</button><button type="button" id="vnInvDashReset">Limpar filtros</button></form>
+<p class="vn-inv-muted" style="margin-top:8px">Ano e mês usam a data do inventário. Se também informar datas específicas, será usado o período em comum. Selecionar um mês sem ano preenche o ano atual.</p>
 <p id="vnInvDashStatus" class="vd-period" role="status" aria-live="polite"></p>
+<div id="vnInvDashCoverage" hidden>
+<div class="vd-hero-kpis" id="vnInvDashCoverageKpis"></div>
+<section class="vd-box"><div class="vd-title-row"><div><h3>Fornecedores inventariados</h3><p class="vn-inv-muted">Todos os fornecedores vinculados aos materiais dos inventários finalizados, inclusive sem divergência e sem ajuste. Ordem alfabética. Vínculos múltiplos aparecem em cada fornecedor; os totais gerais não duplicam materiais. O cadastro atual identifica os fornecedores.</p></div><div class="vn-inv-flex"><button id="vnInvDashCoveragePrev" type="button">Anterior</button><span id="vnInvDashCoveragePage" class="vn-inv-muted"></span><button id="vnInvDashCoverageNext" type="button">Próxima</button></div></div>
+<div class="vd-table-scroll"><table><thead><tr><th>Cód. fornecedor</th><th>Fornecedor</th><th>Primeiro inventário</th><th>Último inventário</th><th>Inventários</th><th>Lojas</th><th>Materiais distintos</th><th>Registros de material por inventário</th></tr></thead><tbody id="vnInvDashCoverageBody"></tbody></table></div></section></div>
 <div id="vnInvDashAdjustedContent" hidden>
 <div class="vd-hero-kpis" id="vnInvDashAdjustedHero"></div>
 <div class="vd-kpis" id="vnInvDashAdjustedKpis"></div>

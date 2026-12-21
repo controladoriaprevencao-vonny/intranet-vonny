@@ -103,7 +103,7 @@
 #vnInvDashboard .vd-table-scroll table{width:100%;font-size:12px}
 #vnInvDashboard td.vd-negative{color:#b92749;font-weight:700}
 #vnInvDashboard td.vd-positive{color:#16814e;font-weight:700}
-#vnInvDashboard #vnInvDashDetail{scroll-margin-top:115px}
+#vnInvDashboard #vnInvDashDetail,#vnInvDashboard #vnInvDashAdjustedDetail{scroll-margin-top:115px}
 #vnInvDashboard .vd-period{font-size:13px;opacity:.82;line-height:1.5;margin:8px 0}
 #vnInvDashboard .vd-note{border-left:3px solid var(--primary);padding:12px 15px;margin:16px 0;background:var(--bg-card);font-size:12px;line-height:1.6}
 #vnInvDashboard .vd-chart-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px}
@@ -179,8 +179,9 @@
  <div class="vn-inv-panel"><h3>4. Apuração da Controladoria / Prevenção</h3><p class="vn-inv-muted">A divergência física é preservada. Vendas são evidências para análise; não há compensação automática.</p><div class="vn-inv-flex"><button id="vnInvConfirmSales" type="button" disabled>Confirmar conferência SAP</button><span id="vnInvSalesConfirmed" role="status"></span></div><p id="vnInvTreatmentCount" class="vn-inv-muted"></p><div id="vnInvReasons" class="vn-inv-table-wrap"></div><div class="vn-inv-flex"><button id="vnInvReasonPrev" type="button" disabled>Anterior</button><button id="vnInvReasonNext" type="button" disabled>Próxima</button></div><label for="vnInvOpinion">Parecer da Controladoria / Prevenção</label><textarea id="vnInvOpinion" rows="4" maxlength="10000" disabled placeholder="Registre a análise e os ajustes realizados."></textarea><button id="vnInvTreatmentSave" type="button" disabled>Salvar tratamento</button></div>
  <div class="vn-inv-panel"><div class="vn-inv-flex" style="justify-content:space-between"><div><h3>5. Finalizar inventário</h3><p id="vnInvFinalHint" class="vn-inv-muted" style="margin-top:6px"></p></div><button id="vnInvExport" class="vn-inv-primary" type="button" disabled><i class="fa-solid fa-file-excel"></i> Gerar Excel para Prevenção</button><button id="vnInvFinalize" class="vn-inv-primary" type="button" disabled>Finalizar inventário</button></div></div>
 <dialog id="vnInvDashboard" aria-labelledby="vnInvDashTitle">
-<div class="vd-head"><div><h2 id="vnInvDashTitle"><i class="fa-solid fa-chart-line" aria-hidden="true"></i> Painel gerencial de inventários</h2><p class="vn-inv-muted">Controladoria / Prevenção · resultados dos inventários finalizados</p></div><div class="vd-head-actions"><button id="vnInvDashClose" type="button"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Voltar aos inventários</button></div></div>
+<div class="vd-head"><div><h2 id="vnInvDashTitle"><i class="fa-solid fa-chart-line" aria-hidden="true"></i> Painel gerencial de inventários</h2><p class="vn-inv-muted">Controladoria / Prevenção · ajustes SAP registrados nos inventários finalizados</p></div><div class="vd-head-actions"><button id="vnInvDashClose" type="button"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Voltar aos inventários</button></div></div>
 <div class="vd-shell">
+<div class="vn-inv-flex" style="margin-bottom:14px" aria-label="Visão do painel"><button type="button" class="vn-inv-active" data-vd-mode="adjusted" aria-pressed="true"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Ajustes realizados</button><button type="button" data-vd-mode="technical" aria-pressed="false"><i class="fa-solid fa-magnifying-glass-chart" aria-hidden="true"></i> Análise detalhada (inicial × final)</button></div>
 <form id="vnInvDashFilters" class="vd-filters">
 <label>Escopo<select id="vnInvDashScope"><option value="all">Todos os finalizados</option><option value="current">Inventário selecionado</option></select></label>
 <label>Loja / centro<input id="vnInvDashLoja" maxlength="20" placeholder="Todas"></label>
@@ -189,7 +190,24 @@
 <label>Pesquisar<input id="vnInvDashBusca" type="search" maxlength="120" placeholder="Produto, fornecedor, grupo…"></label>
 <button class="vn-inv-primary" type="submit" id="vnInvDashApply"><i class="fa-solid fa-filter" aria-hidden="true"></i> Aplicar filtros</button><button type="button" id="vnInvDashReset">Limpar filtros</button></form>
 <p id="vnInvDashStatus" class="vd-period" role="status" aria-live="polite"></p>
-<div id="vnInvDashContent" hidden>
+<div id="vnInvDashAdjustedContent" hidden>
+<div class="vd-hero-kpis" id="vnInvDashAdjustedHero"></div>
+<div class="vd-kpis" id="vnInvDashAdjustedKpis"></div>
+<p class="vd-note" id="vnInvDashAdjustedNote"></p>
+<h3 class="vd-section">Ajustes por fornecedor</h3>
+<section class="vd-box"><div class="vd-title-row"><div><h3>Fornecedores com ajustes registrados</h3><p class="vn-inv-muted">Até 12 fornecedores ou conjuntos de fornecedores, por quantidade de materiais ajustados.</p></div><button type="button" data-vd-dim="fornecedor">Ver todos</button></div><div class="vd-table-scroll"><table><thead><tr><th>Fornecedor</th><th>Primeiro inventário</th><th>Último inventário</th><th>Inventários</th><th>Lojas</th><th>Materiais</th><th>Saídas (un.)</th><th>Saídas (R$)</th><th>Entradas (un.)</th><th>Entradas (R$)</th><th>Resultado líquido (R$)</th></tr></thead><tbody id="vnInvDashAdjustedSuppliers"></tbody></table></div></section>
+<div class="vd-charts"><section class="vd-box"><div class="vd-title-row"><h3>Saídas / perdas por fornecedor</h3><button type="button" data-vd-dim="fornecedor">Detalhar</button></div><div id="vnInvDashAdjustedLoss"></div></section><section class="vd-box"><div class="vd-title-row"><h3>Entradas / sobras por fornecedor</h3><button type="button" data-vd-dim="fornecedor">Detalhar</button></div><div id="vnInvDashAdjustedGain"></div></section></div>
+<section class="vd-box"><div class="vd-title-row"><div><h3>Histórico de ajustes por fornecedor</h3><p class="vn-inv-muted">Data do inventário, loja e fornecedor. Até 20 recortes recentes.</p></div><button type="button" data-vd-dim="fornecedor_data">Histórico completo</button></div><div class="vd-table-scroll"><table><thead><tr><th>Data / loja / fornecedor</th><th>Materiais ajustados</th><th>Saídas (un.)</th><th>Saídas (R$)</th><th>Entradas (un.)</th><th>Entradas (R$)</th><th>Resultado líquido (R$)</th></tr></thead><tbody id="vnInvDashAdjustedDates"></tbody></table></div></section>
+<h3 class="vd-section">Desempenho dos ajustes</h3>
+<div class="vd-chart-grid">
+<section class="vd-box"><div class="vd-title-row"><h3>Por loja</h3><button type="button" data-vd-dim="loja">Ver lojas</button></div><div class="vd-legend"><span><i class="vd-red"></i>Saídas</span><span><i class="vd-green"></i>Entradas</span></div><div id="vnInvDashAdjustedStores"></div></section>
+<section class="vd-box"><div class="vd-title-row"><h3>Por grupo de mercadoria</h3><button type="button" data-vd-dim="grupo">Ver grupos</button></div><div class="vd-legend"><span><i class="vd-red"></i>Saídas</span><span><i class="vd-green"></i>Entradas</span></div><div id="vnInvDashAdjustedGroups"></div></section>
+<section class="vd-box"><div class="vd-title-row"><h3>Por produto</h3><button type="button" data-vd-dim="produto">Ver produtos</button></div><div class="vd-legend"><span><i class="vd-red"></i>Saídas</span><span><i class="vd-green"></i>Entradas</span></div><div id="vnInvDashAdjustedProducts"></div></section>
+<section class="vd-box"><h3>Evolução por data do inventário</h3><div class="vd-legend"><span><i class="vd-red"></i>Saídas</span><span><i class="vd-green"></i>Entradas</span></div><div id="vnInvDashAdjustedTrend" class="vd-trend-scroll"></div></section></div>
+<section class="vd-box" id="vnInvDashAdjustedDetail"><div class="vd-title-row"><div><h3 id="vnInvDashAdjustedTitle">Detalhamento de ajustes</h3><p class="vn-inv-muted">Somente materiais com ajuste SAP registrado e quantidade de ajuste diferente de zero.</p></div><div class="vn-inv-flex"><button id="vnInvDashAdjustedPrev" type="button">Anterior</button><span id="vnInvDashAdjustedPage" class="vn-inv-muted"></span><button id="vnInvDashAdjustedNext" type="button">Próxima</button></div></div>
+<div class="vd-table-scroll"><table><thead><tr><th>Grupo</th><th>Primeira data</th><th>Última data</th><th>Inventários</th><th>Lojas</th><th>Materiais ajustados</th><th>Registros de ajuste</th><th>Saídas (un.)</th><th>Saídas (R$)</th><th>Entradas (un.)</th><th>Entradas (R$)</th><th>Saldo líquido (un.)</th><th>Resultado líquido (R$)</th></tr></thead><tbody id="vnInvDashAdjustedBody"></tbody></table></div></section>
+</div>
+<div id="vnInvDashContent" hidden><h3 class="vd-section">Análise técnica · todos os materiais inventariados</h3>
 <div class="vd-hero-kpis" id="vnInvDashHeroKpis"></div>
 <div class="vd-kpis" id="vnInvDashKpis"></div>
 <p class="vd-note" id="vnInvDashNotes"></p>

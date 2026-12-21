@@ -633,6 +633,7 @@ function init(){
  function clearCurrentInventory(){inventoryExclusionInfo=null;classificationInfo=null;reopenInfo=null;record=null;transferPanel.hidden=true;transferInfo=null;rows=[];sales=[];readonly=false;sourceLocked=false;treatmentMeta={};treatmentPage=0;setMeta();resetViews();render();saleRender();treatmentRender();saveNotice('Aguardando novo inventário'); $('vnInvHistory').value='';$('vnInvReopenLog').replaceChildren();syncInventoryDelete();}
  $('vnInvDelete').onclick=()=>{
   if(busy||saveFailed||!record||inventoryExclusionInfo?.id!==record.id||!inventoryExclusionInfo.pode_excluir)return;
+  if($('vnInvHistory').value!==record.id){message('Aguarde a abertura do inventário selecionado antes de excluir.',true);return;}
   $('vnInvDeleteTarget').textContent=$('vnInvHistory').selectedOptions[0]?.text||rows[0]?.center||'Inventário selecionado';
   $('vnInvDeleteReason').value='';$('vnInvDeleteError').textContent='';inventoryDeleteDialog.showModal();
  };

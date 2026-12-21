@@ -1250,9 +1250,9 @@ function stateClass(r){return ({'Entrada':'vn-inv-entry','Saída':'vn-inv-loss',
   if(!productDialog.open||!productContext||productBusy)return;const seq=++productSeq;productBusy=true;
   const body=$('vnInvDashProductBody');body.replaceChildren();$('vnInvDashProductStatus').textContent='Consultando produtos…';$('vnInvDashProductPage').textContent='';$('vnInvDashProductPrev').disabled=$('vnInvDashProductNext').disabled=true;
   try{const {data,error}=await db.rpc('vn_inv_dashboard_produtos_fornecedor_homolog',{...productContext,p_pagina:productPage});if(error||!data)throw Error(error?.message||'Dados indisponíveis');
-   if(!current()||seq!==productSeq||!productDialog.open)return;dashResultTable(body,data.linhas||[],x=>[x.material,x.descricao,dashDate(x.dia),x.centro,inventoryTypeLabel(x.tipo)]);
+   if(!current()||seq!==productSeq||!productDialog.open)return;dashResultTable(body,data.linhas||[],x=>[x.material,x.descricao,dashDate(x.dia),dashDate(x.finalizado_data),x.centro,inventoryTypeLabel(x.tipo)]);
    const total=Number(data.total||0),pages=Math.max(1,Math.ceil(total/50));$('vnInvDashProductStatus').textContent=dashNum(total)+' registro(s) de produto por inventário, conforme os filtros aplicados.';$('vnInvDashProductPage').textContent=(productPage+1)+' / '+pages;$('vnInvDashProductPrev').disabled=productPage===0;$('vnInvDashProductNext').disabled=productPage+1>=pages;
-   if(!total){const td=cell(el('tr',null,body),'Nenhum produto correspondente.');td.colSpan=5;}
+   if(!total){const td=cell(el('tr',null,body),'Nenhum produto correspondente.');td.colSpan=6;}
   }catch(e){if(seq===productSeq&&productDialog.open)$('vnInvDashProductStatus').textContent='Não foi possível consultar os produtos: '+e.message;}
   finally{if(seq===productSeq)productBusy=false;}
  }
@@ -1271,11 +1271,11 @@ function stateClass(r){return ({'Entrada':'vn-inv-entry','Saída':'vn-inv-loss',
   ])dashKpi(grid,...v);
   const lines=data.linhas||[],body=$('vnInvDashCoverageBody');
   body.replaceChildren();for(const x of lines){const tr=el('tr',null,body),types=[Number(x.completos)?'Completo ('+dashNum(x.completos)+')':'',Number(x.parciais)?'Parcial ('+dashNum(x.parciais)+')':'',Number(x.nao_informados)?'Não informado ('+dashNum(x.nao_informados)+')':''].filter(Boolean).join(' · ');
-   const elapsed=elapsedInventory(x.ultima_data).map(n=>n==='—'?n:dashNum(n));
-   for(const v of [x.codigo??'—',x.label,dashDate(x.primeira_data),dashDate(x.ultima_data),...elapsed,types||'Não informado',dashDate(x.ultimo_completo),dashNum(x.inventarios),dashNum(x.lojas),dashNum(x.materiais),dashNum(x.registros)])cell(tr,v);
+   const elapsed=elapsedInventory(x.ultima_finalizacao).map(n=>n==='—'?n:dashNum(n));
+   for(const v of [x.codigo??'—',x.label,dashDate(x.primeira_data),dashDate(x.ultima_data),dashDate(x.ultima_finalizacao),...elapsed,types||'Não informado',dashDate(x.ultimo_completo),dashNum(x.inventarios),dashNum(x.lojas),dashNum(x.materiais),dashNum(x.registros)])cell(tr,v);
    const b=el('button','Ver produtos',cell(tr,''));b.type='button';b.setAttribute('aria-label','Ver produtos inventariados de '+x.label);b.onclick=()=>openCoverageProducts(x);
   }
-  if(!lines.length){const td=cell(el('tr',null,body),'Nenhum fornecedor ou material sem vínculo neste recorte.');td.colSpan=14;}
+  if(!lines.length){const td=cell(el('tr',null,body),'Nenhum fornecedor ou material sem vínculo neste recorte.');td.colSpan=15;}
   const groups=Number(data.grupos||0),pages=Math.max(1,Math.ceil(groups/50));
   $('vnInvDashCoveragePage').textContent=(dashPage+1)+' / '+pages+' · '+dashNum(groups)+' grupo(s)';
   $('vnInvDashCoveragePrev').disabled=dashPage===0;$('vnInvDashCoverageNext').disabled=dashPage+1>=pages;

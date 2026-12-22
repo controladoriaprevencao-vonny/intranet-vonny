@@ -9,6 +9,13 @@
 <div style="border-bottom: 2px solid var(--pink-light); margin-bottom: 16px;"></div>
 
 <style>
+    /* A lista deve manter altura própria; o conteúdo da página rola mesmo em telas baixas. */
+    #app-container:has(#controladoria-painel-lojas) { height:auto; min-height:0; flex:0 0 auto; }
+    #controladoria-painel-lojas > div { flex-shrink:0; }
+    #vnUnidadesTabelaWrap { scroll-margin-top:12px; }
+    #tabelaLojasVonny thead th { padding:10px 14px; white-space:nowrap; }
+    @media(max-width:900px) { #vnUnidadesTabelaWrap { max-height:65vh !important; } }
+
     #tabelaLojasVonny td { padding: 10px 14px; vertical-align: middle; white-space: nowrap; color: var(--text-dark); }
     #tabelaLojasVonny tbody tr { border-bottom: 1px solid var(--border-color); }
     #tabelaLojasVonny td.cod { font-weight: bold; color: var(--primary); }
@@ -42,7 +49,7 @@
     .vn-kpi-sub { font-size: 11px; opacity: 0.7; }
 </style>
 
-<div id="controladoria-painel-lojas" style="display: flex; flex-direction: column; height: 100%;">
+<div id="controladoria-painel-lojas" style="display: flex; flex-direction: column; height: auto; min-width: 0; flex: 0 0 auto;">
     <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 16px;">
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
             <button type="button" class="btn-voltar" onclick="loadModule('controladoria', event)">
@@ -52,6 +59,7 @@
                     style="padding: 8px 14px; background: #3B82F6; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600;">
                 <i class="fa-solid fa-bookmark"></i> Fixar Ponto de Salvamento
             </button>
+            <button type="button" class="vn-brand-btn" onclick="(document.getElementById('vnRolagemSuperiorLojas')||document.getElementById('vnUnidadesTabelaWrap')).scrollIntoView({block:'start'}); document.getElementById('vnUnidadesTabelaWrap').focus({preventScroll:true});"><i class="fa-solid fa-list"></i> Ver lojas</button>
         </div>
         <span style="font-size: 13px; opacity: 0.8; font-weight: 500;">
             <i class="fa-solid fa-database" style="color:var(--primary);"></i> Base de produção (<span id="vnTotalBase">0</span> Unidades)
@@ -144,7 +152,7 @@
     </div>
 
     <!-- TABELA OFICIAL COM TODAS AS COLUNAS -->
-    <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 10px; overflow-y: auto; max-height: 60vh;">
+    <div id="vnUnidadesTabelaWrap" role="region" aria-label="Lista de unidades" tabindex="0" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 10px; overflow: auto; max-height: 60vh; min-height: 160px; flex: 0 0 auto; min-width: 0;">
         <table id="tabelaLojasVonny" style="width: 100%; border-collapse: collapse; text-align: left; font-size: 13px;">
             <thead>
                 <tr style="border-bottom: 2px solid var(--pink-light); position: sticky; top: 0; background-color: var(--bg-card); z-index: 5;">

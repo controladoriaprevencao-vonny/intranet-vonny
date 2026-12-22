@@ -478,7 +478,7 @@ function sapAdjustmentBatch(rows,meta,config,direction){
   if(direction==='entrada'&&(dates.length!==1||p.ps.some(x=>!clean(x.validity))))throw Error('Confira a validade do material '+p.material+' antes de copiar.');
   const fields=[p.material,p.final,20,config.loja,config.centro_custo,config.conta_razao,direction==='entrada'?'Entrada Inventario':'Perda inventário',1];
   if(fields.some(x=>/[\t\r\n]/.test(String(x))))throw Error('Campo inválido no layout SAP.');
-  batch.push({material:p.material,quantidade:p.final,validade:direction==='entrada'?dates[0]:'',fields});
+  batch.push({material:p.material,quantidade:p.final,validade:direction==='entrada'?dateValue(dates[0]).split('-').reverse().join('.'):'',fields});
  }
  return batch;
 }
@@ -578,7 +578,7 @@ function init(){
   batches[direction]=batch;sapNotice.textContent=batch.items.length+' materiais copiados para '+direction+'.';
  }
  sapBtn('Copiar entradas para o SAP',()=>copySap('entrada'));
- sapBtn('Copiar validades das entradas',async()=>{const b=batches.entrada;if(!b||b.id!==record?.id||readonly)throw Error('Copie as entradas primeiro.');await navigator.clipboard.writeText(b.items.map(x=>x.validade).join('\n'));sapNotice.textContent='Validades copiadas na sequência das entradas.';});
+ sapBtn('Copiar validades das entradas',async()=>{const b=batches.entrada;if(!b||b.id!==record?.id||readonly)throw Error('Copie as entradas primeiro.');await navigator.clipboard.writeText(b.items.map(x=>x.validade).join('\n'));sapNotice.textContent='Validades copiadas na sequência das entradas (DD.MM.AAAA).';});
  sapBtn('Copiar saídas para o SAP',()=>copySap('saida'));
  async function confirmSap(direction){
   const b=batches[direction];if(!b||b.id!==record?.id)throw Error('Copie o lote antes de confirmar.');

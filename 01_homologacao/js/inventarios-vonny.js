@@ -876,6 +876,7 @@ function init(){
  }
 
  function syncSapChecklist(pend,integrated){
+  syncSapSections();
   const state=sapChecklistState(record,rows,treatmentMeta,pend,integrated,readonly,saveFailed);
   for(const [key,id] of Object.entries({mode:'vnInvSapMode',mb51:'vnInvSapMb51State',mb52:'vnInvSapMb52State',recount:'vnInvSapRecountState',reports:'vnInvSapReportsState',review:'vnInvSapReviewState',pending:'vnInvSapPendingState'})){
    const node=$(id),[label,tone]=state.badges[key];node.textContent=label;node.dataset.state=tone;
@@ -884,7 +885,21 @@ function init(){
   const list=$('vnInvSapPendingList');list.replaceChildren();if(state.pending.length){for(const p of state.pending){const li=document.createElement('li');li.textContent=p;list.append(li);}}else{const li=document.createElement('li');li.dataset.state='done';li.textContent='Nenhuma pendência identificada pelas validações do inventário. Prossiga para a conferência e os ajustes.';list.append(li);}
   $('vnInvSapNextStage').disabled=busy||!record;
  }
- root.querySelectorAll('[data-sap-jump]').forEach(button=>button.onclick=()=>$(button.dataset.sapJump).scrollIntoView({behavior:'smooth',block:'start'}));
+ const sapSections=['vnInvSapReports','vnInvSapReview','vnInvSapPending'];
+ let sapSection=sapSections[0],sapSectionRecord=null;
+ function syncSapSections(){
+  const id=record?.id??null;
+  if(sapSectionRecord!==id){sapSectionRecord=id;sapSection=sapSections[0];}
+  for(const key of sapSections)$(key).hidden=key!==sapSection;
+  root.querySelectorAll('.vn-sap-guide [data-sap-jump]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.sapJump===sapSection)));
+ }
+ function selectSapSection(key,fromFooter=false){
+  if(!sapSections.includes(key))return;
+  syncSapSections();sapSection=key;syncSapSections();
+  if(fromFooter)root.querySelector('.vn-sap-guide [data-sap-jump="'+key+'"]')?.focus({preventScroll:true});
+ }
+ root.querySelectorAll('[data-sap-jump]').forEach(button=>button.onclick=()=>selectSapSection(button.dataset.sapJump,!button.closest('.vn-sap-guide')));
+ syncSapSections();
  $('vnInvSapNextStage').onclick=()=>{if(!busy&&record)setWorkflowStep(5);};
  function renderStats(){syncInventoryDelete();updateClassificationControls();syncInboxButtons();updateReopenButton();transferButton.disabled=busy||!transferSelect.value||!transferInfo?.pode_transferir;
   syncTreatmentSelection();
@@ -1116,7 +1131,7 @@ function init(){
  const uiYield=()=>new Promise(resolve=>setTimeout(resolve,50));
  $('vnInvImportProgressClose')?.addEventListener('click',()=>$('vnInvImportProgress').close());
  $('vnInvImportProgress')?.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
- $('vnInvImportProgress')?.addEventListener('close',()=>{if(current()){const status=$('vnInvSapStatus');status.focus({preventScroll:true});status.scrollIntoView({block:'center',inline:'nearest'});}});
+ $('vnInvImportProgress')?.addEventListener('close',()=>{if(current()){const status=$('vnInvSapStatus');if(workflowStep===4&&sapSection==='vnInvSapReports')status.focus({preventScroll:true});}});
  async function importSap(f,kind,key){
   if(!f||readonly||busy||!record||!current())return;
   if(kind==='ZPIT'&&hasIntegratedRecount(rows,treatmentMeta))return;

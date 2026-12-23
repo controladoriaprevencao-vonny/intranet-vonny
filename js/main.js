@@ -86,9 +86,9 @@ window._VN_PONTOS_KEY = 'vonny_controladoria_pontos_salvamento_v1';
 window._VN_USUARIOS_KEY = 'vonny_intranet_usuarios_v1';
 window._VN_SESSAO_KEY = 'vonny_intranet_sessao_v1';
 
-window._VN_TODAS_VISOES = ['inicio', 'controladoria', 'recebimento', 'auditoria', 'historico', 'administrativo','conhecendo-vonny'];
+window._VN_TODAS_VISOES = ['inicio', 'controladoria', 'recebimento', 'auditoria', 'historico', 'administrativo','conhecendo-vonny','inventarios-vonny','controladoria-fornecedores'];
 // Catálogo único de visões da interface. Novas rotas protegidas devem ser registradas aqui e validadas no banco e na função de cadastro.
-const VN_CATALOGO_VISOES=[["Geral","inicio","Início e Boas-Vindas"],["Geral","historico","Histórico de acessos"],["Controladoria","controladoria-agenda","Agenda Controladoria - Prevenção"],["Controladoria","controladoria-unidades","Painel Geral de Unidades & Redes"],["Recebimento","recebimento-mercadorias","Recebimento de mercadorias"],["Recebimento","recebimento-avarias","Avarias / Vencimentos / Furtos"],["Auditoria","auditoria-deposito-perdas","Auditoria de Depósito Individual"],["Auditoria","auditoria-depositos-multiplos","Auditoria de Múltiplos Depósitos"],["Auditoria","auditoria-lojas","Alterações e exclusões de unidades"],["Auditoria","auditoria-usuarios","Usuários excluídos"],["Conhecendo a Vonný","conhecendo-vonny","Informações dos depósitos"],["Administrativo","administrativo","Gestão de usuários e backup — acesso completo"]];
+const VN_CATALOGO_VISOES=[["Geral","inicio","Início e Boas-Vindas"],["Geral","historico","Histórico de acessos"],["Controladoria","controladoria-agenda","Agenda Controladoria - Prevenção"],["Controladoria","controladoria-unidades","Painel Geral de Unidades & Redes"],["Recebimento","recebimento-mercadorias","Recebimento de mercadorias"],["Recebimento","recebimento-avarias","Avarias / Vencimentos / Furtos"],["Auditoria","auditoria-deposito-perdas","Auditoria de Depósito Individual"],["Auditoria","auditoria-depositos-multiplos","Auditoria de Múltiplos Depósitos"],["Auditoria","auditoria-lojas","Alterações e exclusões de unidades"],["Auditoria","auditoria-usuarios","Usuários excluídos"],["Conhecendo a Vonný","conhecendo-vonny","Informações dos depósitos"],["Inventários","inventarios-vonny","Inventários Vonný (sem restrição de lojas)"],["Controladoria","controladoria-fornecedores","Painel Geral de Fornecedores e Produtos (sem restrição de lojas)"],["Administrativo","administrativo","Gestão de usuários e backup — acesso completo"]];
 const VN_VISOES_CHAVES=new Set(VN_CATALOGO_VISOES.map(x=>x[1]));
 const VN_VISOES_LABELS=Object.fromEntries(VN_CATALOGO_VISOES.map(x=>[x[1],x[2]]));
 const vnGruposVisoes=Object.fromEntries([['controladoria','Controladoria'],['recebimento','Recebimento'],['auditoria','Auditoria']].map(([k,n])=>[k,VN_CATALOGO_VISOES.filter(x=>x[0]===n).map(x=>x[1])]));
@@ -109,7 +109,7 @@ window._VN_ROTULOS_VISAO = {
     'recebimento-mercadorias':'Recebimento · Mercadorias', 'recebimento-avarias':'Recebimento · Avarias',
     'auditoria-deposito-perdas':'Auditoria · Depósito Individual', 'auditoria-depositos-multiplos':'Auditoria · Múltiplos Depósitos', 'auditoria-lojas':'Auditoria · Unidades', 'auditoria-usuarios':'Auditoria · Usuários excluídos',
     'historico': 'Histórico',
-    'administrativo': 'Administrativo', 'conhecendo-vonny':'Conhecendo a Vonný'
+    'administrativo': 'Administrativo', 'conhecendo-vonny':'Conhecendo a Vonný','inventarios-vonny':'Inventários Vonný','controladoria-fornecedores':'Fornecedores e Produtos'
 };
 
 
@@ -247,10 +247,10 @@ window.usuarioTemVisaoVonny = function(chave) {
     var conta=window.obterContaLogadaVonny();
     if(!conta||String(conta.status||'').toUpperCase()!=='ATIVO')return false;
     var v=vnExpandirVisoes(conta.visoes);
-    if(chave==='inventarios-vonny'||chave==='controladoria-fornecedores')return !conta.grupo_acesso&&(conta.perfil_acesso==='master'||(conta.perfil_acesso==='administrador'&&v.has('administrativo')));
+    if(chave==='inventarios-vonny'||chave==='controladoria-fornecedores')return !conta.grupo_acesso&&(conta.perfil_acesso==='master'||(conta.perfil_acesso==='administrador'&&v.has('administrativo'))||(conta.perfil_acesso==='usuario'&&v.has(chave)));
     if(chave==='vonny-life')return true;
     if(chave==='auditoria-administracao')return v.has('auditoria-lojas')||v.has('auditoria-usuarios');
-    if(vnGruposVisoes[chave])return vnGruposVisoes[chave].some(k=>v.has(k));
+    if(vnGruposVisoes[chave])return vnGruposVisoes[chave].some(k=>k==='controladoria-fornecedores'?window.usuarioTemVisaoVonny(k):v.has(k));
     return VN_VISOES_CHAVES.has(chave)&&v.has(chave);
 };
 
@@ -1539,7 +1539,7 @@ function loadModule(moduleName, event) {
 
     vnModuloAtual=moduleName;const rota=++vnRotaGeracao;
     document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
-    const navKey = moduleName==='controladoria-fornecedores'?'administrativo':moduleName==='conhecendo-vonny'?'vonny-life':moduleName==='auditoria-administracao'?'auditoria':(Object.keys(vnGruposVisoes).find(g=>vnGruposVisoes[g].includes(moduleName)) || moduleName);
+    const navKey = moduleName==='controladoria-fornecedores'?(window.usuarioTemVisaoVonny('administrativo')?'administrativo':'controladoria'):moduleName==='conhecendo-vonny'?'vonny-life':moduleName==='auditoria-administracao'?'auditoria':(Object.keys(vnGruposVisoes).find(g=>vnGruposVisoes[g].includes(moduleName)) || moduleName);
     const activeNav = document.getElementById('nav-' + navKey);
     if (activeNav) activeNav.classList.add('active');
 
@@ -1696,6 +1696,10 @@ function loadModule(moduleName, event) {
             document.querySelectorAll('#app-container [data-vn-visao]').forEach(el=>{if(!window.usuarioTemVisaoVonny(el.dataset.vnVisao))el.remove();});
             
             if (moduleName === 'controladoria') {
+                if(window.usuarioTemVisaoVonny('controladoria-fornecedores')&&!window.usuarioTemVisaoVonny('administrativo')){
+                    const grid=document.querySelector('.vn-module-card-panel .vn-audit-grid');
+                    if(grid){const card=document.createElement('button');card.type='button';card.className='vn-audit-card';card.innerHTML='<span class="vn-audit-icon"><i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i></span><span class="vn-audit-copy"><strong>Painel Geral de Fornecedores e Produtos</strong><small>Cadastro central, consulta e importações.</small></span><i class="fa-solid fa-chevron-right vn-audit-arrow" aria-hidden="true"></i>';card.onclick=e=>loadModule('controladoria-fornecedores',e);grid.appendChild(card);}
+                }
                 const badge=document.getElementById('vnTotalUnidadesCard');
                 if(badge&&window.usuarioTemVisaoVonny('controladoria-unidades')){
                     obterClienteSupabase().rpc('vn_lojas_estado').then(r=>{

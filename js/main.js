@@ -2959,6 +2959,8 @@ async function vnAbrirManualPorVisao(rota){
         const reader=doc.querySelector('[data-pane="manual"] .vn-life-reader');
         if(!reader)throw Error('Manual indisponível');
         const can=k=>window.usuarioTemVisaoVonny(k),admin=can('administrativo'),master=vnNomePerfilAcesso(vnConta)==='Administrador Master';
+        // O guia por perfil exibe apenas capítulos autorizados; notas técnicas avulsas ficam na central administrativa.
+        reader.querySelectorAll('.vn-life-section').forEach(sec=>{if(!sec.closest('.vn-life-chapter')&&!sec.querySelector('.vn-life-chapter'))sec.remove();});
         const depI=can('auditoria-deposito-perdas'),depM=can('auditoria-depositos-multiplos'),auditL=can('auditoria-lojas'),auditU=can('auditoria-usuarios');
         const agenda=can('controladoria-agenda'),unidades=can('controladoria-unidades'),rec=can('recebimento-mercadorias'),ava=can('recebimento-avarias');
         const keep=new Set([1,2,9,13]);

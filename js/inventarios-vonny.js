@@ -216,6 +216,26 @@ const MOV_CODES=['251','252','311','312','201','202','122','123','Z38','Z40','91
 const DEP_CODES=['0010','0020','0030','0035','0040','0050','0060','0070','0090'];
 const materialKey=v=>clean(v).replace(/^0+(?=\d)/,'');
 const sapNumber=(v,label)=>number(typeof v==='string'&&/^[\d.,]+-$/.test(v.trim())?'-'+v.trim().slice(0,-1):v,label);
+function mm60Data(input,raw,center){
+ const schema=[['material','codmater'],['centro'],['preco'],['moeda'],['/','unidadedepreco','unidadepreco']].map(x=>x.map(normalize));
+ const h=findHeader(input.map(row=>row.map(v=>clean(v)==='/'?'unidadedepreco':v)),schema.map(x=>x.filter(Boolean)));
+ if(h.score!==schema.length||h.duplicate)throw Error('Cabeçalho MM60 incompleto ou duplicado: Material, Centro, Preço, Moeda e unidade de preço (/).');
+ const result=new Map();center=clean(center).toUpperCase();
+ for(let i=h.index+1;i<input.length;i++){
+  const row=input[i]||[], n=raw[i]||[], v=h.map.map((j,k)=>[2,4].includes(k)&&typeof n[j]==='number'?n[j]:row[j]);
+  if(!clean(v[0])&&!clean(v[1]))continue;
+  const material=materialKey(v[0]);
+  if(!/^\d+$/.test(material)||clean(v[1]).toUpperCase()!==center)throw Error('MM60 linha '+(i+1)+': material inválido ou centro diferente do inventário.');
+  if(clean(v[3]).toUpperCase()!=='BRL')throw Error('MM60 linha '+(i+1)+': moeda diferente de BRL.');
+  const amount=sapNumber(v[2],'Preço MM60'),unit=sapNumber(v[4],'Unidade de preço MM60');
+  if(!Number.isFinite(amount)||amount<0||!Number.isFinite(unit)||unit<=0)throw Error('MM60 linha '+(i+1)+': preço ou unidade inválida.');
+  const price=amount/unit,previous=result.get(material);
+  if(previous&&previous.price!==price)throw Error('MM60: preços conflitantes para material '+material+'.');
+  result.set(material,{material,center,price,currency:'BRL',status:price===0?'zero_a_conferir':'valido'});
+ }
+ if(!result.size)throw Error('MM60 sem materiais válidos.');
+ return [...result.values()];
+}
 function reportData(input,raw,center,kind,date1904=false){
  const schema=kind==='MB51'?SALE_HEADER:[['material','codmater'],['centro'],['deposito'],['utilizacaolivre','utillivre']].map(x=>x.map(normalize));
  const h=findHeader(input,schema);if(h.score!==schema.length||h.duplicate)throw Error('Cabeçalho '+kind+' incompleto ou duplicado. Confira os campos: '+schema.filter((_,i)=>h.map[i]<0).map(a=>a[0]).join(', ')+'.');
@@ -315,7 +335,7 @@ function movementRoutes(records){
 }
 function analysisGrid(rows,analysis,meta){
  const byMaterial=new Map(),mb51=new Map(),mb52=new Map();
- const a=analysis||{},deps=new Set(DEP_CODES),stocks=effectiveStockMap(rows,a);
+ const a=analysis||{},deps=new Set(DEP_CODES),stocks=effectiveStockMap(rows,a),mm60=new Map((a.mm60||[]).map(v=>[v.material,v]));
  for(const p of rows){const k=materialKey(p.material);if(!byMaterial.has(k))byMaterial.set(k,[]);byMaterial.get(k).push(p);}
  for(const v of a.mb51||[]){if(!mb51.has(v.material))mb51.set(v.material,[]);mb51.get(v.material).push(v);}
  for(const v of a.mb52||[]){deps.add(v.dep);const k=v.material+'|'+v.dep;mb52.set(k,(mb52.get(k)||0)+v.qty);}
@@ -351,7 +371,7 @@ function analysisGrid(rows,analysis,meta){
   for(const v of movements)if(MOV_CODES.includes(v.movement))add(windowAmounts,v);
   for(const [k,[out,inc]] of transfers)alerts.push(k+': '+[out?String(out):'',inc?'+'+inc:''].filter(Boolean).join(' / '));
   alerts.push(...reversalAlerts(all,movements,window));
-  return {material,ps,desc:ps[0].desc,stock,first,initial,updated,recount,final,divergent,valid,reportValid,amounts,windowAmounts,routes:movementRoutes(period),history:all,alerts:[...new Set(alerts)],deposits:Object.fromEntries([...deps].map(d=>[d,a.mb52?mb52.get(material+'|'+d)||0:null]))};
+  return {material,ps,mm60: mm60.get(material),desc:ps[0].desc,stock,first,initial,updated,recount,final,divergent,valid,reportValid,amounts,windowAmounts,routes:movementRoutes(period),history:all,alerts:[...new Set(alerts)],deposits:Object.fromEntries([...deps].map(d=>[d,a.mb52?mb52.get(material+'|'+d)||0:null]))};
  })};
 }
 
@@ -360,7 +380,7 @@ function analysisGrid(rows,analysis,meta){
 function materialDivergenceValue(p){
  if(!Number.isFinite(p.final))return null;
  if(p.final===0)return 0;
- const prices=p.ps.map(x=>x.price);
+ const prices=p.ps.map(x=>{if(typeof x.price==='number'&&Number.isFinite(x.price)&&x.price>0)return x.price;const m=p.mm60;return m&&m.center===x.center&&m.currency==='BRL'&&m.status==='valido'&&Number.isFinite(m.price)&&m.price>0?m.price:null;});
  if(!prices.length||prices.some(v=>typeof v!=='number'||!Number.isFinite(v)||v<0)||new Set(prices).size!==1)return null;
  const value=p.final*prices[0];return Number.isFinite(value)?value:null;
 }
@@ -500,6 +520,7 @@ function treatmentPending(rows,meta,sales,owner){
  }
  const stocks=effectiveStockMap(rows,a);
  if(rows.some(p=>physicalDiff(p,stocks.get(p.id))==null))pending.push('Divergência final pendente');
+ if(a&&analysisGrid(rows,a,meta).items.some(p=>Number.isFinite(p.final)&&p.final!==0&&materialDivergenceValue(p)===null))pending.push('Preço médio pendente ou conflitante (MM60)');
  if(rows.some(p=>physicalDiff(p,stocks.get(p.id))>0&&!clean(p.validity)))pending.push('Sobras sem validade');
  if(rows.some(p=>{const d=physicalDiff(p,stocks.get(p.id));return d!=null&&d!==0&&!clean(meta.justificativas_produtos?.[String(p.id)]);}))pending.push('Divergências sem justificativa');
  if(!clean(meta.parecer_controladoria))pending.push('Parecer da Controladoria pendente');
@@ -912,7 +933,7 @@ function init(){
   $('vnInvCenter').textContent=rows.length?'Loja / centro: '+rows[0].center:'Aguardando importação';
   $('vnInvExport').disabled=busy||!ready(rows)||!validMeta()||!!treatmentMeta.analise_sap;$('vnInvFinalize').disabled=busy||readonly||saveFailed||!validMeta()||treatmentPending(rows,treatmentMeta,sales,owner).length>0;$('vnInvConfirmSales').disabled=busy||readonly||!record||!validMeta()||saveFailed||sapConference(treatmentMeta,sales).quantidade===null;$('vnInvOpinion').disabled=busy||readonly||!record;$('vnInvTreatmentSave').disabled=busy||readonly||!record;$('vnInvSave').disabled=busy||readonly||!rows.length;$('vnInvSalesFile').disabled=true;metaInputs.forEach(k=>$('vnInv'+k).disabled=readonly||busy||sourceLocked);$('vnInvPrint').disabled=busy||!rows.length;$('vnInvBulk').disabled=busy||readonly||!rows.length||hasRecountAudit(rows);$('vnInvClear').disabled=busy||!rows.length;
   const integrated=!!record&&hasIntegratedRecount(rows,treatmentMeta),freshInput=$('vnInvSapFresh');
-  for(const id of ['SapFrom','SapTo','SapPeriod','SapMb51','SapMb52'])$('vnInv'+id).disabled=busy||readonly||!record||!validMeta();
+  for(const id of ['SapFrom','SapTo','SapPeriod','SapMb51','SapMb52','SapMm60'])$('vnInv'+id).disabled=busy||readonly||!record||!validMeta();
   for(const id of ['SapRecountDate','SapRecountExtract','SapRecountStart','SapRecountEnd','SapFresh'])$('vnInv'+id).disabled=busy||readonly||!record||!validMeta()||integrated;
   freshInput.closest('label').style.display=integrated?'none':'';
   $('vnInvFile').disabled=busy;$('vnInvImport').disabled=busy;$('vnInvPaste').disabled=busy;
@@ -1024,6 +1045,13 @@ function init(){
   const a=treatmentMeta.analise_sap||{};
   const initial=record?validMeta()?.date:'',today=localDateSP();
   if(refreshFields)for(const [id,value] of Object.entries({SapFrom:a.from||initial,SapTo:a.to||(initial&&initial<=today?today:''),SapRecountDate:a.recount?.date,SapRecountExtract:a.recount?.extraction,SapRecountStart:a.recount?.start,SapRecountEnd:a.recount?.end}))$('vnInv'+id).value=value||'';
+  const mmState=$('vnInvSapMm60State'),mmHelp=$('vnInvSapMm60Help');
+  if(mmHelp&&!$('vnInvSapMm60Copy')){
+   const btn=document.createElement('button');btn.type='button';btn.id='vnInvSapMm60Copy';btn.textContent='Copiar materiais com preço médio pendente';mmHelp.after(btn);
+   btn.onclick=async()=>{try{if(!record||busy)return;const a=treatmentMeta.analise_sap||{},prices=new Map((a.mm60||[]).map(v=>[v.material,v]));const pending=[...new Set(rows.filter(x=>!(Number.isFinite(x.price)&&x.price>0)&&!(prices.get(materialKey(x.material))?.price>0&&prices.get(materialKey(x.material))?.center===x.center)).map(x=>materialKey(x.material)))];if(!pending.length){message('Nenhum material com preço médio pendente.');return;}await navigator.clipboard.writeText(pending.join('\n'));message(pending.length+' materiais copiados para seleção no SAP.');}catch(e){message(e.message,true);}};
+  }
+  if($('vnInvSapMm60Copy'))$('vnInvSapMm60Copy').disabled=!record||busy;
+  if(mmState){mmState.textContent=Array.isArray(a.mm60)?a.mm60.length+' registros':'Não importada';mmState.dataset.state=Array.isArray(a.mm60)?'done':'pending';}if(mmHelp)mmHelp.textContent=Array.isArray(a.mm60)?'Preços zerados para conferência: '+a.mm60.filter(v=>v.status==='zero_a_conferir').length:'Importe a MM60 para complementar preços pendentes.';
   $('vnInvSapStatus').textContent='MB51: '+(a.mb51? a.mb51.length+' registros':'não importada')+' • MB52: '+(a.mb52?a.mb52.length+' registros':'não importada')+' • Saldo da recontagem: '+(hasIntegratedRecount(rows,treatmentMeta)?(rows.some(isDivergent)?a.fresh.length+' registros já integrados ao inventário':'não necessária — sem divergências iniciais'):(a.fresh?a.fresh.length+' registros':'não importado'));
   if(!record){$('vnInvSapValueSummary').hidden=true;for(const id of ['vnInvZeroMoves','vnInvZeroDeps','vnInvSapPrev','vnInvSapNext'])$(id).disabled=true;$('vnInvSapPage').textContent='';target.replaceChildren(el('p','Selecione um inventário para analisar.'));delete target.dataset.renderedRecord;selectionPage=[];selectPageBox=null;warning.hidden=true;return;}
   const {deps,items}=analysisGrid(rows,a,validMeta()),q=normalize($('vnInvSapSearch').value),filtered=items.filter(p=>!q||normalize(p.material+' '+p.desc).includes(q)),pages=Math.max(1,Math.ceil(filtered.length/PAGE));
@@ -1153,7 +1181,7 @@ function init(){
    if(range.e.r>250000||range.e.c>200)throw Error('Área da planilha excessiva. Exporte apenas as colunas do relatório SAP, sem formatação de linhas ou colunas vazias.');
    const opts={header:1,defval:'',blankrows:true},formatted=X.utils.sheet_to_json(sh,{...opts,raw:false}),raw=X.utils.sheet_to_json(sh,{...opts,raw:true});
    importProgress(title,'Validando material, centro, depósitos e movimentos…');await uiYield();
-   const data=kind==='ZPIT'?importRows(mergeSheetRows(formatted,raw)):reportData(formatted,raw,rows[0].center,kind,!!wb.Workbook?.WBProps?.date1904);
+   const data=kind==='ZPIT'?importRows(mergeSheetRows(formatted,raw)):kind==='MM60'?mm60Data(formatted,raw,rows[0].center):reportData(formatted,raw,rows[0].center,kind,!!wb.Workbook?.WBProps?.date1904);
    if(data.some(v=>v.center!==rows[0].center))throw Error('Centro diferente do inventário.');
    if(kind==='MB51'&&data.some(v=>v.date<a.from||v.date>a.to))throw Error('O arquivo contém datas fora do período informado.');
    if(kind==='MB52'&&!confirm('Confirma que a MB52 foi extraída para todos os depósitos deste centro?')){finish='Importação cancelada. Nenhum relatório substituído.';return;}
@@ -1170,7 +1198,7 @@ function init(){
    message(msg,true);importProgress(title,msg,true,true);
   }finally{busy=false;if(current()){try{renderStats();}catch(e){console.error('Falha ao atualizar indicadores',e);}if(finish)importProgress(title,finish,true);}}
  }
- for(const [id,kind,key] of [['SapMb51','MB51','mb51'],['SapMb52','MB52','mb52'],['SapFresh','ZPIT','fresh']]){
+ for(const [id,kind,key] of [['SapMb51','MB51','mb51'],['SapMb52','MB52','mb52'],['SapMm60','MM60','mm60'],['SapFresh','ZPIT','fresh']]){
   $('vnInv'+id).onchange=e=>{const f=e.target.files?.[0];e.target.value='';return importSap(f,kind,key);};
  }
   $('vnInvReasonPrev').onclick=()=>{treatmentPage--;treatmentRender();};

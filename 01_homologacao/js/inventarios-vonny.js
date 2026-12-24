@@ -336,7 +336,7 @@ function movementRoutes(records){
 }
 function analysisGrid(rows,analysis,meta){
  const byMaterial=new Map(),mb51=new Map(),mb52=new Map();
- const a=analysis||{},deps=new Set(DEP_CODES),stocks=effectiveStockMap(rows,a);
+ const a=analysis||{},deps=new Set(DEP_CODES),stocks=effectiveStockMap(rows,a),mm60=new Map((a.mm60||[]).map(v=>[v.material,v]));
  for(const p of rows){const k=materialKey(p.material);if(!byMaterial.has(k))byMaterial.set(k,[]);byMaterial.get(k).push(p);}
  for(const v of a.mb51||[]){if(!mb51.has(v.material))mb51.set(v.material,[]);mb51.get(v.material).push(v);}
  for(const v of a.mb52||[]){deps.add(v.dep);const k=v.material+'|'+v.dep;mb52.set(k,(mb52.get(k)||0)+v.qty);}
@@ -372,7 +372,7 @@ function analysisGrid(rows,analysis,meta){
   for(const v of movements)if(MOV_CODES.includes(v.movement))add(windowAmounts,v);
   for(const [k,[out,inc]] of transfers)alerts.push(k+': '+[out?String(out):'',inc?'+'+inc:''].filter(Boolean).join(' / '));
   alerts.push(...reversalAlerts(all,movements,window));
-  return {material,ps,desc:ps[0].desc,stock,first,initial,updated,recount,final,divergent,valid,reportValid,amounts,windowAmounts,routes:movementRoutes(period),history:all,alerts:[...new Set(alerts)],deposits:Object.fromEntries([...deps].map(d=>[d,a.mb52?mb52.get(material+'|'+d)||0:null]))};
+  return {material,ps,mm60: mm60.get(material),desc:ps[0].desc,stock,first,initial,updated,recount,final,divergent,valid,reportValid,amounts,windowAmounts,routes:movementRoutes(period),history:all,alerts:[...new Set(alerts)],deposits:Object.fromEntries([...deps].map(d=>[d,a.mb52?mb52.get(material+'|'+d)||0:null]))};
  })};
 }
 
@@ -381,7 +381,7 @@ function analysisGrid(rows,analysis,meta){
 function materialDivergenceValue(p){
  if(!Number.isFinite(p.final))return null;
  if(p.final===0)return 0;
- const prices=p.ps.map(x=>x.price);
+ const prices=p.ps.map(x=>{if(typeof x.price==='number'&&Number.isFinite(x.price)&&x.price>0)return x.price;const m=p.mm60;return m&&m.center===x.center&&m.currency==='BRL'&&m.status==='valido'&&Number.isFinite(m.price)&&m.price>0?m.price:null;});
  if(!prices.length||prices.some(v=>typeof v!=='number'||!Number.isFinite(v)||v<0)||new Set(prices).size!==1)return null;
  const value=p.final*prices[0];return Number.isFinite(value)?value:null;
 }
@@ -521,6 +521,7 @@ function treatmentPending(rows,meta,sales,owner){
  }
  const stocks=effectiveStockMap(rows,a);
  if(rows.some(p=>physicalDiff(p,stocks.get(p.id))==null))pending.push('Divergência final pendente');
+ if(a&&analysisGrid(rows,a,meta).items.some(p=>Number.isFinite(p.final)&&p.final!==0&&materialDivergenceValue(p)===null))pending.push('Preço médio pendente ou conflitante (MM60)');
  if(rows.some(p=>physicalDiff(p,stocks.get(p.id))>0&&!clean(p.validity)))pending.push('Sobras sem validade');
  if(rows.some(p=>{const d=physicalDiff(p,stocks.get(p.id));return d!=null&&d!==0&&!clean(meta.justificativas_produtos?.[String(p.id)]);}))pending.push('Divergências sem justificativa');
  if(!clean(meta.parecer_controladoria))pending.push('Parecer da Controladoria pendente');

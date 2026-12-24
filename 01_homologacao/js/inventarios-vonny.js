@@ -219,7 +219,7 @@ const sapNumber=(v,label)=>number(typeof v==='string'&&/^[\d.,]+-$/.test(v.trim(
 // MM60: preço por unidade, exclusivamente do centro do inventário.
 function mm60Data(input,raw,center){
  const schema=[['material','codmater'],['centro'],['preco'],['moeda'],['/','unidadedepreco','unidadepreco']].map(x=>x.map(normalize));
- const h=findHeader(input,schema);
+ const h=findHeader(input.map(row=>row.map(v=>clean(v)==='/'?'unidadedepreco':v)),schema.map(x=>x.filter(Boolean)));
  if(h.score!==schema.length||h.duplicate)throw Error('Cabeçalho MM60 incompleto ou duplicado: Material, Centro, Preço, Moeda e unidade de preço (/).');
  const result=new Map();center=clean(center).toUpperCase();
  for(let i=h.index+1;i<input.length;i++){
@@ -1046,7 +1046,13 @@ function init(){
   const a=treatmentMeta.analise_sap||{};
   const initial=record?validMeta()?.date:'',today=localDateSP();
   if(refreshFields)for(const [id,value] of Object.entries({SapFrom:a.from||initial,SapTo:a.to||(initial&&initial<=today?today:''),SapRecountDate:a.recount?.date,SapRecountExtract:a.recount?.extraction,SapRecountStart:a.recount?.start,SapRecountEnd:a.recount?.end}))$('vnInv'+id).value=value||'';
-  const mmState=$('vnInvSapMm60State'),mmHelp=$('vnInvSapMm60Help');if(mmState){mmState.textContent=Array.isArray(a.mm60)?a.mm60.length+' registros':'Não importada';mmState.dataset.state=Array.isArray(a.mm60)?'done':'pending';}if(mmHelp)mmHelp.textContent=Array.isArray(a.mm60)?'Preços zerados para conferência: '+a.mm60.filter(v=>v.status==='zero_a_conferir').length:'Importe a MM60 para complementar preços pendentes.';
+  const mmState=$('vnInvSapMm60State'),mmHelp=$('vnInvSapMm60Help');
+  if(mmHelp&&!$('vnInvSapMm60Copy')){
+   const btn=document.createElement('button');btn.type='button';btn.id='vnInvSapMm60Copy';btn.textContent='Copiar materiais com preço médio pendente';mmHelp.after(btn);
+   btn.onclick=async()=>{try{if(!record||busy)return;const a=treatmentMeta.analise_sap||{},prices=new Map((a.mm60||[]).map(v=>[v.material,v]));const pending=[...new Set(rows.filter(x=>!(Number.isFinite(x.price)&&x.price>0)&&!(prices.get(materialKey(x.material))?.price>0&&prices.get(materialKey(x.material))?.center===x.center)).map(x=>materialKey(x.material)))];if(!pending.length){message('Nenhum material com preço médio pendente.');return;}await navigator.clipboard.writeText(pending.join('\n'));message(pending.length+' materiais copiados para seleção no SAP.');}catch(e){message(e.message,true);}};
+  }
+  if($('vnInvSapMm60Copy'))$('vnInvSapMm60Copy').disabled=!record||busy;
+  if(mmState){mmState.textContent=Array.isArray(a.mm60)?a.mm60.length+' registros':'Não importada';mmState.dataset.state=Array.isArray(a.mm60)?'done':'pending';}if(mmHelp)mmHelp.textContent=Array.isArray(a.mm60)?'Preços zerados para conferência: '+a.mm60.filter(v=>v.status==='zero_a_conferir').length:'Importe a MM60 para complementar preços pendentes.';
   $('vnInvSapStatus').textContent='MB51: '+(a.mb51? a.mb51.length+' registros':'não importada')+' • MB52: '+(a.mb52?a.mb52.length+' registros':'não importada')+' • Saldo da recontagem: '+(hasIntegratedRecount(rows,treatmentMeta)?(rows.some(isDivergent)?a.fresh.length+' registros já integrados ao inventário':'não necessária — sem divergências iniciais'):(a.fresh?a.fresh.length+' registros':'não importado'));
   if(!record){$('vnInvSapValueSummary').hidden=true;for(const id of ['vnInvZeroMoves','vnInvZeroDeps','vnInvSapPrev','vnInvSapNext'])$(id).disabled=true;$('vnInvSapPage').textContent='';target.replaceChildren(el('p','Selecione um inventário para analisar.'));delete target.dataset.renderedRecord;selectionPage=[];selectPageBox=null;warning.hidden=true;return;}
   const {deps,items}=analysisGrid(rows,a,validMeta()),q=normalize($('vnInvSapSearch').value),filtered=items.filter(p=>!q||normalize(p.material+' '+p.desc).includes(q)),pages=Math.max(1,Math.ceil(filtered.length/PAGE));

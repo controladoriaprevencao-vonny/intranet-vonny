@@ -216,6 +216,27 @@ const MOV_CODES=['251','252','311','312','201','202','122','123','Z38','Z40','91
 const DEP_CODES=['0010','0020','0030','0035','0040','0050','0060','0070','0090'];
 const materialKey=v=>clean(v).replace(/^0+(?=\d)/,'');
 const sapNumber=(v,label)=>number(typeof v==='string'&&/^[\d.,]+-$/.test(v.trim())?'-'+v.trim().slice(0,-1):v,label);
+// MM60: preço por unidade, exclusivamente do centro do inventário.
+function mm60Data(input,raw,center){
+ const schema=[['material','codmater'],['centro'],['preco'],['moeda'],['/','unidadedepreco','unidadepreco']].map(x=>x.map(normalize));
+ const h=findHeader(input,schema);
+ if(h.score!==schema.length||h.duplicate)throw Error('Cabeçalho MM60 incompleto ou duplicado: Material, Centro, Preço, Moeda e unidade de preço (/).');
+ const result=new Map();center=clean(center).toUpperCase();
+ for(let i=h.index+1;i<input.length;i++){
+  const row=input[i]||[], n=raw[i]||[], v=h.map.map((j,k)=>[2,4].includes(k)&&typeof n[j]==='number'?n[j]:row[j]);
+  if(!clean(v[0])&&!clean(v[1]))continue;
+  const material=materialKey(v[0]);
+  if(!/^\d+$/.test(material)||clean(v[1]).toUpperCase()!==center)throw Error('MM60 linha '+(i+1)+': material inválido ou centro diferente do inventário.');
+  if(clean(v[3]).toUpperCase()!=='BRL')throw Error('MM60 linha '+(i+1)+': moeda diferente de BRL.');
+  const amount=sapNumber(v[2],'Preço MM60'),unit=sapNumber(v[4],'Unidade de preço MM60');
+  if(!Number.isFinite(amount)||amount<0||!Number.isFinite(unit)||unit<=0)throw Error('MM60 linha '+(i+1)+': preço ou unidade inválida.');
+  const price=amount/unit,previous=result.get(material);
+  if(previous&&previous.price!==price)throw Error('MM60: preços conflitantes para material '+material+'.');
+  result.set(material,{material,center,price,currency:'BRL',status:price===0?'zero_a_conferir':'valido'});
+ }
+ if(!result.size)throw Error('MM60 sem materiais válidos.');
+ return [...result.values()];
+}
 function reportData(input,raw,center,kind,date1904=false){
  const schema=kind==='MB51'?SALE_HEADER:[['material','codmater'],['centro'],['deposito'],['utilizacaolivre','utillivre']].map(x=>x.map(normalize));
  const h=findHeader(input,schema);if(h.score!==schema.length||h.duplicate)throw Error('Cabeçalho '+kind+' incompleto ou duplicado. Confira os campos: '+schema.filter((_,i)=>h.map[i]<0).map(a=>a[0]).join(', ')+'.');
